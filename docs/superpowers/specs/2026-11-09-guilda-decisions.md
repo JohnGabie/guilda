@@ -1497,6 +1497,11 @@ result.
   full eval run for P4 cost, which the controller waived (the `--runs 1` estimate is enough for planning). P5 and
   the menu of P3 wait for gate G7.
 
+- 2026-11-16 — L2 Architect split (D30): MORE DATA (B4 pass, B5 fail at +18.7% input tokens, B6 fail 5/15 by
+  the Read tool). Report `docs/labs/2026-11-10-architect-split.md` on `lab/0.2-architect-split`. T13 runs in its
+  NO-GO form; T18 to T20 and the reference parts of T21 go to the user (G3). Cost of a wrong call: low; the
+  split can be redone later from the lab arms.
+
 ## Glossary proposals
 
 `@proposed` (2026-11-10) New lines for `core/glossary.md`. The user approves them with the merge of the release that
