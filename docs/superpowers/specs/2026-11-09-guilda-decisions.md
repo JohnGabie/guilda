@@ -1486,6 +1486,17 @@ Compare an address bound to the same agent across tasks with a fresh agent for e
 the tasks and between the tasks. Measure defects found, tokens, time and compactions. No claim of a gain before the
 result.
 
+### Lab verdicts of 0.2.0 (the controller, D19)
+
+- 2026-11-16 — L3 skill hook (D43): GO. Report `docs/labs/2026-11-10-skill-hook.md` on `lab/0.2-skill-hook`,
+  Reviewer read APPROVED. Cost of a wrong call: low; T30 can be undone (one hook entry).
+- 2026-11-16 — L4 extension detection (O1): GO for the marker method with a 300 ms bounded wait. Report
+  `docs/labs/2026-11-10-extension-detection.md` on `lab/0.2-extension-detection`, Reviewer read APPROVED.
+- 2026-11-16 — L6 platform checks: one answer per check (section 2 of the 0.2.0 spec). Report
+  `docs/labs/2026-11-10-platform.md` on `lab/0.2-platform`; the Reviewer read asked two report fixes (done) and a
+  full eval run for P4 cost, which the controller waived (the `--runs 1` estimate is enough for planning). P5 and
+  the menu of P3 wait for gate G7.
+
 ## Glossary proposals
 
 `@proposed` (2026-11-10) New lines for `core/glossary.md`. The user approves them with the merge of the release that
