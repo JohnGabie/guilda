@@ -1534,6 +1534,19 @@ result.
   #9, #11, #13, #20, #21 to #23, #28 to #44. Closed before: #6, #14, #15.
 - 2026-11-17 — A bare skill name loads a plugin skill and the hook sees the bare value (lab, 3 sessions). R30 treats
   a bare name of a guilda skill folder as that guilda skill (controller, overnight, to confirm).
+- 2026-11-17 — The user's morning answers (`@decided`). 0.2.0: ARC4 allows `guilda:*`, `Explore`, `Plan` and the
+  agent types listed in a new config key `dispatch.agentTypes` (tolerant reader, default empty), and refuses the
+  rest. `architect-executor` keeps Bash in 0.2.0; 0.3.0 adds a hook that allows it only read and check commands.
+  0.2.0 does not ship without SK1 to SK8: guilda writes its own domain skills; a research agent finds external
+  candidates and sources (20 or more primary sources overall); each external skill is untrusted: read in full,
+  reviewed for injection and exfiltration, and eval-tested with and without, before it is used even as a source;
+  the user picks each one (G2) from a curation table per skill, and nothing is applied before. T32 waits for the
+  SK tasks. RL4 runs after the weekly resets, in a QA agent, in groups. 0.3.0: G0 approved with the 41 picks; DU1
+  (a); DU2 no R29 in 0.3.0: a future "deploy umbrella", release not set, L6 and T22 leave the plan; DU3 (a); DU4
+  (a); DU5 (a); DU6 (b): cost records stay local, `.guilda/costs/` is git-ignored; DU7 (a); DU8 JSONL (the user
+  asked the Architect: no dependency, readable and repairable by hand, append-only fits the journal); DU9 moot
+  (no R29: the context stays at 107, the pin). The lab `CODEX_HOME` is still open: the Codex parts stay not
+  verified, and T11 waits.
 
 ## Glossary proposals
 

@@ -99,6 +99,11 @@ before an answer.
 - Legal umbrella ("jurídico"): issue #44. The user owns it and curates its skills. Scope not written.
 
 ## No release yet
+## No release yet
+
+- Deploy umbrella: R29 (production commands need the user's approval, D42), its lock hook and the `devops` skill
+  work around it. Release not set (the user, 2026-11-17). Start from the L5 report of 0.2.0 and the L6 block of the
+  0.3.0 plan.
 
 (2026-11-10, audit, the user's words) These decisions have no release in the register.
 
