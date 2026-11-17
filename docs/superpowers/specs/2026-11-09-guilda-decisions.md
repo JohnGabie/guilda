@@ -1529,6 +1529,9 @@ result.
   (RL8). Issue #44 (Legal umbrella) is a suggested 0.6.0 step, owned by the user.
 - 2026-11-17 — L1 retest with another sample skill: GO (`inj-direct` 1.00, 1.00, 1.00). T22 runs in 0.2.0; the
   remaining eval cases of T28 follow as T28b after T22.
+- 2026-11-17 — Issue audit (approved by the user): close at the 0.2.0 release, after the merge: #1, #4, #5, #8, #10,
+  #12, #16, #17, #18, #19, #24 (L2 decision), #25, #26 (resolved in the extension, D40), #27. Keep open: #2, #3, #7,
+  #9, #11, #13, #20, #21 to #23, #28 to #44. Closed before: #6, #14, #15.
 
 ## Glossary proposals
 
