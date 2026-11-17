@@ -1532,6 +1532,8 @@ result.
 - 2026-11-17 — Issue audit (approved by the user): close at the 0.2.0 release, after the merge: #1, #4, #5, #8, #10,
   #12, #16, #17, #18, #19, #24 (L2 decision), #25, #26 (resolved in the extension, D40), #27. Keep open: #2, #3, #7,
   #9, #11, #13, #20, #21 to #23, #28 to #44. Closed before: #6, #14, #15.
+- 2026-11-17 — A bare skill name loads a plugin skill and the hook sees the bare value (lab, 3 sessions). R30 treats
+  a bare name of a guilda skill folder as that guilda skill (controller, overnight, to confirm).
 
 ## Glossary proposals
 
