@@ -1559,6 +1559,12 @@ result.
   under `.git/` or `.guilda/`, fail closed; the read-only Bash check is dropped. A1: the `checks` commands and
   `node --test` on tracked test files are the checks; the Architect runs them after the executor reports. R1:
   research and lab files may quote model names and prices as dated records (R17 says so).
+- 2026-11-17 — G2 (`@decided`, the user): the eight outlines of `docs/research/2026-11-17-domain-skills/curation.md`
+  are approved: SK1 `data`, SK2 `ai-engineering`, SK3 `ai-evals`, SK4 one experiment skill, SK5 `devops`, SK6
+  `ai-data`, SK7 `agent-creator`, SK8 `security-zones`. guilda writes each one from the kept primary sources only;
+  no text is copied from a third-party skill; the three tested candidates are dropped; Trail of Bits items are
+  ideas only, with attribution where an idea is used. Each skill has eval cases with and without it, with the
+  direct and indirect injection cases (the input-as-data rule, the gate of T22).
 
 ## Glossary proposals
 
