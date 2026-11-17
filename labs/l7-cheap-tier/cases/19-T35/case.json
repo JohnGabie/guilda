@@ -1,0 +1,13 @@
+{
+  "task": "T35",
+  "kind": "docs/rule text",
+  "base": "2d41fcf",
+  "key": "264fd16 e2c2c38",
+  "checks": [
+    "node --test tests/architect-process.test.mjs tests/architect-queue.test.mjs",
+    "node scripts/lint-rules.mjs",
+    "node scripts/ste-check.mjs skills/architect/SKILL.md"
+  ],
+  "review": "code review: round 1 APPROVED (the wave 5b review approved all tasks); e2c2c38 split three long fixed sentences; no security review",
+  "release": "0.3.0"
+}

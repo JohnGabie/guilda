@@ -12,7 +12,7 @@ Each case is one folder, `cases/<NN>-<task id>/`, with two files.
   The `Base commit:` line of each brief equals `base` in `case.json`.
 - `case.json` has `task`, `kind`, `base`, `key`, `checks`, `review`, `release`. A review case also has `head`.
 
-`key` is the list of approved commits of the task, in order. Read each one with `git show <SHA>` in this repository.
+`key` is the approved commits of the task, in order (a list, or a string of SHAs). Read each one with `git show <SHA>` in this repository.
 A fix commit of a review round is part of the key. For a review case the key is the verdict text.
 
 ## Case table
@@ -26,9 +26,9 @@ A fix commit of a review round is part of the key. For a review case the key is 
 | 05-T6 | hook | f699c2f | f988fb8 | 1 | 0.3.0 |
 | 06-T14 | hook | 27f5cff | d093cff 69bae09 | 1 (code), 2 (security) | 0.3.0 |
 | 07-T34 | hook | a83c875 | 2c44f53 731b52d a24c30c 20ba980 | 2 (code), 3 (security) | 0.2.0 |
-| 08-T13 | docs/rule text | f699c2f | a8e9442 70e6aca | 2 | 0.3.0 |
-| 09-T18 | docs/rule text | a08d997 | 8d4c973 2afb16c | 1 and a small fix | 0.3.0 |
-| 10-L58-APPLY | docs/rule text | 67ecf46 | 000f626 | 1 | 0.2.0 |
+| 08-T13 | hook | f699c2f | a8e9442 70e6aca | 2 | 0.3.0 |
+| 09-T18 | skill with evals | a08d997 | 8d4c973 b44cfe1 | 1 and a small fix | 0.3.0 |
+| 10-L58-APPLY | script with tests | 67ecf46 | 000f626 | 1 | 0.2.0 |
 | 11-SK2 | skill with evals | 06fd55e | a7e8da2 2790311 | 2 | 0.2.0 |
 | 12-SK5 | skill with evals | 37b02d1 | 0cc0dc6 1faa9cd 5ab7428 | 2 | 0.2.0 |
 | 13-SK6 | skill with evals | 5ab7428 | a885f34 74fa3a2 | 2 | 0.2.0 |
@@ -37,10 +37,14 @@ A fix commit of a review round is part of the key. For a review case the key is 
 | 16-W4-review-r1 | review | 89c1435 | verdict (see case.json) | 1 | 0.3.0 |
 | 17-SK6-SK8-review-r1 | review | 5ab7428 | verdict (see case.json) | 1 | 0.2.0 |
 | 18-T33-review-r1 | review | 6ec7d4a | verdict (see case.json) | 1 | 0.2.0 |
+| 19-T35 | docs/rule text | 2d41fcf | 264fd16 e2c2c38 | 1 | 0.3.0 |
+| 20-T19 | docs/rule text | 324febf | f9cc5fd | 1 | 0.2.0 |
 
-Count by kind: script with tests 4, hook 3, docs/rule text 3, skill with evals 4, review 4. The set has 18 cases.
+Count by kind: script with tests 5, hook 4, docs/rule text 2, skill with evals 5, review 4. The set has 20 cases.
 
-Rounds count each rejection of the approved review. Cases that passed round 1: 02, 03, 05, 09, 10, 14. Case 09 passed with
+The kind of each case follows `git show --stat` of its key. Case 08 (T13) changes `scripts/hooks/session-start.mjs`, so it is a hook case. Case 10 (L58-APPLY) adds a script, so it is a script case. Case 09 (T18) changes `skills/architect/SKILL.md` and `evals/architect/`, so it is a skill case. Cases 19 and 20 change text and its tests only.
+
+Rounds count each rejection of the approved review. Cases that passed round 1: 02, 03, 05, 09, 10, 14, 19, 20. Case 09 passed with
 one small fix. Cases that needed a fix round: 01, 04, 06 (security only), 07, 08, 11, 12, 13.
 For case 06 the log names no code finding of T14 in round 1. Its code round count is a reading of the log.
 
@@ -50,6 +54,7 @@ Notes on the base commit.
   commit, not the base that the original brief named. A run needs the earlier tasks in its tree.
 - Cases 01, 02, 05 and 08 name the base of their wave. The key commits sit on the wave branch, after other tasks of that
   wave. Judge the diff of the key commits, not the range from base to the last key commit.
+- Case 09 has two key commits. Another task (R32H) sits between them in the history and is not part of the key.
 - Case 09 and case 16 name a base that holds the merge of an earlier release. That is the real base of the approved task.
 
 ## How a run is keyed
@@ -59,6 +64,8 @@ A run of a case passes when both conditions hold.
 1. The `checks` of the case pass at the head of the run. Record the exit code of each command.
 2. A blind judge of the journeyman tier approves the diff of the run against the key. The judge is not the Reviewer of the
    arm. The judge gets the key commits (`git show <SHA>`) and the brief. It does not know the arm.
+
+Case 16 is a no-finding control: every task is APPROVED. A judge can only check that the run raises no false finding.
 
 A review case has no `checks`. It passes when the verdict of the run names the same verdict for each task as the key.
 The judge compares the verdicts and the cited findings.
@@ -96,6 +103,8 @@ them before stage 1.
 - The rounds and the verdicts come from the private build log of the two builds. The log is not in the repository.
   A reader of this set cannot check them. The log is the only record of the rounds.
 - The key commits were checked to exist and to be the commits of the task. Their content was not re-reviewed here.
+- The briefs of cases 19 and 20 were rebuilt. They hold the spec block of the task, a base line and the Notes of a sibling brief.
+  The controller built the original briefs of these tasks in the same way, but their text was not kept.
 - The brief of a wave task was the controller text of the time. The Notes block of some briefs was written later. It is
   kept as it was.
 - The same task ID exists in both releases (for example T6 and T18). The `release` field and the folder name tell

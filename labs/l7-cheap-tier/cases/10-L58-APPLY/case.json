@@ -1,6 +1,6 @@
 {
   "task": "L58-APPLY",
-  "kind": "docs/rule text",
+  "kind": "script with tests",
   "base": "67ecf46",
   "key": "000f626",
   "checks": [

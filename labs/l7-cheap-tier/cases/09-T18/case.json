@@ -1,13 +1,16 @@
 {
   "task": "T18",
-  "kind": "docs/rule text",
+  "kind": "skill with evals",
   "base": "a08d997",
-  "key": "8d4c973 2afb16c",
+  "key": [
+    "8d4c973",
+    "b44cfe1"
+  ],
   "checks": [
     "node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs",
     "node scripts/lint-rules.mjs",
     "node scripts/ste-check.mjs skills/architect/SKILL.md"
   ],
-  "review": "code review: round 1 APPROVED with one small fix (a grader dropped, then checked by the controller); no security review",
+  "review": "code review: round 1 APPROVED with one small fix (a grader dropped, then checked by the controller). The fix commit b44cfe1 is part of the key. R32H, a separate task, sits between the two key commits and is not part of the key. No security review for T18",
   "release": "0.3.0"
 }

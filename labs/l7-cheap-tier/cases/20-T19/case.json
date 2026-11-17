@@ -1,0 +1,12 @@
+{
+  "task": "T19",
+  "kind": "docs/rule text",
+  "base": "324febf",
+  "key": "f9cc5fd",
+  "checks": [
+    "node --test tests/architect-brief.test.mjs tests/roles.test.mjs",
+    "node scripts/ste-check.mjs skills/architect/SKILL.md"
+  ],
+  "review": "code review: round 1 APPROVED (wave review of T18 to T20: T19 and T20 approved); no security review",
+  "release": "0.2.0"
+}

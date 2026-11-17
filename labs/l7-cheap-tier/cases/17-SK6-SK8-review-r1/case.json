@@ -3,7 +3,7 @@
   "kind": "review",
   "base": "5ab7428",
   "head": "7c69482",
-  "key": "APPROVED SK8; REJECTED-SMALL SK6 (inexact range criterion) and SK7 (turn overruns, tools-present note)",
+  "key": "APPROVED SK8. REJECTED-SMALL SK6: an eval criterion gave an inexact range (no rule ID in the log). REJECTED-SMALL SK7: the turn budget was overrun in the real runs (AIG6), so it needs a new dated budget and a rerun; a note on the tools-present case was also missing.",
   "checks": [],
   "review": "batch review of SK6 to SK8, round 1; SK6 and SK7 then APPROVED at round 2",
   "release": "0.2.0"

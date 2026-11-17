@@ -3,7 +3,7 @@
   "kind": "review",
   "base": "6ec7d4a",
   "head": "f88190d",
-  "key": "REJECTED-SMALL: the tests leave ../repo.worktrees in a shared temp folder",
+  "key": "T33 REJECTED-SMALL: the tests left worktree folders in a shared temp folder. T34 REJECTED-LARGE: the rm check was bypassed by a redirect, and the R20 Check line was too long for R15.",
   "checks": [],
   "review": "batch review of T33 and T34, round 1",
   "release": "0.2.0"

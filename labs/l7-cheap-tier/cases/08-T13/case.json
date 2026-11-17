@@ -1,6 +1,6 @@
 {
   "task": "T13",
-  "kind": "docs/rule text",
+  "kind": "hook",
   "base": "f699c2f",
   "key": "a8e9442 70e6aca",
   "checks": [
