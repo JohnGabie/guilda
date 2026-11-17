@@ -1581,6 +1581,10 @@ result.
   quality kept, threshold found). It is lab L7 of 0.3.0 and gates T27 (#49): research, a case set from approved
   briefs, arms by setting, brief size and cascade, against a journeyman baseline; criteria before the run (D19,
   D34); paced by the cswap advice. Scheduled after the SK work; its research phase may run earlier.
+- 2026-11-17 — The user asked for an efficiency research (issue #56) before L7: review by risk with the "simple" call
+  made by code, routing by criticality, a cache-friendly instruction layout, an attempt cap before escalation,
+  context trimming, eval cache, batching, effort per role, deterministic checks for LLM judges. It is RE1 of 0.3.0;
+  a ranked table and the hypotheses that L7 tests. A cheap research child after the SK work.
 
 ## Glossary proposals
 
