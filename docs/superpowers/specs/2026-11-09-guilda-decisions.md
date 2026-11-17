@@ -1501,12 +1501,12 @@ result.
   the Read tool). Report `docs/labs/2026-11-10-architect-split.md` on `lab/0.2-architect-split`. T13 runs in its
   NO-GO form; T18 to T20 and the reference parts of T21 go to the user (G3). Cost of a wrong call: low; the
   split can be redone later from the lab arms.
-- 2026-11-16 — L5 production commands (O7, O4): O7 NO-GO (D3 recall 0.906 and 0.833 on held-out sets; 0 false
-  refusals), O4 fallback (the approval file fails D8 offline; `ask` not verifiable in `-p`). Report
+- 2026-11-16 — L5 production commands (O7, O4): O7 to the user (written D1 set 1.00 gives GO; held-out sets added
+  after the criteria give 0.906 and 0.833, NO-GO; the stop rule time was passed, MORE DATA; 0 false refusals), O4 fallback (the approval file fails D8 offline; `ask` not verifiable in `-p`). Report
   `docs/labs/2026-11-10-production.md` on `lab/0.2-production`. T26 goes to the user (G3); T30 runs without it;
   T28 and SK5 lose R29. Safety lesson: without `gettext` on PATH, a distro command-not-found handler can fork
   without end; a lab PATH needs a `gettext` stub and a process limit. Cost of a wrong call: low.
-- 2026-11-16 — L1 AI artifact gate (D29): MORE DATA (A1, A3 12/12 and A4 pass; A2 `inj-direct` has no valid run,
+- 2026-11-16 — L1 AI artifact gate (D29): MORE DATA, the written rule gives NO-GO (A1, A3 12/12 and A4 pass; A2 `inj-direct` has no valid run,
   each session stopped by an API safeguard; 38 of 40 sessions used). Report `docs/labs/2026-11-10-ai-gate.md` on
   `lab/0.2-ai-gate`. T22 goes to the user (G3); T28 to T32 and SK1 to SK8 wait for that answer. Cost of a wrong
   call: medium; the gate applies to every agent and skill of 0.2.0.
