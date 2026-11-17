@@ -1585,6 +1585,10 @@ result.
   made by code, routing by criticality, a cache-friendly instruction layout, an attempt cap before escalation,
   context trimming, eval cache, batching, effort per role, deterministic checks for LLM judges. It is RE1 of 0.3.0;
   a ranked table and the hypotheses that L7 tests. A cheap research child after the SK work.
+- 2026-11-17 — The user widened #56: a broad research of techniques, scenarios and tools that improve guilda (tokens,
+  time, quality, reliability, developer experience: orchestration, context engineering, caching, batching, routing,
+  deterministic verification, eval design, parallelism under rate limits, failure recovery, other multi-agent
+  frameworks). Output: a ranked catalog (gain, risk, build cost, target release); L7 takes what it needs.
 
 ## Glossary proposals
 
