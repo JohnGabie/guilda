@@ -1554,6 +1554,11 @@ result.
   `--plugin-dir` from a copy, never installed in the user's config. The Trail of Bits items (CC-BY-SA) are ideas
   only: no test and no copy. Other candidates only when the user asks at G2. Then a G2 curation table per skill.
   guilda's own SK drafts may start from primary sources only, and nothing is applied or integrated before G2.
+- 2026-11-17 — The user's afternoon answers (`@decided`): T24 escalation: `guilda:architect-executor` loses Bash
+  (tools Read, Grep, Glob, Write, Edit); a hook lets it write or edit only Markdown files inside the project, not
+  under `.git/` or `.guilda/`, fail closed; the read-only Bash check is dropped. A1: the `checks` commands and
+  `node --test` on tracked test files are the checks; the Architect runs them after the executor reports. R1:
+  research and lab files may quote model names and prices as dated records (R17 says so).
 
 ## Glossary proposals
 
