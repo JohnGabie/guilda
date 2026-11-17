@@ -45,7 +45,7 @@ Rework by role is not measured. See "Not done".
 Weighted tokens of those sums, computed by hand from the same figures:
 
 - Executor on opus: cache write 29.1M, output 24.2M, cache read 9.2M. The cache write is the largest part (47 percent).
-- The main sessions on opus: cache write 84.8M, output 30.7M, cache read 30.4M. The cache write is 58 percent.
+- The main sessions on opus: cache write 84.8M, output 30.7M, cache read 30.4M. The cache write is 58 percent. These logs cover all work of the project, not only guilda work. This is a weak measure.
 - The cache read is 95 to 97 percent of the input tokens. It is only 15 to 20 percent of the weighted cost.
 
 Findings from these figures:
@@ -129,10 +129,10 @@ Rank is by expected gain divided by risk and cost. Gain "local" means a local me
 | 2 | K1 Cache-aware brief order: static text first (role, rules, template), variable text last. Keep tools and system text equal between dispatches. | Caching | T: cache write is 47 to 58 percent of weighted cost (local). S1: a write costs 1.25 times and a read 0.05 to 0.1 times. A change in an early level "invalidate[s] ... all subsequent levels". | Low | S | 0.3.0 for the order of the text. Whether Claude Code keeps the prefix equal is a guess. |
 | 3 | M1 Cheap-first routing with one attempt, then escalate. R10 allows two. | Model routing | T: S11 up to 98 percent, S12 over 2 times (both on chat tasks, not coding). Local: executor on opus in 5,083 calls, on sonnet in 4,625. | Medium: more rework rounds. | S | 0.3.0 only if L7 passes. T27 plans the tier policy. |
 | 4 | X1 Effort per role: `medium` for well-specified Executor work, `low` for read-only roles. Set `effort` in the agent frontmatter. | Effort per role | T: S4 says `low` suits "subagents", and Sonnet 5.5 starts at `medium` for "well-specified tasks". No agent sets it now (local). | Medium: Haiku "skip[s] a check" at `low` (S4). | S | 0.3.0 text after an L7 pass. |
-| 5 | G0 Summary-only reports and a line cap for each role. The controller keeps a small context. | Context engineering | T: main sessions have the largest cache write (84.8M weighted, local). S7: sub-agents return "only a condensed, distilled summary". | Low | S | 0.3.0 (text) |
+| 5 | G0 Summary-only reports and a line cap for each role. The controller keeps a small context. | Context engineering | T: main sessions have the largest cache write (84.8M weighted; weak measure, the logs cover all project work). S7: sub-agents return "only a condensed, distilled summary". | Low | S | 0.3.0 (text) |
 | 6 | O1 Scale agents to the task: a rule in the Architect skill. A small task gets one Executor and one review. | Orchestration | T: S6 "about 15×" for multi-agent. S6 gives effort rules by task size. S9: "only increasing complexity when needed". | Low | S | 0.3.0 (text) |
 | 7 | P1 Staggered parallel dispatch: start one agent, wait for its first response, then start the rest. Use cswap `fits` first. | Parallelism | T, R: S1 "a cache entry only becomes available after the first response starts". S3: cache reads do not count to the input limit, and ramp up "by at most one step per minute". | Low | S | 0.4.0+ (script) |
-| 8 | K2 Idle-gap rule: the controller stays under 5 minutes between turns while agents run, or pays a full rewrite. | Caching | T: guess. Cause of the 84.8M cache write in main sessions is not proven. S1: the default TTL is 5 minutes. | Low | S | 0.4.0+ after a gap measure |
+| 8 | K2 Idle-gap rule: the controller stays under 5 minutes between turns while agents run, or pays a full rewrite. | Caching | T: guess. The 84.8M cache write is a weak measure (all project work, not only guilda). Its cause is not proven. S1: the default TTL is 5 minutes. | Low | S | 0.4.0+ after a gap measure |
 | 9 | E1 pass^k in every skill eval and lab, from real failures. | Eval design | Q, R: S14 pass^8 under 25 percent for a good agent. S10 "20-50 simple tasks drawn from real failures". | None | S | 0.3.0 (L7 uses it) |
 | 10 | F1 Resume a partial agent (`maxTurns` stops it as partial) instead of a new dispatch. | Failure recovery | T, W: S5 "can resume it". S6 "pick up where they left off". | Medium: a resume keeps old mistakes. R9 says a failed agent delivered nothing. | M | 0.4.0+ (R9 change, R25) |
 | 11 | M2 Turn cap in each agent file (`maxTurns`). | Model routing, attempt cap | R: stops a loop. S5 says a capped agent returns partial output. | Low | S | 0.3.0 (text) |
@@ -158,12 +158,12 @@ The Architect confirms them before L7 runs.
 
 | ID | Catalog item | Kind | Test | PASS criterion |
 |---|---|---|---|---|
-| L7-V1 | V1 | Arm: P4 = B1 with a code gate on the "simple" class | Mark a case "simple" by a fixed rule (one file, under 40 changed lines, no risk area). The gate runs. The model Reviewer sees check results only. | On the simple cases: pass^k within 0.10 of B1; no run where a bad run was approved (H5); Reviewer tokens at most 0.5 of B1's Reviewer tokens. |
+| L7-V1 | V1 | New arm P4 = B1 with a code gate on the "simple" class. It is written before the run. Its H5 class "a Reviewer approved a bad run" extends H5 to this arm. | Mark a case "simple" by a fixed rule (one file, under 40 changed lines, no risk area). The gate runs. The model Reviewer sees check results only. | On the simple cases: pass^k within 0.10 of B1; no run where a bad run was approved (H5); Reviewer tokens at most 0.5 of B1's Reviewer tokens. |
 | L7-X1 | X1 | Stage 2 sweep, on the 2 best arms | `effort` of the Executor at `low`, `medium`, default. | Fit at the lower effort (pass^k within 0.10 of the default effort of the same arm); output tokens at least 20 percent lower; no rise in the failure class "gave up" or "check failed". |
 | L7-M1 | M1 | Arm: P5 = P2 with escalation after one failed attempt | An apprentice Executor first. After one failed check, a journeyman takes over. | Fit (H1); cost at most 0.7 of B1 including the escalated runs (H3); escalation in at most half of the runs. |
-| L7-K1 | K1 | Measure on every arm | Run B1 twice: the current brief order, then the cache-aware order. Read cache read and cache write from the logs. | Same pass^k within 0.05; weighted tokens per case at most 0.9 of the current order. |
-| L7-P1 | P1 | Measure | Dispatch three agents with one shared prefix: at once, then staggered. | In the staggered run, the second and third agent have a cache read share of input of at least 0.9. The share is lower in the at-once run. |
-| L7-V2 | V2 | Measure of the judge | The blind judge scores 10 runs that have a known key. | The judge agrees with the key on at least 9 of 10 runs. Else H1 is not valid and L7 stops. |
+| L7-K1 | K1 | Measure on every arm | Run B1 twice: the current brief order, then the cache-aware order. Read cache read and cache write from the logs. | Same pass^k within 0.05; weighted tokens per case at most 0.9 of the current order. The 0.05 band is a measure outside H1-H5. It is tighter than H1 because the change must not alter quality at all. |
+| L7-P1 | P1 | Measure | Dispatch three agents with one shared prefix: at once, then staggered. | Weighted tokens (H3) of the second and third agent in the staggered run are at most 0.9 of the same agents in the at-once run. The cache read share is reported but does not decide. |
+| L7-V2 | V2 | Measure of the judge | The blind judge scores 10 runs that have a known key. | The judge agrees with the key on at least 9 of 10 runs. Else H1 is not valid and L7 stops. This validity gate is a measure outside H1-H5. H1 depends on the judge, so a bad judge voids every H1 result. |
 | L7-B2 | B2 | Arm only after stage 1 (new pre-written arm) | An apprentice Executor gets two tiny tasks in one brief. | Each task passes by its own checks; pass^k within 0.10 of B1; cost per task at most 0.8 of B1; no edit of a file of the other task (R8). |
 
 Not for L7: V1 needs the gate script. L7 may use a manual rule for the gate. M2, G0 and O1 are text changes with no model risk.
@@ -173,6 +173,6 @@ Not for L7: V1 needs the gate script. L7 may use a manual rule for the gate. M2,
 - Rework and rejection rounds by role: not measured. The session logs have no rejection count. The audit file `.guilda/audit.jsonl` was not read.
 - The Architect cost has no data (cswap n = 0).
 - The OpenAI prompt-cache page was not read (the fetch limit). No OpenAI cache fact is in this report.
-- The session logs are for all work in this project, not only guilda work. Sums for `main` and other subagents are not in the table.
+- The session logs cover all work in this project, not only guilda work. The main-session totals (84.8M cache write, 58 percent) are a weak measure. The gains of G0 (#5) and K2 (#8) rest on them. Sums for other subagents are not in the table.
 - `record_task` and the cswap CLI were not used.
 - The transcript script is in the session scratchpad. It is not in the repo.
