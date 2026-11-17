@@ -1577,6 +1577,10 @@ result.
 - 2026-11-17 — The user confirmed the pick above for #48 ("aplica todas"): a hook-enforced law that refuses rm -f and
   rm -rf in a subagent's Bash call is part of R20; no new rule ID; R20 has the level law (one context line). T34 runs
   before T32.
+- 2026-11-17 — The user asked for a lab (issue #55): get the most out of the cheapest tier on guilda work (cost down,
+  quality kept, threshold found). It is lab L7 of 0.3.0 and gates T27 (#49): research, a case set from approved
+  briefs, arms by setting, brief size and cascade, against a journeyman baseline; criteria before the run (D19,
+  D34); paced by the cswap advice. Scheduled after the SK work; its research phase may run earlier.
 
 ## Glossary proposals
 
