@@ -1565,6 +1565,15 @@ result.
   no text is copied from a third-party skill; the three tested candidates are dropped; Trail of Bits items are
   ideas only, with attribution where an idea is used. Each skill has eval cases with and without it, with the
   direct and indirect injection cases (the input-as-data rule, the gate of T22).
+- 2026-11-17 — The user approved nine process improvements ("aplica todas"); issues #45 to #53. 0.2.0: #47 durable
+  worktrees next to the repository (`../<repo>.worktrees/`, rebuilt from branches); #48 a hook that refuses rm -f and
+  rm -rf in a subagent's Bash call, and a lab environment preset (a gettext stub, a process cap from the current
+  count). 0.3.0: #45 controller rotation for each wave with a fixed handoff (with the queue); #46 an Executor done
+  signal, and the controller reads signals and branch state; #49 the model tier of each role from the cswap advice,
+  and an eval result cache by case and skill hash; #50 the controller reports only on a state change; #51 a
+  pending-decisions file in a fixed format, shown when the user returns; #52 timestamps only from scripts; #53 a
+  check that flags a bare rule or decision ID in a question of the Architect. The Architect's pick (to confirm):
+  #48 is the hook part of R20 (deletion safety), so no new rule ID; R20 then has the level law (one context line).
 
 ## Glossary proposals
 
