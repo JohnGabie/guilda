@@ -94,6 +94,10 @@ Before the build also: the open level rule of D16.
 Risk: the terms of use of each provider for more than one account are not verified (D22). The pace does not ship
 before an answer.
 
+## 0.6.0 — suggested
+
+- Legal umbrella ("jurídico"): issue #44. The user owns it and curates its skills. Scope not written.
+
 ## No release yet
 
 (2026-11-10, audit, the user's words) These decisions have no release in the register.

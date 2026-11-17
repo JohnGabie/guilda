@@ -1521,6 +1521,12 @@ result.
   names the `subagent_type` of each job (`guilda:architect-executor`, `guilda:executor`, `guilda:reviewer`),
   dispatches each role itself, and `pre-agent.mjs` warns, without a refusal, on an Architect Agent call with no
   `subagent_type` or with `general-purpose`.
+- 2026-11-17 — The user's second answer (`@decided`): L1 does not block T21b, T28, T30 and the non-SK parts of
+  T31; one L1 retest of 3 sessions with another sample skill, and on a fail T22 moves to 0.3.0. The dispatch
+  type check is a block (ARC4): `pre-agent.mjs` refuses a main-session Agent call with no `subagent_type` or with
+  `general-purpose`, and names the guilda agent; no research escape (research goes to `guilda:lab-researcher`).
+  Each plan task or gate from an issue names it (`Issue: #N`), and the release closes it after the user's merge
+  (RL8). Issue #44 (Legal umbrella) is a suggested 0.6.0 step, owned by the user.
 
 ## Glossary proposals
 
