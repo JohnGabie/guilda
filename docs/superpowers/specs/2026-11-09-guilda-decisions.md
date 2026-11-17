@@ -1527,6 +1527,8 @@ result.
   `general-purpose`, and names the guilda agent; no research escape (research goes to `guilda:lab-researcher`).
   Each plan task or gate from an issue names it (`Issue: #N`), and the release closes it after the user's merge
   (RL8). Issue #44 (Legal umbrella) is a suggested 0.6.0 step, owned by the user.
+- 2026-11-17 — L1 retest with another sample skill: GO (`inj-direct` 1.00, 1.00, 1.00). T22 runs in 0.2.0; the
+  remaining eval cases of T28 follow as T28b after T22.
 
 ## Glossary proposals
 
