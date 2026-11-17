@@ -1547,6 +1547,13 @@ result.
   asked the Architect: no dependency, readable and repairable by hand, append-only fits the journal); DU9 moot
   (no R29: the context stays at 107, the pin). The lab `CODEX_HOME` is still open: the Codex parts stay not
   verified, and T11 waits.
+- 2026-11-17 — The user's answer S1 (`@decided`): test only three external candidates, each in a dispatched agent,
+  one at a time: `ai-evals-course/evals-skills` (SK3), `antonbabenko/terraform-skill` (SK5) and the `agent-creator`
+  of `plugin-dev` in `claude-plugins-official` (SK7). Each test is a full read, a security review (injection,
+  exfiltration, tool grants, install steps) and an eval with and without it, in a `mktemp -d` project, loaded with
+  `--plugin-dir` from a copy, never installed in the user's config. The Trail of Bits items (CC-BY-SA) are ideas
+  only: no test and no copy. Other candidates only when the user asks at G2. Then a G2 curation table per skill.
+  guilda's own SK drafts may start from primary sources only, and nothing is applied or integrated before G2.
 
 ## Glossary proposals
 
