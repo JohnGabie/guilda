@@ -1506,6 +1506,10 @@ result.
   `docs/labs/2026-11-10-production.md` on `lab/0.2-production`. T26 goes to the user (G3); T30 runs without it;
   T28 and SK5 lose R29. Safety lesson: without `gettext` on PATH, a distro command-not-found handler can fork
   without end; a lab PATH needs a `gettext` stub and a process limit. Cost of a wrong call: low.
+- 2026-11-16 — L1 AI artifact gate (D29): MORE DATA (A1, A3 12/12 and A4 pass; A2 `inj-direct` has no valid run,
+  each session stopped by an API safeguard; 38 of 40 sessions used). Report `docs/labs/2026-11-10-ai-gate.md` on
+  `lab/0.2-ai-gate`. T22 goes to the user (G3); T28 to T32 and SK1 to SK8 wait for that answer. Cost of a wrong
+  call: medium; the gate applies to every agent and skill of 0.2.0.
 
 ## Glossary proposals
 
