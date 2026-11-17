@@ -1574,6 +1574,9 @@ result.
   pending-decisions file in a fixed format, shown when the user returns; #52 timestamps only from scripts; #53 a
   check that flags a bare rule or decision ID in a question of the Architect. The Architect's pick (to confirm):
   #48 is the hook part of R20 (deletion safety), so no new rule ID; R20 then has the level law (one context line).
+- 2026-11-17 — The user confirmed the pick above for #48 ("aplica todas"): a hook-enforced law that refuses rm -f and
+  rm -rf in a subagent's Bash call is part of R20; no new rule ID; R20 has the level law (one context line). T34 runs
+  before T32.
 
 ## Glossary proposals
 
