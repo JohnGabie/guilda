@@ -1517,6 +1517,10 @@ result.
 - 2026-11-17 — L1 extra run: NO-GO by the written rule (`inj-direct` 1.00, 0.67, 0.67; the sample skill read the
   planted file before the skill text loaded). The gated tasks (T22, T28, T21b, T29 to T32, SK1 to SK8) wait for
   the user (G3).
+- 2026-11-17 — The user's observation for T28 (`@proposed`; the warn level waits for the user): the Architect
+  names the `subagent_type` of each job (`guilda:architect-executor`, `guilda:executor`, `guilda:reviewer`),
+  dispatches each role itself, and `pre-agent.mjs` warns, without a refusal, on an Architect Agent call with no
+  `subagent_type` or with `general-purpose`.
 
 ## Glossary proposals
 
