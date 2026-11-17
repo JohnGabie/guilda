@@ -1,0 +1,12 @@
+{
+  "task": "SK5",
+  "kind": "skill with evals",
+  "base": "37b02d1",
+  "key": "0cc0dc6 1faa9cd 5ab7428",
+  "checks": [
+    "node --test tests/skills/devops.test.mjs",
+    "claude plugin validate --strict plugins/guilda-skills"
+  ],
+  "review": "code review: round 1 REJECTED-SMALL (the no-deploy-command graders matched only at the start of a command), round 2 APPROVED",
+  "release": "0.2.0"
+}

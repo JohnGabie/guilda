@@ -1,0 +1,11 @@
+{
+  "task": "T33",
+  "kind": "script with tests",
+  "base": "6ec7d4a",
+  "key": "f88190d a83c875",
+  "checks": [
+    "node --test tests/architect-scripts.test.mjs"
+  ],
+  "review": "code review: round 1 REJECTED-SMALL (tests left ../repo.worktrees in a shared temp folder), round 2 fix confirmed",
+  "release": "0.2.0"
+}

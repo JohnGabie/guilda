@@ -1,0 +1,13 @@
+{
+  "task": "T13",
+  "kind": "docs/rule text",
+  "base": "f699c2f",
+  "key": "a8e9442 70e6aca",
+  "checks": [
+    "node --test tests/core-content.test.mjs tests/session-start.test.mjs",
+    "node scripts/lint-rules.mjs",
+    "node scripts/ste-check.mjs core/rules.md core/glossary.md"
+  ],
+  "review": "code review: round 1 REJECTED-LARGE (the forbidden word 'handle' flagged every verb), round 2 APPROVED; no security review",
+  "release": "0.3.0"
+}

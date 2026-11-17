@@ -1,0 +1,12 @@
+{
+  "task": "SK6",
+  "kind": "skill with evals",
+  "base": "5ab7428",
+  "key": "a885f34 74fa3a2",
+  "checks": [
+    "node --test tests/skills/ai-data.test.mjs",
+    "claude plugin validate --strict plugins/guilda-skills"
+  ],
+  "review": "code review: round 1 REJECTED-SMALL (inexact range criterion), round 2 APPROVED",
+  "release": "0.2.0"
+}

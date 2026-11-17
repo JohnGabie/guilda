@@ -1,0 +1,10 @@
+{
+  "task": "SK6-SK8-review-r1",
+  "kind": "review",
+  "base": "5ab7428",
+  "head": "7c69482",
+  "key": "APPROVED SK8; REJECTED-SMALL SK6 (inexact range criterion) and SK7 (turn overruns, tools-present note)",
+  "checks": [],
+  "review": "batch review of SK6 to SK8, round 1; SK6 and SK7 then APPROVED at round 2",
+  "release": "0.2.0"
+}

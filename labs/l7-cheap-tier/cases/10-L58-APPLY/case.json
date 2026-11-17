@@ -1,0 +1,13 @@
+{
+  "task": "L58-APPLY",
+  "kind": "docs/rule text",
+  "base": "67ecf46",
+  "key": "000f626",
+  "checks": [
+    "node --test tests/check-turn-budget.test.mjs tests/skills/ai-evals.test.mjs tests/skills/agent-creator.test.mjs",
+    "node scripts/lint-rules.mjs",
+    "node scripts/ste-check.mjs agents/reviewer.md"
+  ],
+  "review": "code review: round 1 APPROVED; no security review",
+  "release": "0.2.0"
+}

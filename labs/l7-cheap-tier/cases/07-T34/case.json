@@ -1,0 +1,12 @@
+{
+  "task": "T34",
+  "kind": "hook",
+  "base": "a83c875",
+  "key": "2c44f53 731b52d a24c30c 20ba980",
+  "checks": [
+    "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+    "node scripts/lint-rules.mjs"
+  ],
+  "review": "code review: round 1 REJECTED-LARGE (redirect bypass), round 2 APPROVED; security: round 1 REJECTED-SMALL, round 2 REJECTED-SMALL, round 3 APPROVED",
+  "release": "0.2.0"
+}

@@ -1,0 +1,12 @@
+{
+  "task": "SK2",
+  "kind": "skill with evals",
+  "base": "06fd55e",
+  "key": "a7e8da2 2790311",
+  "checks": [
+    "node --test tests/skills/ai-engineering.test.mjs",
+    "claude plugin validate --strict plugins/guilda-skills"
+  ],
+  "review": "code review: round 1 REJECTED-SMALL (write-skill grader blind to the written file; the report missed the failed first run), round 2 APPROVED",
+  "release": "0.2.0"
+}

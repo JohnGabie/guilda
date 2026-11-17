@@ -1,0 +1,12 @@
+{
+  "task": "T2",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "key": "3a03f38 dd8f08e 9c0d97e",
+  "checks": [
+    "node --test tests/signal.test.mjs",
+    "node scripts/lint-rules.mjs"
+  ],
+  "review": "code review: round 1 REJECTED-SMALL (exit 0 against limit order), round 2 APPROVED; security: round 1 REJECTED-SMALL (log hard link), round 2 APPROVED",
+  "release": "0.3.0"
+}

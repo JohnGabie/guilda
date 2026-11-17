@@ -1,0 +1,13 @@
+{
+  "task": "T6",
+  "kind": "hook",
+  "base": "f699c2f",
+  "key": "f988fb8",
+  "checks": [
+    "node --test tests/post-agent.test.mjs",
+    "node scripts/lint-rules.mjs",
+    "claude plugin validate --strict ."
+  ],
+  "review": "code review: round 1 APPROVED; security: round 1 APPROVED",
+  "release": "0.3.0"
+}

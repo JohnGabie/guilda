@@ -1,0 +1,12 @@
+{
+  "task": "T14",
+  "kind": "hook",
+  "base": "27f5cff",
+  "key": "d093cff 69bae09",
+  "checks": [
+    "node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs",
+    "node scripts/lint-rules.mjs"
+  ],
+  "review": "code review: APPROVED at round 2 of the wave review (the round 1 log names no T14 finding); security: round 1 REJECTED-SMALL (cd or ./ bypass, outer catch fails open), round 2 APPROVED",
+  "release": "0.3.0"
+}

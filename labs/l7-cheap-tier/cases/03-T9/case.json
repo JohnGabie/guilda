@@ -1,0 +1,12 @@
+{
+  "task": "T9",
+  "kind": "script with tests",
+  "base": "89c1435",
+  "key": "1d2b15d",
+  "checks": [
+    "node --test tests/status.test.mjs",
+    "node scripts/lint-rules.mjs"
+  ],
+  "review": "code review: round 1 APPROVED; no security review",
+  "release": "0.3.0"
+}

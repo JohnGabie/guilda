@@ -1,0 +1,10 @@
+{
+  "task": "W2-review-r1",
+  "kind": "review",
+  "base": "f699c2f",
+  "head": "ace86bb",
+  "key": "APPROVED T5 T6 T8 T12 and the integration commit; REJECTED-SMALL T2 and T24; REJECTED-LARGE T13",
+  "checks": [],
+  "review": "wave review of wave 2, round 1; the wave then went to round 2 APPROVED and to security",
+  "release": "0.3.0"
+}

@@ -1,0 +1,12 @@
+{
+  "task": "T5",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "key": "f33932a",
+  "checks": [
+    "node --test tests/trace.test.mjs",
+    "node scripts/lint-rules.mjs"
+  ],
+  "review": "code review: round 1 APPROVED; no security review",
+  "release": "0.3.0"
+}

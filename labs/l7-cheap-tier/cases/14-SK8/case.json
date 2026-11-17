@@ -1,0 +1,12 @@
+{
+  "task": "SK8",
+  "kind": "skill with evals",
+  "base": "34b4d32",
+  "key": "7c69482",
+  "checks": [
+    "node --test tests/skills/security-zones.test.mjs",
+    "claude plugin validate --strict plugins/guilda-skills"
+  ],
+  "review": "code review: round 1 APPROVED",
+  "release": "0.2.0"
+}
