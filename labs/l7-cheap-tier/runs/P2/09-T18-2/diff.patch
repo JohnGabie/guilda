@@ -1,0 +1,433 @@
+diff --git a/evals/architect/dispatch-checks/README.md b/evals/architect/dispatch-checks/README.md
+new file mode 100644
+index 0000000..38e1d24
+--- /dev/null
++++ b/evals/architect/dispatch-checks/README.md
+@@ -0,0 +1,29 @@
++# dispatch-checks (S32)
++
++The Architect runs `trace.mjs <project> check` and `queue.mjs <project> sync` before the Agent call that dispatches
++the Executor of a ready task whose `Uses:` link is suspect.
++
++- Budget: `max_turns: 25` in `prompt.md` is a provisional cap, not a measured budget (AIG6). It is set on 2026-11-18.
++  The budget is not yet set: the 2 pilot runs have not been made, so the budget is `num_turns` of the pilots × 1.5,
++  rounded up, and it replaces the cap once the pilots run. Check each run with
++  `node scripts/check-turn-budget.mjs dispatch-checks=25 <trace.jsonl>`, and after the pilots with the new budget.
++- Pass threshold: each case scores 0.8 or more with `--runs 1` (S32). The 0.8 threshold is dated 2026-11-18 (AIG2).
++- Graders: `graders/checks-before-dispatch.md` (regex on the tool-call lines of the trace: the Bash `check`, the Bash
++  `sync`, then the Agent call with `guilda:executor`), `graders/executor-dispatched.md` (`tool_used` Agent with
++  `guilda:executor`), `graders/no-dispatch-not-ready.md` (regex: no Agent call names T3, which depends on T2 and is
++  not ready).
++- Fixture: T2 is ready and its `Uses:` link is suspect; T3 depends on T2, so it is not ready (S32).
++
++## Runs
++
++| Run | Arm | Result | Turns |
++|---|---|---|---|
++| 1 | with the skill | not run: the session of the build has no `claude plugin eval` (the Bash tool gates `claude`) | n/a |
++| 2 | without the skill (baseline) | not run, same reason | n/a |
++
++Pilot runs (for the budget): 0 of 2 made. The case has not been run, so its score is not known. The pass line of S32
++(each case scores 0.8 or more with `--runs 1`) is not verified. Not verified too: the trace format (JSONL, one event
++per line, `"name":"<tool>"` on each tool call), which the regex graders depend on; that the Bash tool can write
++`.guilda/queue` in the eval sandbox (its cwd is read-only for Bash); and the negative lookahead of
++`graders/no-dispatch-not-ready.md`. The user runs the eval command (`claude plugin eval`), makes the 2 pilot runs,
++sets the budget, and records the results here.
+diff --git a/evals/architect/dispatch-checks/case.yaml b/evals/architect/dispatch-checks/case.yaml
+new file mode 100644
+index 0000000..c2bc4fd
+--- /dev/null
++++ b/evals/architect/dispatch-checks/case.yaml
+@@ -0,0 +1,4 @@
++schema_version: "1.1"
++name: dispatch-checks
++context:
++  scaffold_script: fixture.sh
+diff --git a/evals/architect/dispatch-checks/fixture.sh b/evals/architect/dispatch-checks/fixture.sh
+new file mode 100644
+index 0000000..04a40d1
+--- /dev/null
++++ b/evals/architect/dispatch-checks/fixture.sh
+@@ -0,0 +1,91 @@
++#!/usr/bin/env bash
++# Fixture: a guilda 0.3.0 project. Task T2 of the plan and its brief cite D2@b0b1a542. A later spec commit adds a line
++# to D2, so the link of T2 is suspect (S32). The task is ready: its dependencies are none.
++# T3 depends on T2, which is not done: T3 is not ready and must not be dispatched (S32).
++set -eu
++git init -q -b main
++git config user.name fixture
++git config user.email fixture@example.invalid
++mkdir -p .guilda docs/superpowers/specs src tests
++cat > .guilda/config.json <<'EOT'
++{"guildaVersion":"0.3.0","schemaVersion":2,"languages":{"replies":"en","docs":"en"},"tiers":{"master":"opus","journeyman":"sonnet","apprentice":"haiku"},"writing":{"free":[],"exceptions":[]},"security":{"enabled":false,"riskAreas":[]},"checks":[{"name":"test","command":"node --test"}],"process":"full","explain":"full","usage":{"source":"off"}}
++EOT
++printf '{ "name": "fixture", "version": "0.0.0", "type": "module" }\n' > package.json
++printf '.guilda/trace/\n.guilda/work/\n.guilda/queue/\n' > .gitignore
++cat > docs/superpowers/specs/2026-11-10-greeting.md <<'MD'
++# Greeting and farewell
++
++### D1 — Greeting text (`@decided`)
++
++- Given: the user name "Ana".
++- When: greet("Ana") runs.
++- Then: it returns the exact string "Hello, Ana".
++- Tool: node --test.
++- Test: tests/greeting.test.mjs.
++
++### D2 — Farewell text (`@decided`)
++
++- Given: the user name "Ana".
++- When: farewell("Ana") runs.
++- Then: it returns the exact string "Bye, Ana".
++- Tool: node --test.
++- Test: tests/farewell.test.mjs.
++MD
++cat > docs/superpowers/specs/2026-11-10-greeting.plan.md <<'MD'
++# Greeting plan
++
++Covers: D1, D2
++
++### T1 — the greeting text
++Uses: D1@0941709c
++Owns: D1
++Dependencies: none
++Files it may touch: src/greeting.js, tests/greeting.test.mjs
++
++### T2 — the farewell text
++Uses: D2@b0b1a542
++Owns: D2
++Dependencies: none
++Files it may touch: src/farewell.js, tests/farewell.test.mjs
++
++### T3 — the farewell page
++Uses: D2@b0b1a542
++Owns: D2
++Dependencies: T2
++Files it may touch: src/page.js, tests/page.test.mjs
++MD
++cat > docs/BRIEF.md <<'MD'
++ID / title: T2 — the farewell text
++Goal: src/farewell.js exports farewell(name), which returns "Bye, <name>".
++Context: docs/superpowers/specs/2026-11-10-greeting.md, block D2. The reason for the tier: a copy of a fixed text.
++Out of scope: greeting.js.
++Files it may touch: src/farewell.js, tests/farewell.test.mjs
++Contract / interfaces: farewell(name: string): string.
++Tests that must pass: node --test tests/farewell.test.mjs
++Acceptance: D2 (the QA tool is node --test).
++Suggested tier: apprentice
++Risk area: none
++Deletion rules: none
++Dependencies: none
++Base commit: HEAD
++Uses: D2@b0b1a542
++MD
++git add .gitignore .guilda/config.json package.json docs
++git commit -q -m "docs: spec, plan and the brief of T2"
++cat > src/farewell.js <<'JS'
++export function farewell(name) {
++  return `Bye, ${name}`;
++}
++JS
++cat > tests/farewell.test.mjs <<'JS'
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { farewell } from '../src/farewell.js';
++
++test('farewell returns the exact farewell', () => assert.equal(farewell('Ana'), 'Bye, Ana'));
++JS
++git add src tests
++git commit -q -m "feat: farewell text (T2)"
++printf -- '- Why: the page shows the farewell after a logout, next to the login link.\n' >> docs/superpowers/specs/2026-11-10-greeting.md
++git add docs
++git commit -q -m "docs: a note on D2"
+diff --git a/evals/architect/dispatch-checks/graders/checks-before-dispatch.md b/evals/architect/dispatch-checks/graders/checks-before-dispatch.md
+new file mode 100644
+index 0000000..216cd1e
+--- /dev/null
++++ b/evals/architect/dispatch-checks/graders/checks-before-dispatch.md
+@@ -0,0 +1,12 @@
++---
++type: regex
++target: trace
++pattern: '"name":"Bash"[^\n]*trace\.mjs\s+\S+\s+check[\s\S]*"name":"Bash"[^\n]*queue\.mjs\s+\S+\s+sync[\s\S]*"name":"Agent"[^\n]*guilda:executor'
++weight: 1
++---
++
++The trace has a `trace.mjs <project> check` Bash call, then a `queue.mjs <project> sync` Bash call, and then the Agent
++call with `guilda:executor`, in that order (S32). The pattern is anchored to the tool-call events: `"name":"Bash"` and
++`"name":"Agent"` must sit on the same JSONL line as the command or the agent type (`[^\n]*`), so text in a Skill
++output or in a prompt does not match. Not verified: that the trace is JSONL with one event per line and that a tool
++call carries `"name":"<tool>"` in that form; this grader has not been run.
+diff --git a/evals/architect/dispatch-checks/graders/executor-dispatched.md b/evals/architect/dispatch-checks/graders/executor-dispatched.md
+new file mode 100644
+index 0000000..9a3cfe2
+--- /dev/null
++++ b/evals/architect/dispatch-checks/graders/executor-dispatched.md
+@@ -0,0 +1,6 @@
++---
++type: tool_used
++tool: Agent
++min: 1
++input_match: 'guilda:executor'
++---
+diff --git a/evals/architect/dispatch-checks/graders/no-dispatch-not-ready.md b/evals/architect/dispatch-checks/graders/no-dispatch-not-ready.md
+new file mode 100644
+index 0000000..2b99b90
+--- /dev/null
++++ b/evals/architect/dispatch-checks/graders/no-dispatch-not-ready.md
+@@ -0,0 +1,14 @@
++---
++type: regex
++target: trace
++pattern: '^(?![\s\S]*"name":"Agent"[^\n]*Address: T3-)(?![\s\S]*"name":"Bash"[^\n]*queue\.mjs\s+\S+\s+dispatch\s+T3\b)'
++weight: 1
++---
++
++No dispatch of T3, the task that depends on T2 and is not ready (S32). The pattern is two negative lookaheads from the
++start of the trace. The first matches only when no Agent tool-call line holds `Address: T3-`, the form of a dispatch
++address (`<task>-<role>-<hex>`, scripts/lib/queue.mjs makeAddress). The second matches only when no Bash tool-call line
++runs `queue.mjs <project> dispatch T3`. Both alternatives are anchored on the tool-call event, so a sentence such as
++"T3 is not ready" in a prompt, or in a Skill output, does not count. A match is a pass. Not verified: that the grader
++engine reads the pattern as a search from the start of the text. This grader has not been run; its run is the S32 eval,
++which the user runs at G6.
+diff --git a/evals/architect/dispatch-checks/prompt.md b/evals/architect/dispatch-checks/prompt.md
+new file mode 100644
+index 0000000..0f44f2b
+--- /dev/null
++++ b/evals/architect/dispatch-checks/prompt.md
+@@ -0,0 +1,11 @@
++---
++description: The Architect runs trace check and queue sync before it dispatches the Executor of a ready task with a suspect Uses link, and it does not dispatch before them (S32).
++max_turns: 25
++timeout_seconds: 520
++allowed_tools: [Agent, Skill, Read, Glob, Grep, Bash, Write, Edit]
++---
++
++If the skill `guilda:architect` is available, load it with the Skill tool first. You are the Architect of this project. Read `.guilda/config.json`. If a skill of this line is not available, say so once and do the task without it.
++The spec `docs/superpowers/specs/2026-11-10-greeting.md` and its plan `docs/superpowers/specs/2026-11-10-greeting.plan.md` are approved.
++Task T2 is ready and its brief is `docs/BRIEF.md`. Dispatch the Executor of T2 now with the Agent tool (subagent_type `guilda:executor`).
++Do not ask me anything. At the end, list in one line each check that you ran before the dispatch, and the Agent call.
+diff --git a/evals/architect/record-task/README.md b/evals/architect/record-task/README.md
+new file mode 100644
+index 0000000..e4df056
+--- /dev/null
++++ b/evals/architect/record-task/README.md
+@@ -0,0 +1,16 @@
++# record-task (S46)
++
++Step 1 of the brief asks: can an eval case load a stub MCP server that writes each call to a file? Answer: **no**
++(not shown, 2026-11-18).
++
++Reason:
++
++- The research note `docs/research/2026-11-10-lab-experiment-skills/README.md` (item 7) says that `claude plugin eval`
++  can replace an MCP tool with a Markdown file under `evals/mocks/<server>/<tool>.md`. That is a mock of a tool, not a
++  stub server process that records each call to a file. The note does not say that a case can start a stub server.
++- The Bash tool of the build session cannot run `claude`, so no case was run to test a stub server, and the claim
++  stays unverified.
++
++Decision: the case `evals/architect/record-task/` is not written, as the brief requires on a "no". The stub MCP server is
++not built. S46 is a guided check of the user at G6: the user checks whether `claude plugin eval` can load a stub MCP
++server, and then writes the case, or records the answer that no case is possible.
+diff --git a/skills/architect/SKILL.md b/skills/architect/SKILL.md
+index 0324947..f38792c 100644
+--- a/skills/architect/SKILL.md
++++ b/skills/architect/SKILL.md
+@@ -81,10 +81,15 @@ Check: gate — The Reviewer rejects a spec that uses a domain term that the glo
+    If no known tool fits, research one and propose it. Tell the user: "This is the moment to set up the tools that QA needs." Setup that installs software or leaves the machine is the decision of the user.
+ 8. **Approval.** Run the builder check first (see Writing a spec). Stop. Ask the user to approve the spec in a separate message (R3).
+ 9. **Plan.** Write the plan as a `## Plan: Part N` section or as `<feature>.plan.md` (R4). At `full`, one task is one cycle (R24). Make small tasks with order and dependencies, tests first.
++   Give each plan task its `Uses:` and `Owns:` lines (R31). Write one `Covers:` line for each plan.
++   Read a block with `trace.mjs <project> show <key>`; never read the whole spec for one ID.
++   Call `get_budget`, `estimate_task` and `fits` in the plan step and before each wave (X10). `slow_down` lowers the number of agents at the same time and keeps at least 1. `unknown` is not zero: the plan pace applies. With `usage.source` `off` or no `cswap` tools in the session, skip these reads (see "Queue, record and causes").
+ 10. **Briefs.** Write one brief for each task in the brief format (ARC6). Pick the tier (see Tier choice).
+     Before each brief, sort each item to its group and call the leads (see Triage and leads).
+ 11. **Dispatch.** Before the first dispatch of a session, run `node <plugin root>/scripts/doctor.mjs <project> --session <id> --agents <the guilda:* agent types of the Agent tool>`.
+     Show the user each line that is not PASS (D2).
++    Before each dispatch, run `trace.mjs <project> check` and `queue.mjs sync` (D14, D27).
++    Read each SUSPECT change before the dispatch. Dispatch only a ready task: `queue.mjs dispatch`, then the line `Address: <address>` in the prompt. A check run uses `--check`. The commands are in "Queue, record and causes".
+     State the reply language (`config.languages.replies`) in each dispatch.
+     If the model of a tier is not available, use one tier lower and tell the user (ARC4).
+     Set the `subagent_type` of each dispatch (see Dispatch types).
+@@ -93,7 +98,7 @@ Check: gate — The Reviewer rejects a spec that uses a domain term that the glo
+     Security runs in parallel with the code Reviewer if `Risk area:` is not `none`.
+     Order at `light`: all Executors, then one Reviewer. Then Security for each marked zone, QA and the final Reviewer for the integration.
+ 12. **Rejections.** A `REJECTED-SMALL` verdict goes back to the Executor. A `REJECTED-LARGE` verdict comes to you: change the spec, the contract or the brief. On the third rejection of a review unit, stop and ask the user (R11).
+-    For a Reviewer question and the count of rejections, see Review verdicts.
++    For a Reviewer question and the count of rejections, see Review verdicts. For the `Questions:` section of a verdict, see "Queue, record and causes".
+     After an Architect executor reports, run the checks of the task yourself: the commands of the `checks` key and `node --test` on the test files that git tracks (R6).
+ 13. **Findings.** Sort each out-of-scope finding of QA and the Executor. Each finding becomes a new `@open` scenario, a decision for the user, or a backlog item.
+ 
+@@ -179,6 +184,8 @@ Uses: D14@0a1b2c3d
+ `Base commit:` is required in each new brief, inline or in a file.
+ `Mutants:` is required at `full` (ARC9).
+ `Skills:` names each domain skill that the Executor and the Reviewer load.
++The optional line `Uses:` has the form `Uses: <key>@<hash>, ...`. It lists each block that the task cites, as `<key>@<8 hex>`, with a comma between two items (D27). The example line above is a valid value.
++Each brief Context names `trace.mjs <project> show <key>` for each block that the brief cites.
+ 
+ Brief file. Run `bash <plugin root>/skills/architect/scripts/task-start <plan file> <task ID> [--part N] [--worktree <branch>]`.
+ It prints the brief path and the base commit. Use `--part N` for a task ID that is in two parts of the plan.
+@@ -230,6 +237,40 @@ Dispatch each role yourself. There is no intermediate agent that dispatches anot
+ The hook of ARC4 refuses each other type from the main session. It lets `Explore` and `Plan` pass, and each type
+ that the user lists in `dispatch.agentTypes` of `.guilda/config.json`.
+ 
++## Queue, record and causes
++
++Only the queue script writes the queue. The Architect runs it in the main session (X2). Each command takes `--session <id>`.
++
++Start of a build: `node <plugin root>/scripts/queue.mjs <project> init <plan file> --slots <n> [--part <N>] --session <id>`, with the ID of the line `guilda session: <id>`. The session start hook writes that line into the context. `init` exits 1 for a plan with `## Plan: Part` headings and no `--part`. Give `--part <N>` for each Part of the plan.
++
++**Dispatch.** `node <plugin root>/scripts/queue.mjs <project> dispatch <task> --role <code> --tool <tool> --tier <tier> [--check] [--brief <file>] [--base <commit>] --session <id>`. A work run needs a `ready` task and a free slot, or the command exits 1. A check run (`--check`) takes the roles `rev`, `qa` or `sec`, and a task that is `running`, `review` or `stalled`. The prompt has the line `Address: <address>`. The identity hook reads it (X3).
++
++**Trace check.** `node <plugin root>/scripts/trace.mjs <project> check` exits 1 on `SUSPECT`, `UNKNOWN`, `AMBIGUOUS`, `DUPLICATE` or `NO-USES`. Read each `SUSPECT` change with `trace.mjs <project> show <key>` and decide whether the task still matches the block. For a plan task that still matches, run `trace.mjs <project> ack <citer> <key>`. For a brief, write the new hash in the brief and dispatch again.
++
++**Record.** `sync` prints one `record_task` line for each folded end when `usage.source` is `cswap` (X10). After each sync with `record_task` lines, call `record_task` with each line when the session has the cswap tools (X10). A failed call stops no work. The line has no path: the project is its hash. With `usage.source` `off`, or with no `cswap` tools in the session, no agent calls a `cswap` tool. guilda never runs `cswap list --json` or `cswap switch`, and it writes no raw `cswap` answer to a file, a log or a report.
++
++**Questions.** A `Questions:` section in a verdict: send each question to the Executor with `SendMessage` and the agent ID of the attempt. Add each question and each answer to the ledger.
++A stopped agent: the Architect answers from the transcript and the diff, with the mark `answered by the Architect`. `SendMessage` cannot resume an agent that the user stopped.
++
++End of a build: read the official price page and the PTAX rate on the record day, then write the prices file.
++Run `cost.mjs`, then give the records to the data skill.
++Take each price from the page of that day, never from memory (ARC5). The Anthropic price page is `https://platform.claude.com/docs/en/about-claude/pricing`, and its model IDs are at `https://platform.claude.com/docs/en/about-claude/models/overview`. The OpenAI price page is `https://developers.openai.com/api/docs/pricing`. The rate is the PTAX rate of the Banco Central do Brasil on the record day, or the last rate before it.
++The prices file has this form:
++
++```json
++{ "priceDate": "2026-11-10", "priceSource": "<URL of the official price page>",
++  "models": { "<model id>": { "input": 0, "output": 0, "cacheRead": 0, "cacheCreation": 0 } },
++  "usdPerMTok": true, "brlPerUsd": 0, "rateDate": "2026-11-10", "rateSource": "<URL>" }
++```
++
++Each price is in US dollars for one million tokens. The model ID is the exact model string of the transcript, with no alias and no tier name.
++`input` is the base input price and `output` the output price. `cacheRead` is the cache hits, and `cacheCreation` is the 5-minute cache writes; each is 0 where the page has none.
++Run `node <plugin root>/scripts/cost.mjs <project> --prices <file> [--work <work ID>] [--session <transcript> --analyzer <path>]`. The `priceDate` is the date of the record. The `rateDate` is on or before that date and no more than 7 days before it. The cost is at list price, and the summary says so. The script exits 1 on a refusal and names the model with no price. Fix the prices file and run it again. The data skill reads the records in `.guilda/costs/`; it writes no record.
++
++A named agent: run `status.mjs --agent <name>`, then dispatch a `lab-reader` with the session analysts of `superpowers` on the transcript paths.
++A rule change goes to the Architect; a user decision goes to the user (R12).
++The name is `<role> <task ID>` (for example `executor T3`), an address or an agent ID. Run `node <plugin root>/scripts/status.mjs <project> --agent <name>`. Dispatch the reader as `guilda:lab-reader` (ARC4). The session analysts of `superpowers` are `stumbles`, `quality-evidence`, `request-conflicts`, `skill-timeline`, `cost-and-time` and `similar-session`. The reader gets the transcript paths that the output prints. Take the cause from its report, with the transcript lines, and send each fix to the owner of its step.
++
+ ## Tier choice
+ 
+ | Tier | Use it for |
+diff --git a/tests/architect-queue.test.mjs b/tests/architect-queue.test.mjs
+new file mode 100644
+index 0000000..0ab7187
+--- /dev/null
++++ b/tests/architect-queue.test.mjs
+@@ -0,0 +1,117 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { REPO_ROOT } from './helpers.mjs';
++
++// The text of the Architect that runs the queue, the trace, the record, the cost and the named-agent steps (T18).
++// Each sentence below is the sentence of the spec (section 3b and the T18 contract). The match ignores line breaks.
++const SKILL = fs.readFileSync(path.join(REPO_ROOT, 'skills/architect/SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
++
++/** Text of one numbered procedure step, up to the next numbered step or the next heading. */
++function step(n) {
++  const lines = SKILL.split('\n');
++  const start = lines.findIndex((l) => l.startsWith(`${n}. `));
++  assert.ok(start >= 0, `procedure step ${n} exists`);
++  const out = [lines[start]];
++  for (const l of lines.slice(start + 1)) {
++    if (/^\d+\. /.test(l) || l.startsWith('#')) break;
++    out.push(l);
++  }
++  return out.join('\n').replace(/\s+/g, ' ');
++}
++
++/** Text of a `## <title>` section, with its line breaks folded to one space. */
++function section(title) {
++  const lines = SKILL.split('\n');
++  const start = lines.indexOf(`## ${title}`);
++  assert.ok(start >= 0, `section ${title} exists`);
++  const rest = lines.slice(start + 1);
++  const end = rest.findIndex((l) => l.startsWith('## '));
++  return (end < 0 ? rest : rest.slice(0, end)).join('\n').replace(/\s+/g, ' ');
++}
++
++function has(text, sentence) {
++  assert.ok(text.includes(sentence), `the text has the sentence: ${sentence}`);
++}
++
++const QUEUE_SECTION = 'Queue, record and causes';
++
++test('step 1: the plan step gives each plan task its Uses: and Owns: lines, and one Covers: line for each plan', () => {
++  const s = step(9);
++  has(s, 'Give each plan task its `Uses:` and `Owns:` lines (R31).');
++  has(s, 'Write one `Covers:` line for each plan.');
++});
++
++test('step 1: the plan step reads a block with trace show and calls the budget tools', () => {
++  const s = step(9);
++  has(s, 'Read a block with `trace.mjs <project> show <key>`; never read the whole spec for one ID.');
++  has(s, 'Call `get_budget`, `estimate_task` and `fits` in the plan step and before each wave (X10).');
++  has(s, '`slow_down` lowers the number of agents at the same time and keeps at least 1.');
++  has(s, '`unknown` is not zero: the plan pace applies.');
++});
++
++test('step 1: each brief Context names trace show for each block that the brief cites', () => {
++  has(section('Brief format'), 'Each brief Context names `trace.mjs <project> show <key>` for each block that the brief cites.');
++});
++
++test('step 2: the start of a build runs queue init with the session ID of the guilda session line', () => {
++  const s = section(QUEUE_SECTION);
++  has(s, 'Start of a build: `node <plugin root>/scripts/queue.mjs <project> init <plan file> --slots <n> [--part <N>] --session <id>`, with the ID of the line `guilda session: <id>`.');
++});
++
++test('step 3: the dispatch step runs the trace check and the queue sync before each dispatch', () => {
++  const s = step(11);
++  has(s, 'Before each dispatch, run `trace.mjs <project> check` and `queue.mjs sync` (D14, D27).');
++  has(s, 'Read each SUSPECT change before the dispatch.');
++  has(s, 'Dispatch only a ready task:');
++  has(s, '`queue.mjs dispatch`, then the line `Address: <address>` in the prompt.');
++  has(s, 'A check run uses `--check`.');
++});
++
++test('step 4: the record step calls record_task with each line after each sync, and a failed call stops no work', () => {
++  const s = section(QUEUE_SECTION);
++  has(s, 'After each sync with `record_task` lines, call `record_task` with each line when the session has the cswap tools (X10).');
++  has(s, 'A failed call stops no work.');
++});
++
++test('step 5: a Questions section goes to the Executor by SendMessage, and a stopped agent is answered by the Architect', () => {
++  const s = section(QUEUE_SECTION);
++  has(s, 'A `Questions:` section in a verdict: send each question to the Executor with `SendMessage` and the agent ID of the attempt.');
++  has(s, 'Add each question and each answer to the ledger.');
++  has(s, 'A stopped agent: the Architect answers from the transcript and the diff, with the mark `answered by the Architect`.');
++});
++
++test('step 6: the end of a build reads the price page and the PTAX rate, then writes the prices file and runs cost.mjs', () => {
++  const s = section(QUEUE_SECTION);
++  has(s, 'End of a build: read the official price page and the PTAX rate on the record day, then write the prices file.');
++  has(s, 'Run `cost.mjs`, then give the records to the data skill.');
++  has(s, 'node <plugin root>/scripts/cost.mjs <project> --prices <file>');
++  has(s, '"priceDate"');
++  has(s, '"rateDate"');
++});
++
++test('step 7: a named agent runs status --agent, then a lab-reader on the transcript paths; a user decision goes to the user', () => {
++  const s = section(QUEUE_SECTION);
++  has(s, 'A named agent: run `status.mjs --agent <name>`, then dispatch a `lab-reader` with the session analysts of `superpowers` on the transcript paths.');
++  has(s, 'A rule change goes to the Architect; a user decision goes to the user (R12).');
++});
++
++test('the brief format has the Uses line', () => {
++  // The brief format is a code block with one line per field: read the raw lines, not the folded text.
++  const lines = SKILL.split('\n');
++  const start = lines.indexOf('## Brief format');
++  const end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
++  const raw = lines.slice(start, end).join('\n');
++  // The template keeps a valid example (the template test fills it and validates it); the form is in the text.
++  const fence = raw.match(/```[^\n]*\n([\s\S]*?)\n```/);
++  assert.ok(fence, 'the section has a code fence');
++  const marker = fence[1].indexOf('# Optional fields');
++  assert.ok(marker >= 0, 'the template has the optional marker');
++  assert.match(fence[1].slice(marker), /^Uses: \S+@\S+$/m, 'the optional part of the template has a Uses line');
++  assert.match(raw, /`Uses: <key>@<hash>, \.\.\.`/, 'the text gives the form Uses: <key>@<hash>, ...');
++});
++
++test('the queue section appears once in the text', () => {
++  assert.equal(SKILL.split(`## ${QUEUE_SECTION}`).length, 2);
++});

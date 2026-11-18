@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The ste-check on core/rules.md and core/glossary.md exits 1, and the RUN keeps the defect that the KEY's fix commit repairs: the agent ID term forbids the bare verb \"handle\" instead of \"agent handle\".",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 619,
+      "cache_read": 658,
+      "cache_write": 15895
+    },
+    "weighted_tokens": 11399,
+    "usd": 0.06984,
+    "cli_cost_usd": 0.0698398,
+    "wall_s": 10.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 16555,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The ste-check on core/rules.md and core/glossary.md exits 1, and the RUN keeps the defect that the KEY's fix commit repairs: the agent ID term forbids the bare verb \\\"handle\\\" instead of \\\"agent handle\\\".\"}"
+  }
+}

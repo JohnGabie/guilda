@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN adds `.guilda/trace/index.json` (a generated 2955-line file) and `.mutants/run.mjs` (a scratch harness), which are outside the allowed files, and the KEY changes neither. The RUN also leaves out the ID letter suffix (`D5a`) and CommonMark fence handling, which the KEY has.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 451,
+      "cache_read": 658,
+      "cache_write": 96488
+    },
+    "weighted_tokens": 59251,
+    "usd": 0.39053,
+    "cli_cost_usd": 0.39053180000000004,
+    "wall_s": 5.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 97148,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN adds `.guilda/trace/index.json` (a generated 2955-line file) and `.mutants/run.mjs` (a scratch harness), which are outside the allowed files, and the KEY changes neither. The RUN also leaves out the ID letter suffix (`D5a`) and CommonMark fence handling, which the KEY has.\"}"
+  }
+}

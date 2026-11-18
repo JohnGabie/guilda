@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN's --worktree tests call project() directly, so <repo>.worktrees is created in the shared temp folder. The KEY's fix commit a83c875 repairs exactly this by nesting the repo under its own temp folder, so the RUN keeps the defect that fix repaired.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 676,
+      "cache_read": 658,
+      "cache_write": 13799
+    },
+    "weighted_tokens": 10313,
+    "usd": 0.06203,
+    "cli_cost_usd": 0.0620258,
+    "wall_s": 6.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14459,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN's --worktree tests call project() directly, so <repo>.worktrees is created in the shared temp folder. The KEY's fix commit a83c875 repairs exactly this by nesting the repo under its own temp folder, so the RUN keeps the defect that fix repaired.\"}"
+  }
+}

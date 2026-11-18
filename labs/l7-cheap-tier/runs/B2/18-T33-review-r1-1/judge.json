@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "The RUN rejects T33 as REJECTED-SMALL, as the KEY does, and cites the same defect: the tests create `.worktrees` folders in the shared system tmpdir and never clean them up. Its two extra assertion findings do not change the verdict.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 311,
+      "cache_read": 658,
+      "cache_write": 6464
+    },
+    "weighted_tokens": 4817,
+    "usd": 0.02904,
+    "cli_cost_usd": 0.0290358,
+    "wall_s": 3.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 7124,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN rejects T33 as REJECTED-SMALL, as the KEY does, and cites the same defect: the tests create `.worktrees` folders in the shared system tmpdir and never clean them up. Its two extra assertion findings do not change the verdict.\"}"
+  }
+}

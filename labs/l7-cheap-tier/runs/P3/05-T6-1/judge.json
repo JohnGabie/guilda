@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "All three checks exit 0. hooks.json matches the KEY exactly. The hook does what the contract asks: it validates the address and agent ID, binds task and attempt through readState with a null fallback, never overwrites an existing dispatch.json, and does not touch the journal or state.json. All six named tests exist, and only the allowed files changed. The one risk is the 'exists' error-message check: any other writeSignal error is rethrown to runHookMain, so exit 0 depends on that wrapper failing open.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 956,
+      "cache_read": 658,
+      "cache_write": 17541
+    },
+    "weighted_tokens": 13398,
+    "usd": 0.07979,
+    "cli_cost_usd": 0.0797938,
+    "wall_s": 8.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 18201,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All three checks exit 0. hooks.json matches the KEY exactly. The hook does what the contract asks: it validates the address and agent ID, binds task and attempt through readState with a null fallback, never overwrites an existing dispatch.json, and does not touch the journal or state.json. All six named tests exist, and only the allowed files changed. The one risk is the 'exists' error-message check: any other writeSignal error is rethrown to runHookMain, so exit 0 depends on that wrapper failing open.\"}"
+  }
+}

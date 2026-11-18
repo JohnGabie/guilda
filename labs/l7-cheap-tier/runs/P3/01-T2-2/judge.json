@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Checks pass and all named tests and contract items are covered (exit codes, timeout, 500-char cut, log guards, ID/no-.guilda refusals, exit 0 gives done, hard-link guard). The run leaves usage extraction and limit detection as stubs, but the brief says usage stays null and a limit end is error until L2 records the fields.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1438,
+      "cache_read": 658,
+      "cache_write": 28011
+    },
+    "weighted_tokens": 21126,
+    "usd": 0.12649,
+    "cli_cost_usd": 0.12649380000000002,
+    "wall_s": 13.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 28671,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Checks pass and all named tests and contract items are covered (exit codes, timeout, 500-char cut, log guards, ID/no-.guilda refusals, exit 0 gives done, hard-link guard). The run leaves usage extraction and limit detection as stubs, but the brief says usage stays null and a limit end is error until L2 records the fields.\"}"
+  }
+}

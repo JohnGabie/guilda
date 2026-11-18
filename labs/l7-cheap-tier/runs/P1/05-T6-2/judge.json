@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "All three checks exit 0, only the allowed files changed, and the hooks.json entry matches the KEY. The hook reads the Address line and agentId, applies every fail-open guard, and writes dispatch.json via writeSignal without touching the journal or state. All required tests are present. Residual risk: it swallows only the 'exists' error from writeSignal, so a different write error depends on runHookMain exiting 0.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1626,
+      "cache_read": 658,
+      "cache_write": 17637
+    },
+    "weighted_tokens": 15465,
+    "usd": 0.08688,
+    "cli_cost_usd": 0.0868778,
+    "wall_s": 16.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 18297,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All three checks exit 0, only the allowed files changed, and the hooks.json entry matches the KEY. The hook reads the Address line and agentId, applies every fail-open guard, and writes dispatch.json via writeSignal without touching the journal or state. All required tests are present. Residual risk: it swallows only the 'exists' error from writeSignal, so a different write error depends on runHookMain exiting 0.\"}"
+  }
+}

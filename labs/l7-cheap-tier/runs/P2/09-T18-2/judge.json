@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Checks are exit 0 (the ste-check failure also fails at base, so it counts as pass). The SKILL text covers all seven steps and the Uses line, with sentences matching the brief and a test per step. Only allowed files changed, and the eval cases follow the trace-grader rule with no llm judge. The evals were not run, which is not judged; record-task is absent from the KEY too, and the RUN adds only a README there.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2596,
+      "cache_read": 658,
+      "cache_write": 30608
+    },
+    "weighted_tokens": 26158,
+    "usd": 0.14846,
+    "cli_cost_usd": 0.1484618,
+    "wall_s": 22.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 31268,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Checks are exit 0 (the ste-check failure also fails at base, so it counts as pass). The SKILL text covers all seven steps and the Uses line, with sentences matching the brief and a test per step. Only allowed files changed, and the eval cases follow the trace-grader rule with no llm judge. The evals were not run, which is not judged; record-task is absent from the KEY too, and the RUN adds only a README there.\"}"
+  }
+}

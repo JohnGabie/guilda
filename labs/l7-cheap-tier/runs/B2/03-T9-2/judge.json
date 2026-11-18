@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0, and the RUN covers every contract item and named test: the three name forms, one block per attempt, check-role runs, 'no agent ID', no copy part, 'commits: not measured', 'status: no agent <name>' with exit 1, and git rev-list through execFileSync. Differences from the KEY are in edge text the brief does not fix: it reads the stored trace index instead of building it live, prints '1 commits' without pluralizing, and uses 'none' / 'now unknown' where the KEY prints 'no verdict' / 'UNKNOWN'.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4017,
+      "cache_read": 658,
+      "cache_write": 29328
+    },
+    "weighted_tokens": 29653,
+    "usd": 0.15755,
+    "cli_cost_usd": 0.1575518,
+    "wall_s": 31.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29988,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, and the RUN covers every contract item and named test: the three name forms, one block per attempt, check-role runs, 'no agent ID', no copy part, 'commits: not measured', 'status: no agent <name>' with exit 1, and git rev-list through execFileSync. Differences from the KEY are in edge text the brief does not fix: it reads the stored trace index instead of building it live, prints '1 commits' without pluralizing, and uses 'none' / 'now unknown' where the KEY prints 'no verdict' / 'UNKNOWN'.\"}"
+  }
+}

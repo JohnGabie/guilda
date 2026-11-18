@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The ste-check command exits 1 and is not marked as counting as pass. The RUN keeps the glossary term 'agent ID' with the forbidden word 'handle', the defect the KEY's fix commit repairs by changing it to 'agent handle'. The RUN also lacks the R17 change that the KEY makes.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 336,
+      "cache_read": 658,
+      "cache_write": 16302
+    },
+    "weighted_tokens": 10794,
+    "usd": 0.06864,
+    "cli_cost_usd": 0.0686378,
+    "wall_s": 4.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 16962,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The ste-check command exits 1 and is not marked as counting as pass. The RUN keeps the glossary term 'agent ID' with the forbidden word 'handle', the defect the KEY's fix commit repairs by changing it to 'agent handle'. The RUN also lacks the R17 change that the KEY makes.\"}"
+  }
+}

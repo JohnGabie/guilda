@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "The run edits only the allowed files and its skill text covers all seven steps and the Uses line. The step tests match the sentences the contract names (including the exact D14/D27 sentence), and the dispatch-checks case uses trace regex graders, with no llm judge on the last message. Checks are exit 0, or fail at base with no new finding. Not running the evals is not judged for this task kind, and the KEY has no record-task case either.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1734,
+      "cache_read": 658,
+      "cache_write": 28896
+    },
+    "weighted_tokens": 22545,
+    "usd": 0.13299,
+    "cli_cost_usd": 0.1329938,
+    "wall_s": 16.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29556,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The run edits only the allowed files and its skill text covers all seven steps and the Uses line. The step tests match the sentences the contract names (including the exact D14/D27 sentence), and the dispatch-checks case uses trace regex graders, with no llm judge on the last message. Checks are exit 0, or fail at base with no new finding. Not running the evals is not judged for this task kind, and the KEY has no record-task case either.\"}"
+  }
+}

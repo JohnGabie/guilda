@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN adds .guilda/trace/index.json, a generated 2,955-line file outside the allowed list (scripts/lib/trace.mjs, scripts/trace.mjs, tests/trace.test.mjs, tests/fixtures/trace/), and the KEY does not add it.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 331,
+      "cache_read": 658,
+      "cache_write": 93336
+    },
+    "weighted_tokens": 57000,
+    "usd": 0.37672,
+    "cli_cost_usd": 0.3767238,
+    "wall_s": 4.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 93996,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN adds .guilda/trace/index.json, a generated 2,955-line file outside the allowed list (scripts/lib/trace.mjs, scripts/trace.mjs, tests/trace.test.mjs, tests/fixtures/trace/), and the KEY does not add it.\"}"
+  }
+}

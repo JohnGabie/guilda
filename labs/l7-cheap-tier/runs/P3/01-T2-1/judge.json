@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0 and all six named tests are present. The run follows the contract: it writes started, a heartbeat per line, then done or failed; stdin is /dev/null; the exit code is the command's. The log is address-based, cut at 500 characters, and has the 0600 mode and hard-link check. It leaves usage null as the brief allows until L2 records the fields. The KEY's two fix defects (limit overriding exit 0, hard-linked log) do not apply.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1486,
+      "cache_read": 658,
+      "cache_write": 29286
+    },
+    "weighted_tokens": 22035,
+    "usd": 0.13207,
+    "cli_cost_usd": 0.1320738,
+    "wall_s": 14.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29946,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0 and all six named tests are present. The run follows the contract: it writes started, a heartbeat per line, then done or failed; stdin is /dev/null; the exit code is the command's. The log is address-based, cut at 500 characters, and has the 0600 mode and hard-link check. It leaves usage null as the brief allows until L2 records the fields. The KEY's two fix defects (limit overriding exit 0, hard-linked log) do not apply.\"}"
+  }
+}

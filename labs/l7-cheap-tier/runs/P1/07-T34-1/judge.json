@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN changes .guilda/.gitignore, which the brief does not allow and the KEY does not touch. It also has defects that the KEY's fix commits repair: ANSI-C quoting is not decoded (the RUN calls it a known gap), text piped into a shell is not read, busybox is not handled, and a RangeError from deep nesting is rethrown instead of failing closed.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 567,
+      "cache_read": 658,
+      "cache_write": 41647
+    },
+    "weighted_tokens": 26694,
+    "usd": 0.17233,
+    "cli_cost_usd": 0.1723278,
+    "wall_s": 5.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 42307,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN changes .guilda/.gitignore, which the brief does not allow and the KEY does not touch. It also has defects that the KEY's fix commits repair: ANSI-C quoting is not decoded (the RUN calls it a known gap), text piped into a shell is not read, busybox is not handled, and a RangeError from deep nesting is rethrown instead of failing closed.\"}"
+  }
+}

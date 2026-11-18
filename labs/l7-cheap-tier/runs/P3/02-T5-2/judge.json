@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0. The RUN has the exports, commands and all 13 named tests. It also meets the contract on journal citers, read commits, the R31 legacy test, git calls with timeouts, atomic index write and the R28 refusal. Its gaps against the KEY (letter-suffix IDs, CommonMark fence lengths, output wording) are not stated in the brief, so I could not count them as failures.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 6576,
+      "cache_read": 658,
+      "cache_write": 47759
+    },
+    "weighted_tokens": 48389,
+    "usd": 0.25687,
+    "cli_cost_usd": 0.25686580000000003,
+    "wall_s": 50.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 48419,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0. The RUN has the exports, commands and all 13 named tests. It also meets the contract on journal citers, read commits, the R31 legacy test, git calls with timeouts, atomic index write and the R28 refusal. Its gaps against the KEY (letter-suffix IDs, CommonMark fence lengths, output wording) are not stated in the brief, so I could not count them as failures.\"}"
+  }
+}

@@ -1,0 +1,315 @@
+{
+  "arm": "P3",
+  "case": "08-T13",
+  "k": 2,
+  "task": "T13",
+  "kind": "hook",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": "journeyman",
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "plan",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 30,
+        "output": 12654,
+        "cache_read": 703897,
+        "cache_write": 51700
+      },
+      "weighted_tokens": 73223,
+      "usd": 0.40379,
+      "cli_cost_usd": 0.4037897,
+      "wall_s": 95.8,
+      "turns": 16,
+      "exit": 1,
+      "terminal_reason": "max_turns",
+      "is_error": true,
+      "mean_prompt_tokens_per_turn": 47227,
+      "final_text": ""
+    },
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 88,
+        "output": 30486,
+        "cache_read": 3429678,
+        "cache_write": 88372
+      },
+      "weighted_tokens": 6880,
+      "usd": 0.06722,
+      "cli_cost_usd": 0.10037998000000002,
+      "wall_s": 287.2,
+      "turns": 51,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 68983,
+      "usd_low_base_row": 0.06722,
+      "usd_high_over_100k_row": 0.33611,
+      "final_text": "**Status: partial. Nothing is committed.** The brief's named tests pass, but the full suite has 3 failures outside my file list, and the worktree is on a detached HEAD (`f699c2f`), not `task/0.3.0-W2`. I did not create a branch.\n\n**Changes (uncommitted):**\n- `core/rules.md`: R31 and R32 blocks copied from spec section 3a (lines 368–372 and 393–396, the main R32 variant with the role check). Both pass `lint-rules --prefix R`.\n- `core/glossary.md`: the 8 lines of section 3b after `Lab group`. `address` uses the 0.4.0 text.\n- `scripts/hooks/session-start.mjs`: adds `guilda session: <id>` as the last context line when `session_id` is a string matching `/^[A-Za-z0-9._-]{1,128}$/`.\n- `tests/core-content.test.mjs`: `LEVELS` gets R31 gate and R32 law; the full-files limit becomes 150; new tests for both levels; the glossary term list gets the 8 terms in order.\n- `tests/session-start.test.mjs`: S9 test (session `s-1`), a space-in-session-ID test, and the pin renamed to 107. The pin fixture now writes a live extension marker, so it has no extension notice. Measured count is 106, under the pin.\n\n**Verified:**\n- `node --test tests/core-content.test.mjs tests/session-start.test.mjs`: 56 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: no output, and the CLI test in core-content passes.\n- `node scripts/ste-check.mjs core/rules.md core/glossary.md`: exit 1 with 4 findings (rules.md 68, 124, 138; glossary.md 27). None are on lines I added, but I did not confirm this against the base.\n- Full suite (`node --test tests/*.test.mjs`): 797 tests, 794 pass, 3 fail.\n\n**Not verified / not done:**\n- **Fail-first (EXE2):** not run. My attempt to restore the old files in a scratch copy was denied. The R31/R32 and session-line tests should fail on the old code, but I have not shown it. The space-in-session test passes on the old code too, because it is a negative check.\n- **L2 result:** there is no L2 report in the repo. I used the PASS variants. The FAIL variants (the second `Check:` line for R32, no session line) are not applied.\n- **DU9 / PK10–12 / DU1:** not found in the repo. I used the spec's 107 pin.\n- **Spec approval:** section 5 of the 0.3.0 spec still has R31, R32 and the glossary lines unchecked.\n\n**Stuck: out-of-scope test failures from the glossary.** The `agent ID` line says `Forbidden: agent name, handle.`. Because ste-check reads the glossary, \"handle\" is now a forbidden-word finding everywhere:\n- `tests/ste.test.mjs:93` expects 20 glossary terms; there are now 28.\n- `tests/ste.test.mjs:114` gets an extra `forbidden-word \"handle\"` finding.\n- `tests/post-tool-use.test.mjs:50` gets 8 vague-word findings instead of 15, because the 15-finding cap is shared with the new findings.\n\nThe spec says this line \"adds no new finding\", which is wrong for the current ste-check. I did not change the spec text or those tests because they are outside my file list. Decisions for the Architect:\n1. Change the `agent ID` forbidden word (for example, drop `handle`), or accept the new findings and update the three tests.\n2. Which R32 and session-line variant applies, from the L2 result.\n\nOnce you decide, I can finish the change and commit it."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 32,
+        "output": 8473,
+        "cache_read": 653690,
+        "cache_write": 34828
+      },
+      "weighted_tokens": 50257,
+      "usd": 0.28947,
+      "cli_cost_usd": 0.28947500000000004,
+      "wall_s": 99.3,
+      "turns": 27,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 25502,
+      "final_text": "Result: REJECTED-LARGE\nStage: code\nTask: T13 — R31 e R32 em core/rules.md, a linha de sessão da guilda e as linhas do glossário 0.3.0\nRejection count: 1 of 3 (não vi o histórico de rejeições; assumi a primeira)\n\nProblems:\n- `core/glossary.md:33-40` — R3, R6 — As oito linhas novas do glossário quebram três testes que já existiam, e os três fora da lista de arquivos do brief. As linhas batem com a seção 3b e com o texto do 0.4.0, mas a premissa da seção 3b (\"a linha `agent ID` não adiciona nenhum achado novo\") é falsa.\n  - `tests/ste.test.mjs:93` `parseGlossary reads the core/glossary.md format` espera 20 termos e agora recebe 28.\n  - `tests/ste.test.mjs:122` `CLI prints <file>:<line> <kind> <detail>` espera só `vague-word \"handle\"`. Agora sai também `forbidden-word \"handle\", use \"agent ID\"`, porque `agent ID` e `address` agora proíbem `handle`.\n  - `tests/post-tool-use.test.mjs:55` `at most 15 findings listed` espera 15 achados `vague-word` e recebe 8. O mesmo achado `forbidden-word \"handle\"` entra na lista de no máximo 15.\n  - O Executor não pode corrigir isso dentro do escopo. Consertar exige editar testes fora de `Files it may touch:` e decidir se `handle` fica no vocabulário vago ou nas linhas do glossário. É mudança de lista de arquivos e de contrato, então vai para o Architect (REV1).\n- `core/glossary.md:35` e `:40` — R15 — `ste-check` aponta `long-sentence` (26 e 27 palavras, limite 25) nas linhas `address` e `cost record`. O texto é obrigatório palavra por palavra pela seção 3b e pelo 0.4.0, então o Executor não podia mudá-lo. Registro isto para o Architect. O `ste-check` já saía com exit 1 antes do diff, por `core/glossary.md:27` e `core/rules.md:68`, `:124` e `:138`, linhas que o diff não tocou.\n\nO que conferi e está certo:\n- Os blocos R31 e R32 em `core/rules.md:151-159` batem palavra por palavra com a seção 3a (`2026-11-10-guilda-0.3.0.md:368-371` e `393-396`).\n- As oito linhas do glossário batem com a seção 3b. `address` usa o texto do 0.4.0, na ordem pedida pelo brief.\n- `LEVELS` tem `R31: 'gate'` e `R32: 'law'`, e o limite dos arquivos completos passou a 150.\n- `session-start.mjs:153-155` põe a linha `guilda session: <id>` por último, só quando o ID casa com `/^[A-Za-z0-9._-]{1,128}$/`. Um `session_id` com espaço não gera linha.\n- O pin de 107 usa um fixture sem aviso da extensão, com o marcador vivo, e `assert.doesNotMatch(ctx, /guilda-skills did not load/)` confirma isso.\n- O diff toca só os cinco arquivos permitidos, sem artefato gerado, segredo ou caminho absoluto.\n\nEvidence:\n- `node --test tests/core-content.test.mjs tests/session-start.test.mjs` — exit 0, 56 de 56 passam, incluindo os testes de S9 e o de 107 linhas.\n- `node scripts/lint-rules.mjs` — exit 0, sem saída.\n- `node scripts/ste-check.mjs core/rules.md core/glossary.md` — exit 1:\n  - `core/rules.md:68 long-sentence 37 words, limit 25`\n  - `core/rules.md:124 long-sentence 28 words, limit 25`\n  - `core/rules.md:138 long-sentence 26 words, limit 25`\n  - `core/glossary.md:27 long-sentence 27 words, limit 25`\n  - `core/glossary.md:35 long-sentence 26 words, limit 25`\n  - `core/glossary.md:40 long-sentence 27 words, limit 25`\n- `node --test tests/*.test.mjs` — exit 1, 797 testes, 794 passam e 3 falham: os três listados em Problems.\n\nSecurity: not applicable\nQA: not yet — não se aplica a este estágio\nNot verified:\n- Mutantes: o brief não tem campo `Mutants:`. Se o nível do processo for `full`, falta rodá-los depois do conserto.\n- Os controles AIG: a tarefa não adiciona prompt, skill nem agente.\n- O número DU9 (108 em (a), 107 em (b) e (c)): não achei a decisão DU9 no repo. Conferi só o pin de 107 do brief, que está no teste.\n- Não vi o relatório final do Executor, só o diff.\n\nUser must look: no\nViolations: R3, R6, R15"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 8,
+        "output": 2581,
+        "cache_read": 113364,
+        "cache_write": 8527
+      },
+      "weighted_tokens": 564,
+      "usd": 0.00413,
+      "cli_cost_usd": 0.00413034,
+      "wall_s": 16.7,
+      "turns": 4,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 30475,
+      "usd_low_base_row": 0.00413,
+      "usd_high_over_100k_row": 0.02065,
+      "final_text": "Status: blocked\n\nBranch / commit: task/0.3.0-W2 @ f16628a \"runner: uncommitted work of the role\". No new commit. The worktree is clean, so nothing changed in this round.\n\nChanges: none. The three failing tests and the `ste-check` long-sentence findings can't be fixed inside `Files it may touch:` without changing the spec text or the test files, so I stopped instead of editing.\n\nTests failed first: not applicable. No code changed in this round, so there is no new failure to record against the old code.\n\nVerified:\n- `node --test tests/ste.test.mjs tests/post-tool-use.test.mjs`: fails with the problem the verdict describes. `tests/ste.test.mjs:122` gets `a.md:1 vague-word \"handle\"` followed by `a.md:1 forbidden-word \"handle\", use \"agent ID\"`, where the test expects only the first line. The other two failures are the ones the verdict lists (`tests/ste.test.mjs:93` and `tests/post-tool-use.test.mjs:55`). I ran only these two suites in this round, not the whole suite.\n- `core/glossary.md` lines 33 to 40 contain `Forbidden: agent name, handle.` (agent ID) and `Forbidden: mailbox name, agent handle.` (address). These are the source of the new `forbidden-word \"handle\"` finding.\n- The `long-sentence` findings at `core/glossary.md:35` and `:40` (26 and 27 words) come from the section 3b text, which must be kept word for word.\n\nNot verified:\n- I did not re-run the full suite or `ste-check` in this round. The verdict's numbers come from the Reviewer's run.\n- I did not check whether the 0.4.0 text for `address` is the only source of the `handle` forbidden word.\n\nFound outside the spec: the conflict between section 3b and the test files. Section 3b's premise that the `agent ID` line adds no new finding is false. The `handle` word is in the forbidden lists of two new lines, and two existing tests count it.\n\nQuestions for the Architect (REV1):\n1. Should `handle` stay in the vague-word list, or should the forbidden lists of `agent ID` and `address` stop using `handle`? The second option changes section 3b, which is fixed text, so the choice is yours.\n2. Who updates `tests/ste.test.mjs:93` and `:122` and `tests/post-tool-use.test.mjs:55` (expected 15 findings, now 8)? They are outside this brief's file list.\n3. The `long-sentence` findings at `core/glossary.md:35` and `:40` come from fixed text. Should that text be exempt from the check, or should the limit change? Both `ste-check` failures at `core/glossary.md:27` and in `core/rules.md` were already there before this task.\n\nOnce the Architect answers these, I can apply the fix to the files the answer names and commit it."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 18,
+        "output": 5565,
+        "cache_read": 335617,
+        "cache_write": 22837
+      },
+      "weighted_tokens": 32422,
+      "usd": 0.1806,
+      "cli_cost_usd": 0.18059569999999997,
+      "wall_s": 57.7,
+      "turns": 14,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 25605,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T13 — R31 and R32 in core/rules.md, the guilda session line, and the 0.3.0 glossary lines\nRejection count: 0 of 3\nProblems:\n- core/glossary.md:35 and core/glossary.md:40 — no rule ID (a spec defect, not an Executor defect) — `ste-check` reports long-sentence findings (26 and 27 words, limit 25) on the `address` and `cost record` lines. Both lines are word for word from section 3b of the 0.3.0 spec and from the 0.4.0 spec for `address`. The spec says only the `agent ID` line adds no finding, and it does not mention these two. I did not reject, because the contract fixes the text. The Architect should decide whether to shorten the two lines in the spec, or to accept the findings.\n- The other four `ste-check` findings are at core/rules.md:68, 124 and 138 and core/glossary.md:27. They sit on lines that this diff does not touch, so they were there at the base. The controller's exit 1 comes from these four plus the two above.\n\nEvidence:\n- `git diff f699c2f..f16628a --stat`: 5 files, all inside `Files it may touch:`. `scripts/lib/rules-context.mjs` is untouched. The short forms in the context come from the `Check:` level, so no edit was needed there.\n- Word-for-word compare of the R31 and R32 blocks in core/rules.md against section 3a of the 0.3.0 spec: identical. This includes the full `Check:` line of R32, which is the pre-fallback text (the 0.3.0 spec says it becomes the short line only if L2 returns NO-GO).\n- Word-for-word compare of the eight glossary lines against the spec table in section 3b, and `address` against the 0.4.0 spec: identical. They come in the right order after the last term, in the fixed format.\n- `node --test tests/core-content.test.mjs tests/session-start.test.mjs`, exit 0: 56 tests, 56 pass, 0 fail. This includes the S9 test, the 150-line limit test, R31 `gate`, R32 `law`, the glossary test, the 107 pin and the session_id-with-a-space test.\n- `node scripts/lint-rules.mjs`, exit 0, no output.\n- `node scripts/ste-check.mjs core/rules.md core/glossary.md`, exit 1:\n  - core/rules.md:68 long-sentence 37 words, limit 25\n  - core/rules.md:124 long-sentence 28 words, limit 25\n  - core/rules.md:138 long-sentence 26 words, limit 25\n  - core/glossary.md:27 long-sentence 27 words, limit 25\n  - core/glossary.md:35 long-sentence 26 words, limit 25\n  - core/glossary.md:40 long-sentence 27 words, limit 25\n- Session line: `session-start.mjs:154-155` adds it as the last part, after the diary and the violation lines. It is gated on `typeof string` and `/^[A-Za-z0-9._-]{1,128}$/`. A session_id of `'s 1'` gives no line. A later check that session_id `s-1` gives `lines.at(-1)` equal to `guilda session: s-1` passed.\n- The 107 pin: the fixture writes the `.extension-live.json` marker, so there is no extension notice in the fixture. It asserts `doesNotMatch(/guilda-skills did not load/)` and `/guilda updated/` too. The 107 matches the spec count (103 + 2 + 1 + 1).\n- The brief has no `Mutants:` field and no AI artifact is touched, so there is no mutant or AIG check.\n\nSecurity: not applicable\nQA: not yet — not yet\nNot verified:\n- Whether each new test failed against the old code (EXE2). I did not get the Executor's final answer, so I did not see the failure output.\n- The 108 on (a) and 107 on (c) pins of DU9. The brief's test list covers only the (b) test.\n- The R32 `Check:` fallback line. It depends on L2, and the hook is T14.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 332,
+      "cache_read": 658,
+      "cache_write": 16080
+    },
+    "weighted_tokens": 10649,
+    "usd": 0.06771,
+    "cli_cost_usd": 0.0677098,
+    "wall_s": 4.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 16740,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The ste-check command exits 1. The RUN's glossary entry 'agent ID' forbids the bare word 'handle', which is the defect the KEY's fix commit repairs (it forbids 'agent handle' instead). The ste-check check is not marked as counting as a pass.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-LARGE"
+    },
+    {
+      "round": 1,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/core-content.test.mjs tests/session-start.test.mjs",
+        "exit": 0,
+        "tail": "393.090994ms)\n✔ no context line starts with Why: or Check: (397.057962ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (390.284594ms)\n✔ S9: the context has the short forms of R31 and R32 and the session line (395.010081ms)\n✔ a session_id with a space gives no session line (391.389177ms)\n✔ context has 107 non-blank lines or fewer with a 20-line project rules file and a version notice (89.002535ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (791.32355ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (393.998876ms)\n✔ the extension loaded: no notice (186.42419ms)\n✔ no notice at compact and resume, and no wait (183.64984ms)\n✔ no .guilda folder: only the R28 notice (90.504155ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (176.073008ms)\n✔ a marker with a parse error means not yet, then not loaded (398.305463ms)\n✔ the session start writes .extension-live.json into .gitignore (399.880782ms)\nℹ tests 56\nℹ suites 0\nℹ pass 56\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14892.02287\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs core/rules.md core/glossary.md",
+        "exit": 1,
+        "tail": "core/rules.md:68 long-sentence 37 words, limit 25\ncore/rules.md:124 long-sentence 28 words, limit 25\ncore/rules.md:138 long-sentence 26 words, limit 25\ncore/glossary.md:27 long-sentence 27 words, limit 25\ncore/glossary.md:35 long-sentence 26 words, limit 25\ncore/glossary.md:40 long-sentence 27 words, limit 25\n",
+        "findings": {
+          "core/rules.md|long-sentence N words, limit N": 3,
+          "core/glossary.md|long-sentence N words, limit N": 3
+        },
+        "base_exit": 1,
+        "new_findings": [
+          "core/glossary.md|long-sentence N words, limit N x2"
+        ],
+        "pass": false
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/core-content.test.mjs tests/session-start.test.mjs",
+        "exit": 0,
+        "tail": ".327801ms)\n✔ no context line starts with Why: or Check: (397.440864ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (399.194039ms)\n✔ S9: the context has the short forms of R31 and R32 and the session line (394.26152ms)\n✔ a session_id with a space gives no session line (398.843308ms)\n✔ context has 107 non-blank lines or fewer with a 20-line project rules file and a version notice (90.887036ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (788.419186ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (393.376773ms)\n✔ the extension loaded: no notice (181.244065ms)\n✔ no notice at compact and resume, and no wait (181.945257ms)\n✔ no .guilda folder: only the R28 notice (82.713912ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (175.725833ms)\n✔ a marker with a parse error means not yet, then not loaded (392.918448ms)\n✔ the session start writes .extension-live.json into .gitignore (397.417269ms)\nℹ tests 56\nℹ suites 0\nℹ pass 56\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14851.000634\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs core/rules.md core/glossary.md",
+        "exit": 1,
+        "tail": "core/rules.md:68 long-sentence 37 words, limit 25\ncore/rules.md:124 long-sentence 28 words, limit 25\ncore/rules.md:138 long-sentence 26 words, limit 25\ncore/glossary.md:27 long-sentence 27 words, limit 25\ncore/glossary.md:35 long-sentence 26 words, limit 25\ncore/glossary.md:40 long-sentence 27 words, limit 25\n",
+        "findings": {
+          "core/rules.md|long-sentence N words, limit N": 3,
+          "core/glossary.md|long-sentence N words, limit N": 3
+        },
+        "base_exit": 1,
+        "new_findings": [
+          "core/glossary.md|long-sentence N words, limit N x2"
+        ],
+        "pass": false
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/core-content.test.mjs tests/session-start.test.mjs",
+      "exit": 0,
+      "tail": ".327801ms)\n✔ no context line starts with Why: or Check: (397.440864ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (399.194039ms)\n✔ S9: the context has the short forms of R31 and R32 and the session line (394.26152ms)\n✔ a session_id with a space gives no session line (398.843308ms)\n✔ context has 107 non-blank lines or fewer with a 20-line project rules file and a version notice (90.887036ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (788.419186ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (393.376773ms)\n✔ the extension loaded: no notice (181.244065ms)\n✔ no notice at compact and resume, and no wait (181.945257ms)\n✔ no .guilda folder: only the R28 notice (82.713912ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (175.725833ms)\n✔ a marker with a parse error means not yet, then not loaded (392.918448ms)\n✔ the session start writes .extension-live.json into .gitignore (397.417269ms)\nℹ tests 56\nℹ suites 0\nℹ pass 56\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14851.000634\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs core/rules.md core/glossary.md",
+      "exit": 1,
+      "tail": "core/rules.md:68 long-sentence 37 words, limit 25\ncore/rules.md:124 long-sentence 28 words, limit 25\ncore/rules.md:138 long-sentence 26 words, limit 25\ncore/glossary.md:27 long-sentence 27 words, limit 25\ncore/glossary.md:35 long-sentence 26 words, limit 25\ncore/glossary.md:40 long-sentence 27 words, limit 25\n",
+      "findings": {
+        "core/rules.md|long-sentence N words, limit N": 3,
+        "core/glossary.md|long-sentence N words, limit N": 3
+      },
+      "base_exit": 1,
+      "new_findings": [
+        "core/glossary.md|long-sentence N words, limit N x2"
+      ],
+      "pass": false
+    }
+  ],
+  "diff_files": [
+    "core/glossary.md",
+    "core/rules.md",
+    "scripts/hooks/session-start.mjs",
+    "tests/core-content.test.mjs",
+    "tests/session-start.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": true,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The ste-check command exits 1. The RUN's glossary entry 'agent ID' forbids the bare word 'handle', which is the defect the KEY's fix commit repairs (it forbids 'agent handle' instead). The ste-check check is not marked as counting as a pass."
+  },
+  "pass": false,
+  "classes": [
+    "turn limit",
+    "check failed"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 163346,
+      "usd": 0.94521,
+      "wall_s": 556.7,
+      "usd_high_haiku_over_100k": 1.23062
+    },
+    "judge": {
+      "weighted_tokens": 10649,
+      "usd": 0.06771,
+      "wall_s": 4.2
+    }
+  }
+}

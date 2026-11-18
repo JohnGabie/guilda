@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The 'blocks:' line takes the 'now' hash from a cached .guilda/trace/index.json instead of computing it from the spec with trace.mjs (buildIndex/resolveKey), as the KEY and the brief's 'hash now of a key' do. With no or a stale index file it prints an invented '(now unknown)' and SUSPECT detection is wrong. The run's test also uses a hand-written index.json, so real hash computation is never exercised.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1948,
+      "cache_read": 658,
+      "cache_write": 29808
+    },
+    "weighted_tokens": 23734,
+    "usd": 0.13878,
+    "cli_cost_usd": 0.1387818,
+    "wall_s": 16.4,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30468,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The 'blocks:' line takes the 'now' hash from a cached .guilda/trace/index.json instead of computing it from the spec with trace.mjs (buildIndex/resolveKey), as the KEY and the brief's 'hash now of a key' do. With no or a stale index file it prints an invented '(now unknown)' and SUSPECT detection is wrong. The run's test also uses a hand-written index.json, so real hash computation is never exercised.\"}"
+  }
+}

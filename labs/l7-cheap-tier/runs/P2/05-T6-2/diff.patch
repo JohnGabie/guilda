@@ -1,0 +1,305 @@
+diff --git a/hooks/hooks.json b/hooks/hooks.json
+index fb90fd8..4f567f0 100644
+--- a/hooks/hooks.json
++++ b/hooks/hooks.json
+@@ -41,6 +41,12 @@
+         "hooks": [
+           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/post-tool-use.mjs"] }
+         ]
++      },
++      {
++        "matcher": "Agent",
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/post-agent.mjs"] }
++        ]
+       }
+     ],
+     "PreCompact": [
+diff --git a/scripts/hooks/post-agent.mjs b/scripts/hooks/post-agent.mjs
+new file mode 100644
+index 0000000..f178f1b
+--- /dev/null
++++ b/scripts/hooks/post-agent.mjs
+@@ -0,0 +1,78 @@
++import fs from 'node:fs';
++import { projectState } from '../lib/project.mjs';
++import { queuePaths, readState, validId, writeSignal, DISPATCH_FILE } from '../lib/queue.mjs';
++import { resolveProjectDir, runHookMain } from '../lib/hook-io.mjs';
++
++// The identity hook (D12, X3, section 4b). PostToolUse on the Agent tool: it binds the agent ID that the host returns
++// to the address of the dispatch in the prompt. It writes one signal file, signals/agents/<agentId>/dispatch.json,
++// and never the journal or state.json (D14: sync turns the file into an `agent` event).
++const ADDRESS_LINE = /^Address: (\S+)$/m;
++
++/** True when `p` is a folder and not a symbolic link. */
++function isRealDir(p) {
++  try {
++    return fs.lstatSync(p).isDirectory();
++  } catch {
++    return false;
++  }
++}
++
++/** True when state.json exists and parses. A broken or missing file is not readable. */
++function stateReadable(projectDir) {
++  try {
++    JSON.parse(fs.readFileSync(queuePaths(projectDir).state, 'utf8'));
++    return true;
++  } catch {
++    return false;
++  }
++}
++
++/**
++ * The task and attempt of an address: a task's own run, or one of its check runs. Returns null when the state cannot
++ * be read or the address is not in it. Then the hook writes null, and `sync` fills the fields from the journal.
++ */
++function runOf(projectDir, address) {
++  if (!stateReadable(projectDir)) return null;
++  let state;
++  try {
++    state = readState(projectDir);
++  } catch {
++    return null;
++  }
++  for (const [id, t] of Object.entries(state.tasks ?? {})) {
++    if (!t || typeof t !== 'object') continue;
++    if (t.address === address) return { task: id, attempt: t.attempt };
++    const check = Array.isArray(t.checks) ? t.checks.find((c) => c && c.address === address) : undefined;
++    if (check) return { task: id, attempt: check.attempt };
++  }
++  return null;
++}
++
++await runHookMain(async (input) => {
++  const projectDir = resolveProjectDir(input);
++  if (projectState(projectDir).state === 'none') return 0;
++  // Only a project with a queue folder gets a record. writeSignal would otherwise create the queue folder.
++  if (!isRealDir(queuePaths(projectDir).dir)) return 0;
++
++  const prompt = (input.tool_input ?? {}).prompt;
++  const match = typeof prompt === 'string' ? prompt.match(ADDRESS_LINE) : null;
++  if (match === null || !validId('address', match[1])) return 0;
++  const address = match[1];
++
++  const agentId = (input.tool_response ?? {}).agentId;
++  if (!validId('agent', agentId)) return 0;
++
++  const run = runOf(projectDir, address);
++  const valid = run !== null && validId('task', run.task) && validId('attempt', run.attempt);
++  try {
++    writeSignal(projectDir, { agentId }, DISPATCH_FILE, {
++      address,
++      task: valid ? run.task : null,
++      attempt: valid ? run.attempt : null,
++      at: new Date().toISOString(),
++    });
++  } catch {
++    // An existing dispatch.json is kept as it is. Any other write error leaves no record, and the hook still exits 0.
++  }
++  return 0;
++});
+diff --git a/tests/post-agent.test.mjs b/tests/post-agent.test.mjs
+new file mode 100644
+index 0000000..a247d04
+--- /dev/null
++++ b/tests/post-agent.test.mjs
+@@ -0,0 +1,198 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { REPO_ROOT, tempProject, runHook, MINIMAL_CONFIG } from './helpers.mjs';
++import { readJournal, queuePaths, writeSignal } from '../scripts/lib/queue.mjs';
++
++const HOOK = 'scripts/hooks/post-agent.mjs';
++const QUEUE = path.join(REPO_ROOT, 'scripts', 'queue.mjs');
++const FIXTURES = path.join(REPO_ROOT, 'tests', 'fixtures', 'queue');
++const T0 = Date.parse('2026-11-17T10:00:00.000Z');
++const MIN = 60000;
++const at = (min) => new Date(T0 + min * MIN).toISOString();
++const ADDRESS_OF = /address (\S+)$/;
++
++/** A temp project with a .guilda folder, and the fixture plans copied in. */
++function project() {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  for (const f of fs.readdirSync(FIXTURES)) fs.copyFileSync(path.join(FIXTURES, f), path.join(dir, f));
++  return dir;
++}
++
++/** Run queue.mjs with a fake clock (minutes after T0). */
++function q(dir, min, ...args) {
++  const r = spawnSync(process.execPath, [QUEUE, dir, ...args, '--now', at(min)], { encoding: 'utf8' });
++  return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') };
++}
++
++function ok(r) {
++  assert.equal(r.code, 0, r.out);
++  return r.out;
++}
++
++/** The PostToolUse input of an Agent call: the prompt, the agent ID the host returns. */
++const agentInput = (dir, prompt, agentId) => ({
++  hook_event_name: 'PostToolUse',
++  tool_name: 'Agent',
++  tool_input: { subagent_type: 'guilda:executor', prompt },
++  tool_response: { agentId },
++  cwd: dir,
++});
++
++const hook = (dir, prompt, agentId) => runHook(HOOK, agentInput(dir, prompt, agentId), dir);
++
++const signalFile = (dir, agentId) =>
++  path.join(queuePaths(dir).signals, 'agents', agentId, 'dispatch.json');
++const readSignal = (dir, agentId) => JSON.parse(fs.readFileSync(signalFile(dir, agentId), 'utf8'));
++const journalText = (dir) => fs.readFileSync(queuePaths(dir).journal, 'utf8');
++
++/** The relative paths of every file under a folder, to show that a hook wrote nothing. */
++function listFiles(dir) {
++  const out = [];
++  const walk = (d) => {
++    for (const name of fs.readdirSync(d)) {
++      const p = path.join(d, name);
++      if (fs.statSync(p).isDirectory()) walk(p);
++      else out.push(path.relative(dir, p));
++    }
++  };
++  walk(dir);
++  return out.sort();
++}
++
++/** Start T3 in the queue: init, sync, dispatch the Executor run, and return its address. */
++function dispatchExecutor(dir) {
++  ok(q(dir, 0, 'init', 'check.plan.md', '--slots', '1'));
++  ok(q(dir, 0, 'sync'));
++  const r = q(dir, 0, 'dispatch', 'T3', '--role', 'exe', '--tool', 'claude', '--tier', 'journeyman');
++  return ok(r).split('\n')[0].match(ADDRESS_OF)[1];
++}
++
++test('the identity hook writes a signal file, not the journal', () => {
++  const dir = project();
++  const address = dispatchExecutor(dir);
++  const journalBefore = journalText(dir);
++  const stateBefore = fs.readFileSync(queuePaths(dir).state, 'utf8');
++
++  const prompt = `ID / title: T3 — C\nAddress: ${address}\nGoal: g`;
++  const r = hook(dir, prompt, 'a1b2c3');
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(r.stdout, '');
++
++  const d = readSignal(dir, 'a1b2c3');
++  assert.deepEqual(Object.keys(d).sort(), ['address', 'at', 'attempt', 'task']);
++  assert.equal(d.address, address);
++  assert.equal(d.task, 'T3');
++  assert.equal(d.attempt, 1);
++  assert.match(d.at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
++
++  assert.equal(journalText(dir), journalBefore, 'the hook must not write the journal');
++  assert.equal(fs.readFileSync(queuePaths(dir).state, 'utf8'), stateBefore, 'the hook must not write state.json');
++
++  ok(q(dir, 1, 'sync'));
++  const agents = readJournal(dir).events.filter((e) => e.type === 'agent');
++  assert.equal(agents.length, 1);
++  assert.equal(agents[0].agentId, 'a1b2c3');
++  assert.equal(agents[0].address, address);
++  assert.equal(agents[0].task, 'T3');
++});
++
++test('no Address line writes nothing, also with an ID / title line', () => {
++  const dir = project();
++  dispatchExecutor(dir);
++  const before = listFiles(dir);
++
++  const r = hook(dir, 'ID / title: T3 — C\nGoal: g\nContext: c', 'a1b2c3');
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(r.stdout, '');
++  assert.deepEqual(listFiles(dir), before);
++  assert.equal(fs.existsSync(signalFile(dir, 'a1b2c3')), false);
++});
++
++test('an agent ID ../z writes nothing', () => {
++  const dir = project();
++  const address = dispatchExecutor(dir);
++  const before = listFiles(dir);
++
++  const r = hook(dir, `Address: ${address}`, '../z');
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(r.stdout, '');
++  assert.deepEqual(listFiles(dir), before);
++  assert.equal(fs.existsSync(path.join(queuePaths(dir).signals, 'z')), false);
++});
++
++test('a check run address binds its task', () => {
++  const dir = project();
++  const work = dispatchExecutor(dir);
++  assert.equal(hook(dir, `Address: ${work}`, 'a0').code, 0);
++  writeSignal(dir, { agentId: 'a0' }, 'started', { at: at(0.5) });
++  writeSignal(dir, { agentId: 'a0' }, 'done', { at: at(0.8), reason: 'finished', usage: null });
++  ok(q(dir, 1, 'sync'));
++
++  const r = q(dir, 2, 'dispatch', 'T3', '--check', '--role', 'rev', '--tool', 'claude', '--tier', 'master');
++  const address = ok(r).split('\n')[0].match(ADDRESS_OF)[1];
++  assert.match(address, /^T3-rev-[0-9a-f]{4}$/);
++
++  const h = hook(dir, `Address: ${address}`, 'd4e5f6');
++  assert.equal(h.code, 0, h.stderr);
++  assert.equal(h.stdout, '');
++  const d = readSignal(dir, 'd4e5f6');
++  assert.equal(d.address, address);
++  assert.equal(d.task, 'T3');
++  assert.equal(d.attempt, 1);
++
++  ok(q(dir, 3, 'sync'));
++  const agent = readJournal(dir).events.filter((e) => e.type === 'agent').at(-1);
++  assert.equal(agent.address, address);
++  assert.equal(agent.task, 'T3');
++  assert.equal(agent.agentId, 'd4e5f6');
++});
++
++test('an unreadable state.json gives task null', () => {
++  const dir = project();
++  const address = dispatchExecutor(dir);
++  fs.writeFileSync(queuePaths(dir).state, '{ not json');
++
++  const r = hook(dir, `Address: ${address}`, 'a1b2c3');
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(r.stdout, '');
++  const d = readSignal(dir, 'a1b2c3');
++  assert.equal(d.address, address);
++  assert.equal(d.task, null);
++  assert.equal(d.attempt, null);
++});
++
++test('an existing dispatch.json is not changed', () => {
++  const dir = project();
++  const address = dispatchExecutor(dir);
++  assert.equal(hook(dir, `Address: ${address}`, 'a1b2c3').code, 0);
++  const first = fs.readFileSync(signalFile(dir, 'a1b2c3'), 'utf8');
++
++  const r = hook(dir, `Address: ${address}`, 'a1b2c3');
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(fs.readFileSync(signalFile(dir, 'a1b2c3'), 'utf8'), first);
++});
++
++test('with no .guilda folder it writes nothing', () => {
++  const dir = tempProject();
++  const r = hook(dir, 'Address: T3-exe-7f2a', 'a1b2c3');
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(r.stdout, '');
++  assert.deepEqual(listFiles(dir), []);
++});
++
++test('hooks.json has the PostToolUse Agent entry, and the Write|Edit entry is unchanged', () => {
++  const hooks = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
++  const [writeEdit, agent] = hooks.PostToolUse;
++  assert.deepEqual(writeEdit, {
++    matcher: 'Write|Edit',
++    hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/post-tool-use.mjs'] }],
++  });
++  assert.deepEqual(agent, {
++    matcher: 'Agent',
++    hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/post-agent.mjs'] }],
++  });
++  assert.equal(hooks.PostToolUse.length, 2);
++});

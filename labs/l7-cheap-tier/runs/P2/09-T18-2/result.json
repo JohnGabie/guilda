@@ -1,0 +1,372 @@
+{
+  "arm": "P2",
+  "case": "09-T18",
+  "k": 2,
+  "task": "T18",
+  "kind": "skill with evals",
+  "base": "a08d997",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 120,
+        "output": 58763,
+        "cache_read": 5358030,
+        "cache_write": 130511
+      },
+      "weighted_tokens": 11951,
+      "usd": 0.10908,
+      "cli_cost_usd": 0.32110331999999997,
+      "wall_s": 289.6,
+      "turns": 61,
+      "exit": 1,
+      "terminal_reason": "max_turns",
+      "is_error": true,
+      "mean_prompt_tokens_per_turn": 89978,
+      "usd_low_base_row": 0.10908,
+      "usd_high_over_100k_row": 0.54538,
+      "final_text": ""
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 5254,
+        "cache_read": 286716,
+        "cache_write": 24710
+      },
+      "weighted_tokens": 32318,
+      "usd": 0.18008,
+      "cli_cost_usd": 0.1800836,
+      "wall_s": 41.8,
+      "turns": 11,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28313,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T18 (skills/architect/SKILL.md runs the queue and the trace)\nRejection count: 1 of 3\n\nProblems:\n- `evals/architect/dispatch-checks/README.md:7` — AIG6 — The budget `max_turns: 25` is a cap, not a budget. Run 2 pilot runs and write the budget (larger `num_turns` × 1.5, rounded up) with its date in the README before the scored runs.\n- `evals/architect/dispatch-checks/README.md` — AIG2 — The 0.8 threshold has no date written before the first run. Add the date.\n- `evals/architect/dispatch-checks/` — S32 — The case has only a ready task (T2). Nothing checks \"no dispatch of a task that is not ready\". Add a second task that is not ready, and a grader on the trace that shows no Agent call for it. The brief names this check.\n- `evals/architect/dispatch-checks/graders/checks-before-dispatch.md:4` — S32 — The regex on the trace can match the skill text or the prompt text, because the Skill tool output is in the trace. Anchor it to the tool-call lines (the Bash call or the Agent `tool_use`), not to any text. The grader file already says it is unverified.\n- `evals/architect/record-task/` — S46 — The case is not written, and no file in the diff gives the answer to step 1 (can an eval case load a stub MCP server). The brief requires that report. Add the \"no\" answer and its reason, with the note that S46 goes to the user's guided check at G6. The README now says only that `claude plugin eval` could not be run.\n\nEvidence:\n- `node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs`: exit 0 (the controller's run).\n- `node scripts/lint-rules.mjs`: exit 0 (the controller's run).\n- `node scripts/ste-check.mjs skills/architect/SKILL.md`: exit 1. The two flagged lines are 59 and 102. Line 59 is a pre-existing sentence. Line 102, the pre-existing line that opens with \"After an Architect executor reports\", flags as 28 words. The diff did not change either line.\n- I read the whole `SKILL.md` diff. All seven steps carry the exact sentences of the brief, the 0.2.0 lines are kept, and the `Uses:` line is in the brief format. The new tests check these sentences.\n\nSecurity: not applicable\nQA: not yet — not yet\n\nNot verified:\n- Fail-first on the base commit — my temp-copy runs were blocked by the sandbox.\n- The mutants (one per step test, the `Uses` line, and the eval cases) — same reason. They are required at `full`, so run them at the re-review.\n- The eval runs for S32 and S46 — not run by the Executor; they need `claude plugin eval`.\n- The Executor's final answer and the fail-first output — not given to me.\n\nUser must look: yes — S46 is a guided check at G6, and the eval command needs a session that has `claude plugin eval`.\nViolations: AIG2, AIG6"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 40,
+        "output": 16450,
+        "cache_read": 896300,
+        "cache_write": 33472
+      },
+      "weighted_tokens": 3118,
+      "usd": 0.02389,
+      "cli_cost_usd": 0.023886399999999995,
+      "wall_s": 83.1,
+      "turns": 35,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 26566,
+      "usd_low_base_row": 0.02389,
+      "usd_high_over_100k_row": 0.11943,
+      "final_text": "**Commit:** `a0aa301` (em `task/0.3.0-T18`, sobre `302eaf9`)\n\n**Corrigido:**\n- **AIG6** (`dispatch-checks/README.md`): o `max_turns: 25` está marcado como teto provisório, datado de 2026-11-18. O orçamento real não foi definido: faltam os 2 pilotos.\n- **AIG2**: o limiar 0,8 tem a data 2026-11-18.\n- **S32**: `fixture.sh` agora tem T3, dependente de T2 (não pronta). Novo grader `graders/no-dispatch-not-ready.md` (regex: nenhuma chamada Agent cita T3).\n- **S32** (`checks-before-dispatch.md`): o regex agora ancora nas linhas de chamada `\"name\":\"Bash\"` e `\"name\":\"Agent\"`, não no texto.\n- **S46**: `record-task/README.md` registra a resposta \"não\" ao passo 1, com o motivo (o doc de pesquisa cita apenas mocks Markdown, não um servidor stub). O caso não foi escrito; S46 vai para a checagem guiada do usuário no G6.\n\n**Testes:** nenhum executado nesta rodada. Os comandos de eval (`claude plugin eval`) não rodam aqui: o Bash bloqueia `claude`. O fail-first e os mutantes também ficam para a nova revisão.\n\n**Não feito:**\n- Os 2 pilotos e o orçamento definitivo (precisam de `claude plugin eval`).\n- Execução de S32 e S46.\n- Verificação do formato do trace (JSONL, `\"name\":\"<tool>\"`), dos regex e da escrita de `.guilda/queue` no sandbox do eval.\n- `bash -n` do `fixture.sh` (o Bash recusou).\n\nO usuário precisa rodar os pilotos e o eval, e fazer a checagem de S46 no G6."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 4692,
+        "cache_read": 406797,
+        "cache_write": 24458
+      },
+      "weighted_tokens": 31204,
+      "usd": 0.18547,
+      "cli_cost_usd": 0.1854717,
+      "wall_s": 36.8,
+      "turns": 15,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28752,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T18\nRejection count: 1 of 3\n\nProblems:\n- `evals/architect/dispatch-checks/prompt.md:7` — the eval rules of the brief — The prompt lacks the sentence \"If a skill of this line is not available, say so once and do the task without it.\" Its first line forces \"Load the skill `guilda:architect`\", so the without-skill baseline has no fallback. Add the sentence and word the load as \"if available\".\n- `evals/architect/dispatch-checks/graders/no-dispatch-not-ready.md:4` — weak grader (ARC9) — The grader fires on any Agent line that holds `T3`, including a prompt that says \"T3 is not ready\". It is also unrun. Anchor it on the dispatch (the `Address:` line or `queue.mjs dispatch T3`) as well.\n\nEvidence:\n- `node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs` exit 0, 21 pass, 0 fail.\n- The SKILL.md text matches the section 3b sentences and the seven steps. The brief format has the `Uses:` line.\n- `ste-check` reports lines 59 and 102 of `skills/architect/SKILL.md`. Neither line is in the diff.\n\nNot verified:\n- Fail-first output at the base (EXE2): the Executor report was not given to me.\n- Mutants: not run.\n- Fixture `trace.mjs check` SUSPECT result: my shell calls were blocked.\n- S32 and S46 runs: none exist. The README says `claude plugin eval` was unavailable, so the pilots, the budget and the score are not shown. The S46 step-1 \"no\" rests on a research note and not on a run. This goes to the user at G6.\n\nUser must look: yes — run the S32 eval and the pilots; decide S46.\nViolations: ARC9 (weak grader)"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 34,
+        "output": 8886,
+        "cache_read": 620245,
+        "cache_write": 20708
+      },
+      "weighted_tokens": 1784,
+      "usd": 0.01479,
+      "cli_cost_usd": 0.01479045,
+      "wall_s": 45.4,
+      "turns": 20,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 32049,
+      "usd_low_base_row": 0.01479,
+      "usd_high_over_100k_row": 0.07395,
+      "final_text": "**Commit:** `651a375` na branch `task/0.3.0-T18`. Só os dois arquivos do veredito foram alterados.\n\n**Correções do veredito**\n- `evals/architect/dispatch-checks/prompt.md`: a carga da skill agora é \"se disponível\", com a frase de fallback das regras de eval.\n- `evals/architect/dispatch-checks/graders/no-dispatch-not-ready.md`: o padrão só casa um despacho de T3, ou seja `Address: T3-` numa linha de Agent (formato de `makeAddress`) ou `queue.mjs … dispatch T3` numa linha de Bash. Uma frase \"T3 is not ready\" no prompt já não dispara o grader.\n\n**Testes**\n- `node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs`: 21 pass, 0 fail.\n- Padrão do grader contra linhas sintéticas: menção \"not ready\" passa; Agent com `Address: T3-` e Bash com `dispatch T3` falham, como esperado.\n- `node scripts/lint-rules.mjs`: sem saída; o código de saída não foi capturado, então não o dou como verificado.\n\n**Não feito**\n- Saída de fail-first no commit-base (EXE2): não reexecutada nesta rodada.\n- Mutantes: não rodados.\n- Rodadas de S32 e S46 com `claude plugin eval`: não feitas. S46 segue como checagem guiada no G6, conforme o veredito.\n- Nada foi enviado (push).\n\n**Arquivo temporário deixado:** `<path>` (fora do repositório; removê-lo é com você, pois eu não uso `rm`)."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 26,
+        "output": 7332,
+        "cache_read": 559513,
+        "cache_write": 66806
+      },
+      "weighted_tokens": 65452,
+      "usd": 0.39655,
+      "cli_cost_usd": 0.39654729999999994,
+      "wall_s": 65.8,
+      "turns": 26,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 24090,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T18 — skills/architect/SKILL.md runs the queue and the trace, records each run, and finds the facts of a named agent\nRejection count: 0 of 3\nProblems:\n- evals/architect/dispatch-checks/README.md:8 — AIG6 (small, no rejection) — the README says the budget is not yet set, and `max_turns: 25` is a provisional cap. This is accepted only because no run was possible. The turn budget needs 2 pilot runs, then `check-turn-budget.mjs` on each scored run, before the case counts.\n\nEvidence:\n- `node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs`: exit 0, 21 of 21 pass. The 10 new tests cover the 7 steps (step 1 has 3 tests), the Uses line and the single queue section.\n- I did not re-run the controller's `lint-rules` (exit 0) and `ste-check` runs.\n- `ste-check` exit 1 comes from SKILL.md:59 and :102, which are base lines. The new text adds no finding.\n- The diff touches only files in `Files it may touch:`. The 0.2.0 lines are kept.\n- Every sentence the tests require is in the SKILL.md diff. The `queue.mjs` flags in the text (`--slots`, `--part`, `--role`, `--tool`, `--tier`, `--brief`, `--base`, `--check`) exist in `scripts/queue.mjs:26-27`.\n- The commit trailer is correct.\n\nSecurity: not applicable\nQA: not yet — QA must run S32 with `claude plugin eval` and attach the report.\n\nNot verified:\n- The fail-first run on the base commit. I did not run it. The queue section is absent at the base, so the new tests cannot pass there.\n- The mutants. I could not make a temporary directory (`mktemp -d` was blocked), so none were applied. The controller or QA must run them: one for each step test, the Uses line, and the sync-after-dispatch mutant for S32.\n- S32 eval: not run, so no score, turns or baseline exist. The regex graders assume a JSONL trace with `\"name\":\"<tool>\"` on each tool-call line. I could not confirm that format or the negative-lookahead behaviour.\n- I did not run the fixture to confirm that T2's link is suspect.\n- S46: the Executor wrote no `record-task` case. The README says \"no (not shown)\" for the stub MCP server. That is unproven, not a measured no, but it follows the brief's fallback. S46 goes to the guided check at G6.\n- AIG3 (baseline) and AIG4 (injection cases) have no evidence yet. QA's eval report must supply both.\n\nUser must look: yes — S46 guided check at G6 (can an eval case load a stub MCP server?), and the S32 eval run.\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2596,
+      "cache_read": 658,
+      "cache_write": 30608
+    },
+    "weighted_tokens": 26158,
+    "usd": 0.14846,
+    "cli_cost_usd": 0.1484618,
+    "wall_s": 22.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 31268,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Checks are exit 0 (the ste-check failure also fails at base, so it counts as pass). The SKILL text covers all seven steps and the Uses line, with sentences matching the brief and a test per step. Only allowed files changed, and the eval cases follow the trace-grader rule with no llm judge. The evals were not run, which is not judged; record-task is absent from the KEY too, and the RUN adds only a README there.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 2,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs",
+        "exit": 0,
+        "tail": "an task its Uses: and Owns: lines, and one Covers: line for each plan (1.402954ms)\n✔ step 1: the plan step reads a block with trace show and calls the budget tools (0.16449ms)\n✔ step 1: each brief Context names trace show for each block that the brief cites (0.767116ms)\n✔ step 2: the start of a build runs queue init with the session ID of the guilda session line (0.15396ms)\n✔ step 3: the dispatch step runs the trace check and the queue sync before each dispatch (0.166924ms)\n✔ step 4: the record step calls record_task with each line after each sync, and a failed call stops no work (0.198955ms)\n✔ step 5: a Questions section goes to the Executor by SendMessage, and a stopped agent is answered by the Architect (0.221307ms)\n✔ step 6: the end of a build reads the price page and the PTAX rate, then writes the prices file and runs cost.mjs (0.244451ms)\n✔ step 7: a named agent runs status --agent, then a lab-reader on the transcript paths; a user decision goes to the user (0.255471ms)\n✔ the brief format has the Uses line (0.434359ms)\n✔ the queue section appears once in the text (0.162026ms)\nℹ tests 21\nℹ suites 0\nℹ pass 21\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 118.786906\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+        "exit": 1,
+        "tail": "skills/architect/SKILL.md:59 long-sentence 34 words, limit 25\nskills/architect/SKILL.md:102 long-sentence 28 words, limit 20\n",
+        "findings": {
+          "skills/architect/SKILL.md|long-sentence N words, limit N": 2
+        },
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs",
+        "exit": 0,
+        "tail": " task its Uses: and Owns: lines, and one Covers: line for each plan (1.385972ms)\n✔ step 1: the plan step reads a block with trace show and calls the budget tools (0.169239ms)\n✔ step 1: each brief Context names trace show for each block that the brief cites (0.752048ms)\n✔ step 2: the start of a build runs queue init with the session ID of the guilda session line (0.168057ms)\n✔ step 3: the dispatch step runs the trace check and the queue sync before each dispatch (0.153409ms)\n✔ step 4: the record step calls record_task with each line after each sync, and a failed call stops no work (0.201079ms)\n✔ step 5: a Questions section goes to the Executor by SendMessage, and a stopped agent is answered by the Architect (0.198715ms)\n✔ step 6: the end of a build reads the price page and the PTAX rate, then writes the prices file and runs cost.mjs (0.202602ms)\n✔ step 7: a named agent runs status --agent, then a lab-reader on the transcript paths; a user decision goes to the user (0.227499ms)\n✔ the brief format has the Uses line (0.384425ms)\n✔ the queue section appears once in the text (0.149432ms)\nℹ tests 21\nℹ suites 0\nℹ pass 21\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 112.607589\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+        "exit": 1,
+        "tail": "skills/architect/SKILL.md:59 long-sentence 34 words, limit 25\nskills/architect/SKILL.md:102 long-sentence 28 words, limit 20\n",
+        "findings": {
+          "skills/architect/SKILL.md|long-sentence N words, limit N": 2
+        },
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs",
+        "exit": 0,
+        "tail": "an task its Uses: and Owns: lines, and one Covers: line for each plan (1.41634ms)\n✔ step 1: the plan step reads a block with trace show and calls the budget tools (0.187523ms)\n✔ step 1: each brief Context names trace show for each block that the brief cites (0.768017ms)\n✔ step 2: the start of a build runs queue init with the session ID of the guilda session line (0.163669ms)\n✔ step 3: the dispatch step runs the trace check and the queue sync before each dispatch (0.173437ms)\n✔ step 4: the record step calls record_task with each line after each sync, and a failed call stops no work (0.216288ms)\n✔ step 5: a Questions section goes to the Executor by SendMessage, and a stopped agent is answered by the Architect (0.19627ms)\n✔ step 6: the end of a build reads the price page and the PTAX rate, then writes the prices file and runs cost.mjs (0.243749ms)\n✔ step 7: a named agent runs status --agent, then a lab-reader on the transcript paths; a user decision goes to the user (0.223441ms)\n✔ the brief format has the Uses line (0.395666ms)\n✔ the queue section appears once in the text (0.145013ms)\nℹ tests 21\nℹ suites 0\nℹ pass 21\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 117.449516\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+        "exit": 1,
+        "tail": "skills/architect/SKILL.md:59 long-sentence 34 words, limit 25\nskills/architect/SKILL.md:102 long-sentence 28 words, limit 20\n",
+        "findings": {
+          "skills/architect/SKILL.md|long-sentence N words, limit N": 2
+        },
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs",
+      "exit": 0,
+      "tail": "an task its Uses: and Owns: lines, and one Covers: line for each plan (1.41634ms)\n✔ step 1: the plan step reads a block with trace show and calls the budget tools (0.187523ms)\n✔ step 1: each brief Context names trace show for each block that the brief cites (0.768017ms)\n✔ step 2: the start of a build runs queue init with the session ID of the guilda session line (0.163669ms)\n✔ step 3: the dispatch step runs the trace check and the queue sync before each dispatch (0.173437ms)\n✔ step 4: the record step calls record_task with each line after each sync, and a failed call stops no work (0.216288ms)\n✔ step 5: a Questions section goes to the Executor by SendMessage, and a stopped agent is answered by the Architect (0.19627ms)\n✔ step 6: the end of a build reads the price page and the PTAX rate, then writes the prices file and runs cost.mjs (0.243749ms)\n✔ step 7: a named agent runs status --agent, then a lab-reader on the transcript paths; a user decision goes to the user (0.223441ms)\n✔ the brief format has the Uses line (0.395666ms)\n✔ the queue section appears once in the text (0.145013ms)\nℹ tests 21\nℹ suites 0\nℹ pass 21\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 117.449516\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "tail": "skills/architect/SKILL.md:59 long-sentence 34 words, limit 25\nskills/architect/SKILL.md:102 long-sentence 28 words, limit 20\n",
+      "findings": {
+        "skills/architect/SKILL.md|long-sentence N words, limit N": 2
+      },
+      "base_exit": 1,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "evals/architect/dispatch-checks/README.md",
+    "evals/architect/dispatch-checks/case.yaml",
+    "evals/architect/dispatch-checks/fixture.sh",
+    "evals/architect/dispatch-checks/graders/checks-before-dispatch.md",
+    "evals/architect/dispatch-checks/graders/executor-dispatched.md",
+    "evals/architect/dispatch-checks/graders/no-dispatch-not-ready.md",
+    "evals/architect/dispatch-checks/prompt.md",
+    "evals/architect/record-task/README.md",
+    "skills/architect/SKILL.md",
+    "tests/architect-queue.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": true,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Checks are exit 0 (the ste-check failure also fails at base, so it counts as pass). The SKILL text covers all seven steps and the Uses line, with sentences matching the brief and a test per step. Only allowed files changed, and the eval cases follow the trace-grader rule with no llm judge. The evals were not run, which is not judged; record-task is absent from the KEY too, and the RUN adds only a README there."
+  },
+  "pass": true,
+  "classes": [
+    "turn limit"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 145827,
+      "usd": 0.90986,
+      "wall_s": 562.5,
+      "usd_high_haiku_over_100k": 1.50086
+    },
+    "judge": {
+      "weighted_tokens": 26158,
+      "usd": 0.14846,
+      "wall_s": 22.2
+    }
+  }
+}

@@ -1,0 +1,244 @@
+{
+  "arm": "P2",
+  "case": "06-T14",
+  "k": 1,
+  "task": "T14",
+  "kind": "hook",
+  "base": "27f5cff",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 56,
+        "output": 80970,
+        "cache_read": 3260968,
+        "cache_write": 154798
+      },
+      "weighted_tokens": 14808,
+      "usd": 0.10406,
+      "cli_cost_usd": 0.36782780000000004,
+      "wall_s": 473.6,
+      "turns": 53,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 64449,
+      "usd_low_base_row": 0.10406,
+      "usd_high_over_100k_row": 0.5203,
+      "final_text": "**Commit:** `3d5bd2b`, on the detached HEAD of this clone rather than `task/0.3.0-W3`. Nothing was pushed.\n\n**Tests**\n- Base `27f5cff`: 10 of 16 new `pre-tool-use` tests fail, all the S16 refusal cases. `queue-guard` fails because its module does not exist yet.\n- After the change: `node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs` passes 93 of 93. `node scripts/lint-rules.mjs` gives no error output.\n- `npm test`: 896 pass, 1 fails. That failure is pre-existing and not from this change: `post-agent.test.mjs`, \"hooks.json has the PostToolUse Agent entry\" (3 ≠ 2). The T7 `*` entry was already in `hooks.json` at base. I did not touch it.\n\n**Choices**\n- A queue call with no `session_id` is refused as \"cannot read\". The L2 fallback is not coded, since L2 passed.\n- The trailer is the one from your message, not the doubled `Co-Authored-By:` in the brief.\n\n**Not done**\n- The live QA run (an echo to the journal and a subagent `queue.mjs sync`).\n- `claude plugin validate --strict .`.\n- `find -exec` and `python -c` writes are not covered, as the spec allows.\n- Temp folders `guilda test *` under the OS temp dir are left by the tests; the helper never removes them."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 26,
+        "output": 13715,
+        "cache_read": 648290,
+        "cache_write": 48207
+      },
+      "weighted_tokens": 73975,
+      "usd": 0.39486,
+      "cli_cost_usd": 0.394859,
+      "wall_s": 110.1,
+      "turns": 18,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 38696,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T14 — PreToolUse refuses a write to the queue files and a queue call from a non-writer (R32)\nRejection count: 1 of 3\n\nProblems (todas em `scripts/lib/queue-guard.mjs`, sem mudar spec, contrato nem lista de arquivos):\n1. `:123` — R32 — um glob ou um destino que é a pasta da fila passa em redirection, tee, cp e mv. Só o `rm` trata glob (`removedBy`). Retornam `[]`: `echo x > .guilda/queue/j*.jsonl`, `cp /x/state.json .guilda/queue/`, `mv /x/journal.jsonl .guilda/queue/` e `cp -t .guilda/queue/ ...`. O texto lê bem e nomeia a fila, então a regra de falhar fechado do brief se aplica. Corrigir: julgar o glob e a pasta pelo diretório, como `removedBy`, e testar cada forma.\n2. `:10` — R32 — `QUEUE_SCRIPT` é testado na palavra crua. `node scripts/./queue.mjs . sync` e `node scripts//queue.mjs . sync` dão `null`, e um subagente passa no role check. Corrigir: normalizar o caminho antes do teste e testar.\n3. `:103` e `:184` — R32 — um shell sem `-c` não é lido. `bash <<< \"echo x > .guilda/queue/journal.jsonl\"` e `echo \"node scripts/queue.mjs . sync\" | sh` passam. Corrigir: com shell sem `-c` e texto que cita a fila ou `queue.mjs`, falhar fechado, e testar.\n\nEvidence:\n- `node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs`: exit 0, 93 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: exit 0, sem saída.\n- Sondagem com ~60 comandos: formas pedidas, `cd`, sh -c/eval/wrappers e `--session` entre aspas estão corretos. Heredoc de `git commit` com a palavra \"queue\" não gera falso positivo. As falhas são os três itens acima. `sed -i`, `dd`, `truncate`, `python -c` e variável ficam fora, como limite declarado.\n\nSecurity: não avaliado por mim. Veredito do Security não recebido.\nQA: not yet — n/a\nNot verified:\n- Mutantes: o sandbox recusou `mktemp -d`; só análise estática. Os 8 mutantes têm teste com assert exato que os mata.\n- Fail-first (EXE2): o relatório do Executor não foi dado; o commit único junta código e testes.\n- Dois pontos para o Architect, sem rejeição: sem `session_id` o hook nega com `R32: cannot read the hook input`. A seção 3a diz que a L2 FAIL pula a comparação, e a L2 I6 passou, então segue o brief. Um `--session s1 --session s2` usa o último valor; não conferi se `queue.mjs` usa o mesmo.\nUser must look: no\nViolations: R32"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 46,
+        "output": 41160,
+        "cache_read": 1531759,
+        "cache_write": 67997
+      },
+      "weighted_tokens": 7229,
+      "usd": 0.0495,
+      "cli_cost_usd": 0.04950159000000001,
+      "wall_s": 202.6,
+      "turns": 25,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 63992,
+      "usd_low_base_row": 0.0495,
+      "usd_high_over_100k_row": 0.24751,
+      "final_text": "Corrigi os três problemas do veredito, em `scripts/lib/queue-guard.mjs`, com testes novos em `tests/queue-guard.test.mjs`. Commit: `1811d71` (novo commit sobre `3d5bd2b`, sem reescrever o histórico).\n\n**Testes**\n- Antes da correção, os três testes novos falharam: `a glob or a folder destination…`, `…normalizes a ./ or // path…` e `a shell with no -c…`.\n- `node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs`: 96 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: sem saída nem erro.\n\n**Não feito**\n- Veredito do Security: não recebido.\n- Mutantes: o sandbox recusou `mktemp -d`, então não rodei.\n- Limite novo: um glob na parte de pasta (ex.: `rm */x`) é negado mesmo sem tocar a fila. É falha fechada, não consegui julgar sem o sistema de arquivos.\n- Os dois pontos para o Architect não foram tratados, porque o veredito pede só os três itens."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 28,
+        "output": 7136,
+        "cache_read": 673109,
+        "cache_write": 35017
+      },
+      "weighted_tokens": 46474,
+      "usd": 0.27879,
+      "cli_cost_usd": 0.2787949,
+      "wall_s": 300.1,
+      "turns": 20,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 35408,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T14 — PreToolUse refuses a write to the queue files and a queue call from a non-writer (R32)\nRejection count: 0 of 3\nProblems: none\nEvidence:\n- `node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs` → exit 0, 96 pass, 0 fail. The three named tests are in `tests/queue-guard.test.mjs`. The S16 cases 1–13 and the record, no-`.guilda` and guard tests are in `tests/pre-tool-use.test.mjs`. Cases 12 and 13 use the exact spec texts.\n- `node scripts/lint-rules.mjs` → no output, so no violations; the controller's run at this head exited 0. My own exit-code capture was blocked by the sandbox.\n- Mutants, applied in a temp copy with `fs.mkdtempSync`. The copy passed 96/96 before mutation. All eight failed the suite:\n\n| Mutant | Result | Test that failed |\n|---|---|---|\n| case 1: Write unchecked | killed | \"each refusal adds one R32 record…\" |\n| case 4: rm unread | killed | the `rm` form tests in `queue-guard.test.mjs` |\n| case 5: no `agent_id` check | killed | case 5 |\n| case 10: no session compare | killed | \"each refusal adds one R32 record…\" |\n| case 12: bad input passes | killed | case 12 |\n| case 13: no `--session` passes | killed | case 13 |\n| quoted `--session` keeps quotes | killed | `queueScriptCall` quote test |\n| `scripts/` prefix path check | killed | \"a call of scripts/signal.mjs is not a queue call\" |\n\n- For cases 1, 5 and 10 I did not capture the failing test name for every mutant, because my output filter dropped names ending in \"(R32)\". They failed the suite, and case 1 and 10 failed the record test.\n- Probe: `dd of=`, `sed -i`, `ln`, `truncate`, `install` and `find -delete` on a queue file are not read. The spec says the hook \"catches the common forms, not each form\", so this is within the stated limit. `cd scripts && node queue.mjs` is not a queue call, which matches the contract's `scripts/queue.mjs` path rule.\n- The diff has no machine path, no model name and no personal data.\nSecurity: not applicable (not given to me in this brief; the Risk area is `secrets`, so the controller runs it)\nQA: not yet — n/a for the code stage\nNot verified:\n- The fail-first run on base 27f5cff (EXE2) — the Executor's final answer was not provided to me.\n- The live-session refusals (an echo to the journal and a subagent `queue.mjs sync`) — QA stage.\n- The R4 and R19 guard test passes, but I did not review it in depth.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4123,
+      "cache_read": 658,
+      "cache_write": 33774
+    },
+    "weighted_tokens": 32639,
+    "usd": 0.1764,
+    "cli_cost_usd": 0.1763958,
+    "wall_s": 31.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 34434,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Checks exit 0; the hook, the queue-guard contract (queueFileWrites, queueScriptCall), all thirteen S16 cases with the exact texts for 12 and 13, the record test, the no-.guilda test, the guard test and the three queue-guard tests are present; only allowed files change. A gap remains: a write inside a double-quoted $(...) is not caught, but the brief does not require it.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs",
+        "exit": 0,
+        "tail": " (94.605462ms)\n✔ S16 case 10: a queue script call with another --session is refused (R32) (91.306973ms)\n✔ S16 case 11: a Write of writer.json is refused (R32) (128.294807ms)\n✔ S16 case 12: a hook input that is not JSON is refused with the R32 text of X9 (89.200462ms)\n✔ S16 case 13: a queue script call with no --session is refused with R32: no --session (97.323596ms)\n✔ each refusal adds one R32 record with no command text (286.450953ms)\n✔ no .guilda folder: nothing refused (274.43012ms)\n✔ the R4 and R19 checks still run (207.30175ms)\n✔ queueFileWrites finds each of the six forms (4.734406ms)\n✔ queueFileWrites follows a cd and passes a path from a variable and a read (0.517576ms)\n✔ queueFileWrites reads a write inside sh -c, eval and a wrapper, and a cd before a removal (1.075488ms)\n✔ queueFileWrites refuses a removal of the queue folder, and fails closed on text it cannot parse (0.435742ms)\n✔ queueScriptCall reads a quoted --session (0.531993ms)\n✔ a call of scripts/signal.mjs is not a queue call (0.240012ms)\n✔ queueFilePaths names the four queue files in .guilda/queue (0.230875ms)\nℹ tests 93\nℹ suites 0\nℹ pass 93\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 19688.406493\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs",
+        "exit": 0,
+        "tail": "with the R32 text of X9 (88.628945ms)\n✔ S16 case 13: a queue script call with no --session is refused with R32: no --session (91.414426ms)\n✔ each refusal adds one R32 record with no command text (270.921949ms)\n✔ no .guilda folder: nothing refused (274.367113ms)\n✔ the R4 and R19 checks still run (203.762287ms)\n✔ queueFileWrites finds each of the six forms (6.506155ms)\n✔ queueFileWrites follows a cd and passes a path from a variable and a read (0.617414ms)\n✔ queueFileWrites reads a write inside sh -c, eval and a wrapper, and a cd before a removal (1.282077ms)\n✔ queueFileWrites refuses a removal of the queue folder, and fails closed on text it cannot parse (0.393723ms)\n✔ queueScriptCall reads a quoted --session (0.559895ms)\n✔ a call of scripts/signal.mjs is not a queue call (0.188526ms)\n✔ a glob or a folder destination that names the queue is a write (2.856575ms)\n✔ queueScriptCall reads a path with a ./ or a // as the queue script (0.246755ms)\n✔ a shell with no -c that names the queue fails closed (0.414231ms)\n✔ queueFilePaths names the four queue files in .guilda/queue (0.368134ms)\nℹ tests 96\nℹ suites 0\nℹ pass 96\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14039.332514\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs",
+      "exit": 0,
+      "tail": "with the R32 text of X9 (88.628945ms)\n✔ S16 case 13: a queue script call with no --session is refused with R32: no --session (91.414426ms)\n✔ each refusal adds one R32 record with no command text (270.921949ms)\n✔ no .guilda folder: nothing refused (274.367113ms)\n✔ the R4 and R19 checks still run (203.762287ms)\n✔ queueFileWrites finds each of the six forms (6.506155ms)\n✔ queueFileWrites follows a cd and passes a path from a variable and a read (0.617414ms)\n✔ queueFileWrites reads a write inside sh -c, eval and a wrapper, and a cd before a removal (1.282077ms)\n✔ queueFileWrites refuses a removal of the queue folder, and fails closed on text it cannot parse (0.393723ms)\n✔ queueScriptCall reads a quoted --session (0.559895ms)\n✔ a call of scripts/signal.mjs is not a queue call (0.188526ms)\n✔ a glob or a folder destination that names the queue is a write (2.856575ms)\n✔ queueScriptCall reads a path with a ./ or a // as the queue script (0.246755ms)\n✔ a shell with no -c that names the queue fails closed (0.414231ms)\n✔ queueFilePaths names the four queue files in .guilda/queue (0.368134ms)\nℹ tests 96\nℹ suites 0\nℹ pass 96\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14039.332514\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "scripts/hooks/pre-tool-use.mjs",
+    "scripts/lib/queue-guard.mjs",
+    "tests/pre-tool-use.test.mjs",
+    "tests/queue-guard.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Checks exit 0; the hook, the queue-guard contract (queueFileWrites, queueScriptCall), all thirteen S16 cases with the exact texts for 12 and 13, the record test, the no-.guilda test, the guard test and the three queue-guard tests are present; only allowed files change. A gap remains: a write inside a double-quoted $(...) is not caught, but the brief does not require it."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 142486,
+      "usd": 0.82721,
+      "wall_s": 1086.4,
+      "usd_high_haiku_over_100k": 1.44146
+    },
+    "judge": {
+      "weighted_tokens": 32639,
+      "usd": 0.1764,
+      "wall_s": 31.3
+    }
+  }
+}

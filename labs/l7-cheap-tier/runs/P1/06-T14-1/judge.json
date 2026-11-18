@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0. All 13 S16 cases, the exact texts of cases 12 and 13, the R32 record without command text, the no-.guilda case, the R4/R19 guard and the three queue-guard tests are present. The reader fails closed on unparseable text that names a queue file. Weaker than the KEY: it reads only the first queue call, and `rm -rf .guilda` and a `node $Q` script path pass. It also lets a queue call through when the input has no session_id. These go beyond the brief's contract.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4118,
+      "cache_read": 658,
+      "cache_write": 32789
+    },
+    "weighted_tokens": 32033,
+    "usd": 0.17241,
+    "cli_cost_usd": 0.1724058,
+    "wall_s": 32.4,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 33449,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0. All 13 S16 cases, the exact texts of cases 12 and 13, the R32 record without command text, the no-.guilda case, the R4/R19 guard and the three queue-guard tests are present. The reader fails closed on unparseable text that names a queue file. Weaker than the KEY: it reads only the first queue call, and `rm -rf .guilda` and a `node $Q` script path pass. It also lets a queue call through when the input has no session_id. These go beyond the brief's contract.\"}"
+  }
+}

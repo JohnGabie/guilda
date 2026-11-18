@@ -1,0 +1,553 @@
+diff --git a/.guilda/.gitignore b/.guilda/.gitignore
+index 782acd1..9befb03 100644
+--- a/.guilda/.gitignore
++++ b/.guilda/.gitignore
+@@ -1,2 +1,5 @@
+ violations.jsonl
+ format-retries.json
++.hooks-live.json
++.extension-live.json
++reports/
+diff --git a/core/rules.md b/core/rules.md
+index 0bebd0c..7150f58 100644
+--- a/core/rules.md
++++ b/core/rules.md
+@@ -101,7 +101,7 @@ Check: law — PreToolUse scans the staged and changed lines of each `git commit
+ ### R20 — Deletion safety rules in every brief that deletes
+ Rule:  Copy the rules of `core/deletion-safety.md` into each brief whose code deletes, moves or overwrites files.
+ Why:   A subagent starts without these rules, and one wrong path in a delete destroys work for good.
+-Check: gate — The Reviewer rejects a diff that deletes files when its brief has no `Deletion rules:` field.
++Check: law — PreToolUse refuses rm with a force or recursive flag in a subagent's Bash call; the Reviewer rejects a diff that deletes files when its brief has no `Deletion rules:` field.
+ 
+ ### R21 — QA demands its named tools
+ Rule:  If the tool named for a scenario is missing, mark the scenario `NOT VERIFIED` and name the tool.
+diff --git a/hooks/hooks.json b/hooks/hooks.json
+index fb90fd8..e588298 100644
+--- a/hooks/hooks.json
++++ b/hooks/hooks.json
+@@ -33,6 +33,12 @@
+         "hooks": [
+           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-skill.mjs"] }
+         ]
++      },
++      {
++        "matcher": "Bash",
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-rm.mjs"] }
++        ]
+       }
+     ],
+     "PostToolUse": [
+diff --git a/scripts/hooks/pre-rm.mjs b/scripts/hooks/pre-rm.mjs
+new file mode 100644
+index 0000000..51b04cd
+--- /dev/null
++++ b/scripts/hooks/pre-rm.mjs
+@@ -0,0 +1,167 @@
++import { splitCommands, stripPrefix } from '../lib/git-command.mjs';
++import { projectState } from '../lib/project.mjs';
++import { appendViolation } from '../lib/violations.mjs';
++import { resolveProjectDir, runHookMain } from '../lib/hook-io.mjs';
++
++// R20, law: a subagent's Bash call may not run rm with a force or a recursive flag. The hook reads the command text
++// with a small reader (git-command.mjs splitCommands), not a shell parser, so it fails closed: text it cannot read
++// is refused when it holds the word rm. Known gaps are listed in the report of T34.
++
++const REASON =
++  'R20: a subagent may not run rm with a force or recursive flag; leave temp files in mktemp -d and list them';
++const RM_WORD = /\brm\b/;
++const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
++// Commands that run another command from their arguments. The argument that starts that command is checked.
++const WRAPPERS = new Set([
++  'sudo', 'doas', 'env', 'xargs', 'nohup', 'nice', 'time', 'timeout', 'exec', 'stdbuf', 'ionice',
++]);
++const MAX_DEPTH = 8;
++
++function deny() {
++  process.stdout.write(
++    JSON.stringify({
++      hookSpecificOutput: {
++        hookEventName: 'PreToolUse',
++        permissionDecision: 'deny',
++        permissionDecisionReason: REASON,
++      },
++    }) + '\n',
++  );
++}
++
++/** A call inside a subagent has agent_id (the 0.3.0 identity lab, I2). Any other value is the main session. */
++function isSubagentCall(input) {
++  return input.agent_id !== undefined && input.agent_id !== null && input.agent_id !== '';
++}
++
++/** The base name of a command word, for /bin/rm, /usr/bin/rm and rm alike. */
++const baseName = (word) => word.split(/[\\/]/).pop();
++
++/** True when the arguments hold a force or recursive flag before `--`. Long options may be abbreviated (getopt). */
++function hasForceOrRecursive(args) {
++  for (const arg of args) {
++    if (arg === '--') return false;
++    if (arg.startsWith('--')) {
++      const long = arg.slice(2);
++      if (long.length > 0 && ('force'.startsWith(long) || 'recursive'.startsWith(long))) return true;
++    } else if (/^-./.test(arg) && /[frR]/.test(arg.slice(1))) {
++      return true;
++    }
++  }
++  return false;
++}
++
++/** True when a quote is still open at the end of the text. A single-line reader cannot read such a command. */
++function hasOpenQuote(text) {
++  let quote = null;
++  for (let i = 0; i < text.length; i += 1) {
++    const ch = text[i];
++    if (quote === "'") {
++      if (ch === "'") quote = null;
++    } else if (quote === '"') {
++      if (ch === '\\') i += 1;
++      else if (ch === '"') quote = null;
++    } else if (ch === '\\') {
++      i += 1;
++    } else if (ch === "'" || ch === '"') {
++      quote = ch;
++    }
++  }
++  return quote !== null;
++}
++
++/** The heredoc bodies of the text. `ok` is false when a heredoc has no end line (the reader cannot read it). */
++function heredocs(text) {
++  const bodies = [];
++  let ok = true;
++  const re = /<<(-?)[ \t]*(['"]?)([^\s'"<>;&|()`$]+)\2/g;
++  for (const m of text.matchAll(re)) {
++    if (text[m.index + 2] === '<' || text[m.index - 1] === '<') continue;
++    const newline = text.indexOf('\n', m.index + m[0].length);
++    const lines = newline < 0 ? [] : text.slice(newline + 1).split('\n');
++    const end = lines.findIndex((line) => (m[1] ? line.replace(/^\t+/, '') : line) === m[3]);
++    if (end < 0) ok = false;
++    else bodies.push(lines.slice(0, end).join('\n'));
++  }
++  return { bodies, ok };
++}
++
++/** The text inside each $(...), <(...), >(...) and `...` of the text. An unclosed one runs to the end. */
++function substitutions(text) {
++  const out = [];
++  for (let i = 0; i < text.length; i += 1) {
++    const opens = (text[i] === '$' || text[i] === '<' || text[i] === '>') && text[i + 1] === '(';
++    if (opens) {
++      let depth = 0;
++      let j = i + 1;
++      for (; j < text.length; j += 1) {
++        if (text[j] === '(') depth += 1;
++        else if (text[j] === ')' && (depth -= 1) === 0) break;
++      }
++      out.push(text.slice(i + 2, j));
++      i = j;
++    } else if (text[i] === '`') {
++      const j = text.indexOf('`', i + 1);
++      out.push(j < 0 ? text.slice(i + 1) : text.slice(i + 1, j));
++      if (j < 0) break;
++      i = j;
++    }
++  }
++  return out;
++}
++
++/** A simple command (its words): does it run rm with a force or recursive flag, directly or through a wrapper? */
++function simpleDenies(words, depth) {
++  const { rest } = stripPrefix(words);
++  if (rest.length === 0) return false;
++  const name = baseName(rest[0]);
++  if (name === 'rm') return hasForceOrRecursive(rest.slice(1));
++  if (SHELLS.has(name)) {
++    // bash -c 'script', sh -lc "script": the script is text that the shell runs.
++    return rest.some((word, i) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(word) && i + 1 < rest.length && denies(rest[i + 1], depth + 1));
++  }
++  // eval joins its arguments into one command text.
++  if (name === 'eval') return denies(rest.slice(1).join(' '), depth + 1);
++  if (WRAPPERS.has(name)) {
++    // The wrapped command starts at one of the next words. Each suffix is checked as a command of its own.
++    return rest.some((_word, i) => i > 0 && simpleDenies(rest.slice(i), depth));
++  }
++  return false;
++}
++
++/** Does the command text run rm with a force or recursive flag? Fail closed on text it cannot read. */
++function denies(text, depth = 0) {
++  if (depth > MAX_DEPTH || hasOpenQuote(text)) return RM_WORD.test(text);
++  const heredoc = heredocs(text);
++  if (!heredoc.ok) return RM_WORD.test(text);
++  if (heredoc.bodies.some((body) => denies(body, depth + 1))) return true;
++  if (substitutions(text).some((inner) => denies(inner, depth + 1))) return true;
++  return splitCommands(text).some((words) => simpleDenies(words, depth));
++}
++
++await runHookMain(async (input) => {
++  if (input.tool_name !== 'Bash' || !isSubagentCall(input)) return 0;
++  const command = typeof (input.tool_input || {}).command === 'string' ? input.tool_input.command : '';
++  let refused;
++  try {
++    refused = denies(command);
++  } catch {
++    refused = RM_WORD.test(command);
++  }
++  if (!refused) return 0;
++  deny();
++  try {
++    const projectDir = resolveProjectDir(input);
++    if (projectState(projectDir).state !== 'none') {
++      appendViolation(projectDir, {
++        rule: 'R20',
++        level: 'law',
++        source: 'pre-rm',
++        action: 'rm with a force or recursive flag refused in a subagent',
++      });
++    }
++  } catch {
++    // The refusal is already written. A failed violation record does not change it.
++  }
++  return 0;
++});
+diff --git a/scripts/lab-env.mjs b/scripts/lab-env.mjs
+new file mode 100644
+index 0000000..157d435
+--- /dev/null
++++ b/scripts/lab-env.mjs
+@@ -0,0 +1,64 @@
++// The environment preset of a lab session (skills/lab). It prints shell lines; the lab runs them.
++// It creates one mktemp folder, with a `gettext` stub in it, and deletes nothing.
++//   node scripts/lab-env.mjs          print the shell lines
++//   node scripts/lab-env.mjs --json   print the same as one JSON object
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++
++// The ulimit -u of the lab is the current process count of the user plus this margin.
++const MARGIN = 256;
++// Prints its last argument, as gettext does for a message with no catalog.
++const GETTEXT_STUB = ['#!/bin/sh', 'for last; do :; done', 'printf \'%s\\n\' "$last"', ''].join('\n');
++
++/** The number of processes of the user. `ps` first, then the /proc entries of the user (Linux without ps). */
++function processCount(uid) {
++  const r = spawnSync('ps', ['-u', String(uid), '-o', 'pid='], { encoding: 'utf8' });
++  if (!r.error && r.status === 0) return r.stdout.split('\n').filter((line) => line.trim() !== '').length;
++  let count = 0;
++  let entries = [];
++  try {
++    entries = fs.readdirSync('/proc');
++  } catch {
++    return 0;
++  }
++  for (const entry of entries) {
++    if (!/^\d+$/.test(entry)) continue;
++    try {
++      const match = /^Uid:\s+(\d+)/m.exec(fs.readFileSync(path.join('/proc', entry, 'status'), 'utf8'));
++      if (match && Number(match[1]) === uid) count += 1;
++    } catch {
++      // The process ended while it was read.
++    }
++  }
++  return count;
++}
++
++/** Make the mktemp folder and its gettext stub, and return the preset as data. */
++function buildPreset() {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda-lab-env-'));
++  const gettext = path.join(dir, 'gettext');
++  fs.writeFileSync(gettext, GETTEXT_STUB, { mode: 0o755 });
++  fs.chmodSync(gettext, 0o755);
++  const processes = processCount(os.userInfo().uid);
++  const ulimit = processes + MARGIN;
++  return {
++    dir,
++    gettext,
++    processes,
++    ulimit,
++    lines: [`export PATH="${dir}:$PATH"`, `ulimit -u ${ulimit}`],
++  };
++}
++
++const args = process.argv.slice(2);
++const unknown = args.filter((arg) => arg !== '--json');
++if (unknown.length > 0) {
++  process.stderr.write(`lab-env: unknown argument ${unknown[0]}. Use --json or no argument.\n`);
++  process.exitCode = 2;
++} else {
++  const preset = buildPreset();
++  if (args.includes('--json')) process.stdout.write(JSON.stringify(preset) + '\n');
++  else process.stdout.write(preset.lines.join('\n') + '\n');
++}
+diff --git a/skills/lab/SKILL.md b/skills/lab/SKILL.md
+index 144e455..cafaa0c 100644
+--- a/skills/lab/SKILL.md
++++ b/skills/lab/SKILL.md
+@@ -22,7 +22,7 @@ never runs in the controller session (R26). Run it in a dispatched agent, never
+    - `guilda:lab-reader` for code, docs and local projects. It changes nothing.
+    - `guilda:lab-experimenter` for a test of the hypothesis against the PASS criteria.
+ 3. Write the lab brief: the question, the hypothesis and the PASS criteria. Add the paths the agent may read and the
+-   files it may write. Add the limits of time and tokens, and the path of the report.
++   files it may write. Add the limits of time and tokens, and the path of the report. A restricted PATH needs the preset: `node <plugin root>/scripts/lab-env.mjs` prints its shell lines.
+ 4. Dispatch the role with the Agent tool. Give it the full brief text. Never run the lab in the controller, and never
+    run a command of the lab yourself (R26).
+ 5. The agent writes its report to `docs/labs/<date>-<name>.md` on the lab branch, from `templates/report.md`
+diff --git a/tests/core-content.test.mjs b/tests/core-content.test.mjs
+index 3a2e546..24f9983 100644
+--- a/tests/core-content.test.mjs
++++ b/tests/core-content.test.mjs
+@@ -13,7 +13,7 @@ const nonBlank = (text) => text.split(/\r?\n/).filter((l) => l.trim() !== '').le
+ const LEVELS = {
+   R1: 'gate', R2: 'gate', R3: 'gate', R4: 'law', R5: 'gate', R6: 'gate', R7: 'gate', R8: 'gate', R9: 'gate',
+   R10: 'gate', R11: 'gate', R12: 'gate', R13: 'judgment', R14: 'judgment', R15: 'gate', R16: 'gate', R17: 'gate',
+-  R18: 'law', R19: 'law', R20: 'gate', R21: 'gate', R22: 'gate', R23: 'gate', R24: 'gate', R25: 'judgment',
++  R18: 'law', R19: 'law', R20: 'law', R21: 'gate', R22: 'gate', R23: 'gate', R24: 'gate', R25: 'judgment',
+   R26: 'gate', R27: 'judgment', R28: 'law', R30: 'law',
+ };
+ 
+@@ -43,6 +43,10 @@ test('R28 has the level law', () => {
+   assert.equal(blocks(read('core/rules.md')).R28.level, 'law');
+ });
+ 
++test('R20 has the level law', () => {
++  assert.equal(blocks(read('core/rules.md')).R20.level, 'law');
++});
++
+ test('R30 has the level law', () => {
+   assert.equal(blocks(read('core/rules.md')).R30.level, 'law');
+ });
+diff --git a/tests/lab-env.test.mjs b/tests/lab-env.test.mjs
+new file mode 100644
+index 0000000..427c332
+--- /dev/null
++++ b/tests/lab-env.test.mjs
+@@ -0,0 +1,69 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { REPO_ROOT } from './helpers.mjs';
++
++const SCRIPT = path.join(REPO_ROOT, 'scripts', 'lab-env.mjs');
++
++// Run the preset with its own TMPDIR, so that the test can see every folder it creates.
++function run(args = [], { tmp, cwd }) {
++  const r = spawnSync(process.execPath, [SCRIPT, ...args], {
++    cwd,
++    encoding: 'utf8',
++    env: { ...process.env, TMPDIR: tmp },
++  });
++  assert.equal(r.status, 0, r.stderr);
++  return r.stdout;
++}
++
++const freshDir = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `${name} `));
++const pathLine = (text) => text.split('\n').find((l) => l.startsWith('export PATH='));
++const ulimitLine = (text) => text.split('\n').find((l) => /^ulimit -u \d+$/.test(l));
++
++test('prints a PATH line with a gettext stub that works', () => {
++  const tmp = freshDir('lab-env-tmp');
++  const out = run([], { tmp, cwd: freshDir('lab-env-cwd') });
++  const line = pathLine(out);
++  assert.ok(line, out);
++  // Run the printed line in a shell, then call the stub: it prints its last argument.
++  const r = spawnSync('sh', ['-c', `${line}\ngettext "hello world"`], { encoding: 'utf8', env: { ...process.env, TMPDIR: tmp } });
++  assert.equal(r.status, 0, r.stderr);
++  assert.equal(r.stdout, 'hello world\n');
++});
++
++test('prints ulimit -u above the current process count', () => {
++  const tmp = freshDir('lab-env-tmp');
++  const out = run(['--json'], { tmp, cwd: freshDir('lab-env-cwd') });
++  const data = JSON.parse(out);
++  assert.equal(data.ulimit, data.processes + 256);
++  assert.ok(data.ulimit > data.processes);
++  assert.ok(data.lines.includes(`ulimit -u ${data.ulimit}`), out);
++  // The plain form prints a ulimit line too (its count may differ by the processes that started since).
++  assert.match(ulimitLine(run([], { tmp, cwd: freshDir('lab-env-cwd') })) ?? '', /^ulimit -u \d+$/);
++});
++
++test('--json prints the same lines as the plain form, as one JSON object', () => {
++  const tmp = freshDir('lab-env-tmp');
++  const cwd = freshDir('lab-env-cwd');
++  const data = JSON.parse(run(['--json'], { tmp, cwd }));
++  assert.deepEqual(Object.keys(data).sort(), ['dir', 'gettext', 'lines', 'processes', 'ulimit']);
++  assert.equal(data.lines[0], `export PATH="${data.dir}:$PATH"`);
++  assert.equal(data.gettext, path.join(data.dir, 'gettext'));
++});
++
++test('creates files only in its own mktemp folder, and deletes nothing', () => {
++  const tmp = freshDir('lab-env-tmp');
++  const cwd = freshDir('lab-env-cwd');
++  const before = fs.readdirSync(tmp).length;
++  const cwdBefore = fs.readdirSync(cwd).length;
++  const data = JSON.parse(run(['--json'], { tmp, cwd }));
++  // One new entry in TMPDIR: the mktemp folder, with the stub only.
++  const entries = fs.readdirSync(tmp);
++  assert.equal(entries.length, before + 1);
++  assert.equal(path.dirname(data.dir), tmp);
++  assert.deepEqual(fs.readdirSync(data.dir), ['gettext']);
++  assert.equal(fs.readdirSync(cwd).length, cwdBefore);
++});
+diff --git a/tests/pre-rm.test.mjs b/tests/pre-rm.test.mjs
+new file mode 100644
+index 0000000..b013169
+--- /dev/null
++++ b/tests/pre-rm.test.mjs
+@@ -0,0 +1,152 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { tempProject, runHook, MINIMAL_CONFIG } from './helpers.mjs';
++
++const SCRIPT = 'scripts/hooks/pre-rm.mjs';
++const REASON_START = 'R20: ';
++
++// Field shapes from the 0.3.0 identity lab (docs/labs/2026-11-17-identity-tokens.md, I2): a call inside a subagent
++// has agent_id and agent_type; a call of the main session has no agent_id. The IDs are redacted.
++const SUB = { agent_id: 'a0000000000000001', agent_type: 'general-purpose' };
++const MAIN = {};
++
++const bash = (dir, command, who = SUB) =>
++  runHook(
++    SCRIPT,
++    {
++      session_id: '00000000-0000-0000-0000-000000000000',
++      cwd: dir,
++      permission_mode: 'bypassPermissions',
++      ...who,
++      hook_event_name: 'PreToolUse',
++      tool_name: 'Bash',
++      tool_input: { command },
++    },
++    dir,
++  );
++
++const denied = (r) => {
++  if (r.code !== 0 || r.stdout === '') return null;
++  return JSON.parse(r.stdout).hookSpecificOutput;
++};
++const assertDenied = (r, command) => {
++  const out = denied(r);
++  assert.ok(out, `not denied: ${command}\n${r.stdout}${r.stderr}`);
++  assert.equal(out.hookEventName, 'PreToolUse');
++  assert.equal(out.permissionDecision, 'deny');
++  assert.ok(out.permissionDecisionReason.startsWith(REASON_START), out.permissionDecisionReason);
++};
++const assertPassed = (r, command) => {
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(r.stdout, '', `refused: ${command}\n${r.stdout}`);
++};
++
++const project = () => tempProject({ config: MINIMAL_CONFIG });
++
++test('refuses rm -rf, rm -fr, rm -r -f, rm --force, rm -R in a subagent', () => {
++  const dir = project();
++  for (const command of [
++    'rm -rf out/eval',
++    'rm -fr out/eval',
++    'rm -r -f out/eval',
++    'rm --force out/eval',
++    'rm -R out/eval',
++    'rm --recursive out/eval',
++    'rm -vrf out/eval',
++    'rm -f out/eval',
++    'rm -Rf out/eval',
++  ]) {
++    assertDenied(bash(dir, command), command);
++  }
++});
++
++test('refuses the wrappers and escapes (\\rm, /bin/rm, command rm, sudo rm, xargs rm, bash -c)', () => {
++  const dir = project();
++  for (const command of [
++    '\\rm -rf out',
++    '/bin/rm -rf out',
++    '/usr/bin/rm -f out',
++    'command rm -rf out',
++    'sudo rm -rf out',
++    'xargs rm -f',
++    'env FOO=1 rm -rf out',
++    "bash -c 'rm -rf out'",
++    'sh -c "rm -rf out"',
++    'r"m" -rf out',
++  ]) {
++    assertDenied(bash(dir, command), command);
++  }
++});
++
++test('refuses rm -rf inside $(...), backticks and after ; && || |', () => {
++  const dir = project();
++  for (const command of [
++    'echo $(rm -rf out)',
++    'echo "$(rm -rf out)"',
++    'echo `rm -rf out`',
++    'true ; rm -rf out',
++    'true && rm -rf out',
++    'false || rm -rf out',
++    'echo ok | rm -rf out',
++    'echo ok\nrm -rf out',
++  ]) {
++    assertDenied(bash(dir, command), command);
++  }
++});
++
++test('refuses unparseable text that holds rm (fail closed)', () => {
++  const dir = project();
++  for (const command of [
++    'echo "unclosed rm file',
++    "echo 'unclosed; rm -f out",
++    'cat <<EOF\nrm -rf out\n',
++    'cat <<EOF > x\nno end line for rm',
++  ]) {
++    assertDenied(bash(dir, command), command);
++  }
++});
++
++test('passes plain rm file, a word that only contains rm (format, rmdir, `echo rm -rf`), and any command without agent_id', () => {
++  const dir = project();
++  for (const command of [
++    'rm file.txt',
++    'rm -- -rf',
++    'format disk',
++    'rmdir empty',
++    'echo rm -rf out',
++    'ls -la',
++  ]) {
++    assertPassed(bash(dir, command), command);
++  }
++  for (const command of ['rm -rf out', 'sudo rm -rf out', 'echo "$(rm -rf out)"']) {
++    assertPassed(bash(dir, command, MAIN), command);
++  }
++  assertPassed(bash(dir, 'rm -rf out', { agent_id: '' }), 'empty agent_id');
++});
++
++test('the reason starts with R20:', () => {
++  const dir = project();
++  const out = denied(bash(dir, 'rm -rf out'));
++  assert.equal(
++    out.permissionDecisionReason,
++    'R20: a subagent may not run rm with a force or recursive flag; leave temp files in mktemp -d and list them',
++  );
++});
++
++test('a refusal appends an R20 law violation to .guilda/violations.jsonl', () => {
++  const dir = project();
++  assertDenied(bash(dir, 'rm -rf out'), 'rm -rf out');
++  const lines = fs.readFileSync(path.join(dir, '.guilda', 'violations.jsonl'), 'utf8').trim().split('\n');
++  const record = JSON.parse(lines[lines.length - 1]);
++  assert.equal(record.rule, 'R20');
++  assert.equal(record.level, 'law');
++  assert.equal(record.source, 'pre-rm');
++});
++
++test('a refusal in a folder with no .guilda folder still denies and writes nothing', () => {
++  const dir = tempProject();
++  assertDenied(bash(dir, 'rm -rf out'), 'rm -rf out');
++  assert.equal(fs.existsSync(path.join(dir, '.guilda')), false);
++});

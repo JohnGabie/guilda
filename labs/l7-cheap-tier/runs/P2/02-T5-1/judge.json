@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "Both checks pass and the named tests exist. But the RUN's block-ID pattern (`[0-9]+$`) rejects IDs with a letter suffix like D5a or T21b, which the KEY indexes. Its SUSPECT and `show --at` lookups use the block's current file, so a moved ID is not found at the read commit (the KEY finds it by ID across files). Its fence tracking toggles on any ``` or ~~~, so nested fences of different lengths break it. A `Uses:` item with no hash gets an invented BAD-USES finding where the KEY reports UNKNOWN.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4708,
+      "cache_read": 658,
+      "cache_write": 48770
+    },
+    "weighted_tokens": 43391,
+    "usd": 0.24223,
+    "cli_cost_usd": 0.2422298,
+    "wall_s": 36.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 49430,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"Both checks pass and the named tests exist. But the RUN's block-ID pattern (`[0-9]+$`) rejects IDs with a letter suffix like D5a or T21b, which the KEY indexes. Its SUSPECT and `show --at` lookups use the block's current file, so a moved ID is not found at the read commit (the KEY finds it by ID across files). Its fence tracking toggles on any ``` or ~~~, so nested fences of different lengths break it. A `Uses:` item with no hash gets an invented BAD-USES finding where the KEY reports UNKNOWN.\"}"
+  }
+}

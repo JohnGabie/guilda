@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "The script and test match the KEY apart from the lab #58 header comment. The AIG6 row carries the full rule (2 pilots x 1.5 rounded up, dated in the README, max_turns is a cap, check command, exit 1 is a finding). Both READMEs carry the lab numbers, the report path and the lesson, and keep the history lines. Only allowed files changed, and all checks exit 0.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 511,
+      "cache_read": 658,
+      "cache_write": 11579
+    },
+    "weighted_tokens": 8486,
+    "usd": 0.0515,
+    "cli_cost_usd": 0.0514958,
+    "wall_s": 5.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 12239,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The script and test match the KEY apart from the lab #58 header comment. The AIG6 row carries the full rule (2 pilots x 1.5 rounded up, dated in the README, max_turns is a cap, check command, exit 1 is a finding). Both READMEs carry the lab numbers, the report path and the lesson, and keep the history lines. Only allowed files changed, and all checks exit 0.\"}"
+  }
+}

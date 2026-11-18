@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "Output text for empty parts differs from the KEY: the RUN prints '-' where the KEY prints 'none' (blocks, reviews, brief, base commit, files, transcript), and 'addr -' where the KEY prints 'addr no verdict'. The RUN's 'no agent event' test locks in these wrong texts, e.g. 'files: -'.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1097,
+      "cache_read": 658,
+      "cache_write": 29516
+    },
+    "weighted_tokens": 21006,
+    "usd": 0.1291,
+    "cli_cost_usd": 0.1291038,
+    "wall_s": 9.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30176,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"Output text for empty parts differs from the KEY: the RUN prints '-' where the KEY prints 'none' (blocks, reviews, brief, base commit, files, transcript), and 'addr -' where the KEY prints 'addr no verdict'. The RUN's 'no agent event' test locks in these wrong texts, e.g. 'files: -'.\"}"
+  }
+}

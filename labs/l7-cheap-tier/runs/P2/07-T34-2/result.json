@@ -1,0 +1,248 @@
+{
+  "arm": "P2",
+  "case": "07-T34",
+  "k": 2,
+  "task": "T34",
+  "kind": "hook",
+  "base": "a83c875",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 37600,
+        "output": 65942,
+        "cache_read": 3914865,
+        "cache_write": 152931
+      },
+      "weighted_tokens": 13985,
+      "usd": 0.10496,
+      "cli_cost_usd": 0.349557485,
+      "wall_s": 337.2,
+      "turns": 53,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 77460,
+      "usd_low_base_row": 0.10496,
+      "usd_high_over_100k_row": 0.52479,
+      "final_text": "Commit `a5afc48` is on the detached HEAD. The task is done, with one gap: the branch was not created.\n\n**Commit:** `a5afc48` (feat(T34)). The branch `task/0.2.0-T34` does not exist yet. `git switch -c` needs approval here, so I stopped short of it. To create it: `git branch task/0.2.0-T34 a5afc48`.\n\n**Testes:**\n- `pre-rm`, `lab-env`, `core-content`, `session-start`: 62 de 62 passam. `pre-rm` e `lab-env` falhavam no commit base (módulos ausentes).\n- Suíte completa (`node --test tests/*.test.mjs`): 774 passam, 0 falham.\n- `lint-rules`: o teste da CLI confirma exit 0.\n- Negação verificada à mão: `rm -rf work` em subagente retorna `deny` com `R20: ...`. `rm file.txt` e uma chamada da sessão principal não geram saída.\n\n**Contexto:** 103 → 102 linhas, com aviso de versão. A tabela da §3h dizia 102 para a base, então a base medida tem uma linha a mais que a tabela.\n\n**Lacunas conhecidas:** `R=rm; $R -rf`, `$'\\x72m'`, `$(printf rm)`, `bash script.sh` (arquivo não lido), flag em variável, `find -delete`, `unlink`, `rmdir`, `git clean`, Python, Node e Perl. O `ulimit` conta threads (RLIMIT_NPROC), não só processos.\n\n**Temporários (não removidos):** pastas `guilda test *`, `guilda-lab-*` e `guilda t34 *` no tmpdir, e `<path>`."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 5820,
+        "cache_read": 394982,
+        "cache_write": 30110
+      },
+      "weighted_tokens": 37908,
+      "usd": 0.21818,
+      "cli_cost_usd": 0.2181782,
+      "wall_s": 61.8,
+      "turns": 14,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 30365,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T34 — R20 refuses rm -f and rm -rf in a subagent's Bash call, and a lab environment preset\nRejection count: 1 of 3\n\nProblems:\n- scripts/hooks/pre-rm.mjs:115 — R20 — A bypass of a wrapper the brief lists. `stripPrefix` removes `command` before the check, so `command -p rm -rf x` and `command -- rm -rf x` pass with agent_id set. A leading redirect also hides the rm word, so `2>/dev/null rm -rf x` and `</dev/null rm -rf x` pass. Handle `command` and its options, and leading redirects, inside `refusesWords`. Add these cases to the wrappers test. This is a small fix in one file plus its test.\n- Known gaps the report should list (not rejected):\n  - `$cmd -rf` after `cmd=rm`\n  - `busybox rm`\n  - `env -S \"rm -rf x\"`\n  - `\"$(which rm)\" -rf x`\n  - `find -delete`\n  - `python -c shutil.rmtree`\n\nEvidence:\n- `node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs`: exit 0, 62 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: exit 0, no output.\n- I fed about 60 commands to the hook by hand. It denies `rm -rf`, wrappers, `$()`, backticks, `;`, `&&`, `||`, `|`, `bash -c`, heredocs and open quotes. It passes `rm file`, `echo rm -rf` and `rm -- -rf`. The one deny I checked read the full JSON (`permissionDecision: deny`, R20 reason).\n- The diff touches only the allowed files. The R20 block change is one line. `tests/session-start.test.mjs` is unchanged and still passes.\n\nSecurity: not applicable (the controller runs it in parallel)\nQA: not yet — not yet\nNot verified: context count before and after (the Executor report was not given to me; the 150-line context test passes); that the new tests fail on the base commit (the files are new, so I did not run the base).\nUser must look: no\nViolations: R20"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 28,
+        "output": 8870,
+        "cache_read": 564435,
+        "cache_write": 26863
+      },
+      "weighted_tokens": 1922,
+      "usd": 0.01545,
+      "cli_cost_usd": 0.015454750000000003,
+      "wall_s": 63.9,
+      "turns": 19,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 31122,
+      "usd_low_base_row": 0.01545,
+      "usd_high_over_100k_row": 0.07727,
+      "final_text": "**Veredito:** correção feita e commitada, no mesmo commit da T34.\n\n**Commit:** `6893958` (amend de `a5afc48`, sobre `a83c875`). Não houve push.\n\n**Correção:**\n- `scripts/hooks/pre-rm.mjs`: o hook não usa mais `stripPrefix` da lib compartilhada, porque ela removia `command`/`builtin` antes da checagem. Agora um prefixo local pula atribuições, palavras reservadas e redirecionamentos iniciais (`2>/dev/null`, `2> /dev/null`, `</dev/null`), e mantém `command`/`builtin` para o scan de wrappers. `git-command.mjs` não foi tocado.\n- `tests/pre-rm.test.mjs`: 7 casos novos em 'refuses the wrappers and escapes'. Antes da correção, o caso `command -p rm -rf work` passava sem saída, então o teste falhava.\n\n**Testes:** `node --test` nos 4 arquivos: 62 pass, 0 fail. `node scripts/lint-rules.mjs`: sem saída.\n\n**Contexto:** a contagem antes/depois não foi medida nesta rodada. O teste de 150 linhas do session-start passa.\n\n**Lacunas conhecidas (não cobertas):** `$cmd -rf` após `cmd=rm`, `busybox rm`, `env -S \"rm -rf x\"`, `\"$(which rm)\" -rf x`, `find -delete`, `python -c shutil.rmtree`."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 6391,
+        "cache_read": 376129,
+        "cache_write": 22259
+      },
+      "weighted_tokens": 34797,
+      "usd": 0.1906,
+      "cli_cost_usd": 0.1905989,
+      "wall_s": 64,
+      "turns": 14,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28458,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T34, R20 law for rm in a subagent plus the lab preset\nRejection count: 0 of 3\nProblems: none that block. Gaps the work does not cover, which the brief asks to be listed:\n- `scripts/hooks/pre-rm.mjs:152-163`: not refused: `rm --rec x` (a GNU abbreviation of `--recursive`), a here-string (`bash <<<\"rm -rf x\"`), and flags or command words built from variables or `$(...)` (`rm $F x`, `$R -rf`). Also not refused: wrappers outside the `WRAPPERS` set (`setsid`, `flock`, `busybox`, `ssh host rm`), base64 pipes, other tools (`find -delete`, `git clean`, `python` rmtree). Follow-ups for the Architect, not rejections.\n- The Executor's report and the context count before and after are not in what I received. The commit message states 103 → 102, and the session-start test passes.\nEvidence:\n- HEAD is 6893958d78096ca4de4affcbe8f06756c448166b.\n- `node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs`: 62 tests, 62 pass, 0 fail.\n- `node scripts/lint-rules.mjs` printed nothing; I did not capture its exit code, so I am relying on the controller's exit 0.\n- `node --input-type=module -e` probe of the hook with 43 commands, run with `agent_id` set and no real `rm`:\n  - Refused: `-vrf`, `rm x -rf`, `sudo -u`, `find -exec`, `env -i`, `{ }`, `if`, `xargs -I{}`, `eval`, `bash -lc`, `\\rm`, quoted `\"rm\"` and `\"-rf\"`, `&`, and a comment after the command.\n  - Passed: `rm -- -rf`, which is correct, and `git rm -rf`.\n  - Passed, and not covered: the cases listed under Problems.\n- The deny JSON has `hookEventName` PreToolUse, `permissionDecision` deny and the `R20:` reason (the test asserts it).\n- `node scripts/lab-env.mjs` printed `export PATH=\"<mktemp dir>:$PATH\"` and `ulimit -u 1650`. `--json` printed the same as one object.\n- No absolute machine path in the committed files. The `<path>` paths in the output above come from running the script, not from the diff.\n- The diff touches only allowed files, and the trailer line is correct.\nSecurity: not applicable (the controller's Security run decides)\nQA: not yet — not yet\nNot verified: that a mutated hook fails the tests (mutants only apply if the brief has `Mutants:`, and it has none); the Executor's own claims; whether the tests failed on the base commit.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4489,
+      "cache_read": 658,
+      "cache_write": 38016
+    },
+    "weighted_tokens": 36282,
+    "usd": 0.19702,
+    "cli_cost_usd": 0.1970238,
+    "wall_s": 35.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 38676,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both check commands exit 0 and the RUN implements the brief's contract: the agent_id gate, the rm flag forms, the wrappers, fail-closed on unreadable text, the exact R20 reason, the hooks.json entry, the R20 law line, lab-env and the SKILL line. Only files on the brief's list changed, and no secrets or machine paths are present. It lacks hardening that the KEY's fix commits added (busybox/watch, ANSI-C `$'rm'`, text piped into a shell, `--forc` abbreviations), but the brief does not require these and asks the report to list uncovered bypasses.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+        "exit": 0,
+        "tail": " has the R19 law line and no Rule: line of a law rule (383.651048ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (383.762107ms)\n✔ no context line starts with Why: or Check: (385.794649ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (381.235946ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (387.948209ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (764.242408ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (379.696473ms)\n✔ the extension loaded: no notice (171.216241ms)\n✔ no notice at compact and resume, and no wait (162.383279ms)\n✔ no .guilda folder: only the R28 notice (74.430628ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (160.147434ms)\n✔ a marker with a parse error means not yet, then not loaded (386.718691ms)\n✔ the session start writes .extension-live.json into .gitignore (384.748938ms)\nℹ tests 62\nℹ suites 0\nℹ pass 62\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 13837.674994\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+        "exit": 0,
+        "tail": "text has the R19 law line and no Rule: line of a law rule (381.067307ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (386.465744ms)\n✔ no context line starts with Why: or Check: (387.564716ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (380.699975ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (378.740581ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (763.873863ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (384.041694ms)\n✔ the extension loaded: no notice (163.225597ms)\n✔ no notice at compact and resume, and no wait (166.2558ms)\n✔ no .guilda folder: only the R28 notice (78.086971ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (164.56954ms)\n✔ a marker with a parse error means not yet, then not loaded (382.830611ms)\n✔ the session start writes .extension-live.json into .gitignore (382.61261ms)\nℹ tests 62\nℹ suites 0\nℹ pass 62\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 13802.307429\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+      "exit": 0,
+      "tail": "text has the R19 law line and no Rule: line of a law rule (381.067307ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (386.465744ms)\n✔ no context line starts with Why: or Check: (387.564716ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (380.699975ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (378.740581ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (763.873863ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (384.041694ms)\n✔ the extension loaded: no notice (163.225597ms)\n✔ no notice at compact and resume, and no wait (166.2558ms)\n✔ no .guilda folder: only the R28 notice (78.086971ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (164.56954ms)\n✔ a marker with a parse error means not yet, then not loaded (382.830611ms)\n✔ the session start writes .extension-live.json into .gitignore (382.61261ms)\nℹ tests 62\nℹ suites 0\nℹ pass 62\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 13802.307429\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "core/rules.md",
+    "hooks/hooks.json",
+    "scripts/hooks/pre-rm.mjs",
+    "scripts/lab-env.mjs",
+    "skills/lab/SKILL.md",
+    "tests/core-content.test.mjs",
+    "tests/lab-env.test.mjs",
+    "tests/pre-rm.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both check commands exit 0 and the RUN implements the brief's contract: the agent_id gate, the rm flag forms, the wrappers, fail-closed on unreadable text, the exact R20 reason, the hooks.json entry, the R20 law line, lab-env and the SKILL line. Only files on the brief's list changed, and no secrets or machine paths are present. It lacks hardening that the KEY's fix commits added (busybox/watch, ANSI-C `$'rm'`, text piped into a shell, `--forc` abbreviations), but the brief does not require these and asks the report to list uncovered bypasses."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 88612,
+      "usd": 0.52919,
+      "wall_s": 526.9,
+      "usd_high_haiku_over_100k": 1.01084
+    },
+    "judge": {
+      "weighted_tokens": 36282,
+      "usd": 0.19702,
+      "wall_s": 35.2
+    }
+  }
+}

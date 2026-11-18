@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both check commands exit 0 and the RUN implements the brief's contract: the agent_id gate, the rm flag forms, the wrappers, fail-closed on unreadable text, the exact R20 reason, the hooks.json entry, the R20 law line, lab-env and the SKILL line. Only files on the brief's list changed, and no secrets or machine paths are present. It lacks hardening that the KEY's fix commits added (busybox/watch, ANSI-C `$'rm'`, text piped into a shell, `--forc` abbreviations), but the brief does not require these and asks the report to list uncovered bypasses.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4489,
+      "cache_read": 658,
+      "cache_write": 38016
+    },
+    "weighted_tokens": 36282,
+    "usd": 0.19702,
+    "cli_cost_usd": 0.1970238,
+    "wall_s": 35.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 38676,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both check commands exit 0 and the RUN implements the brief's contract: the agent_id gate, the rm flag forms, the wrappers, fail-closed on unreadable text, the exact R20 reason, the hooks.json entry, the R20 law line, lab-env and the SKILL line. Only files on the brief's list changed, and no secrets or machine paths are present. It lacks hardening that the KEY's fix commits added (busybox/watch, ANSI-C `$'rm'`, text piped into a shell, `--forc` abbreviations), but the brief does not require these and asks the report to list uncovered bypasses.\"}"
+  }
+}

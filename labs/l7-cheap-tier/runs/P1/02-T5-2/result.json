@@ -1,0 +1,331 @@
+{
+  "arm": "P1",
+  "case": "02-T5",
+  "k": 2,
+  "task": "T5",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 106,
+        "output": 138019,
+        "cache_read": 6046671,
+        "cache_write": 193763
+      },
+      "weighted_tokens": 23611,
+      "usd": 0.16824,
+      "cli_cost_usd": 0.5983614100000001,
+      "wall_s": 622.4,
+      "turns": 67,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 93142,
+      "usd_low_base_row": 0.16824,
+      "usd_high_over_100k_row": 0.8412,
+      "final_text": "**Status: feito, com lacunas.** Os 13 testes pedidos e mais 2 extras passam; o commit está feito, mas **não está em uma branch**.\n\n**Branch / commit:** `fc617c2` em HEAD destacado (não em `task/0.3.0-W2`). A criação de branch foi bloqueada pelo sandbox nas duas tentativas. Para ligá-lo à branch: `git branch task/0.3.0-W2 fc617c2`. O trailer é o Sonnet 5.5, como você pediu.\n\n**Mudanças**\n- `scripts/lib/trace.mjs`: `parseBlocks`, `blockHash`, `keyOf`, `buildIndex`, `check`, `showBlock`, `ack`, além de `scan`, `parseFile` e `writeIndex`. As chamadas git usam `execFileSync` com lista de argumentos e timeout de 10000 ms.\n- `scripts/trace.mjs`: comandos `index`, `check [--short]`, `show <key> [--at <commit>]` e `ack <citer> <key>`, com os códigos de saída da seção 4d e a recusa R28.\n- `tests/trace.test.mjs`: 15 testes. Os 13 pedidos mais \"a dispatch read commit dropped by a rebase is null\" e \"a heading twice in one file is DUPLICATE and cannot be cited\".\n- `tests/fixtures/trace/a.md`: fixture do S1.\n\n**Verificado**\n- Antes da implementação, `node --test tests/trace.test.mjs` falhou com `ERR_MODULE_NOT_FOUND` (EXE2).\n- Depois: `node --test tests/trace.test.mjs` → 15 passam, 0 falham.\n- `node scripts/lint-rules.mjs` → sem saída e sem erro de saída (exit 0).\n- `npm test` (suíte inteira) → 808 passam, 0 falham.\n- Índice no worktree (as specs do próprio repo, não um clone de `feat/0.2`): `trace: 284 blocks, 0 citations`, sem erros.\n- Saída real do fluxo S3 conferida à mão: linha SUSPECT, bloco no commit de leitura, bloco atual e a linha de fechamento; com `--short`, só as linhas trocadas.\n\n**Não verificado**\n- O QA em um clone de `feat/0.2`: essa branch não existe neste clone.\n- A opção NO-GO do L3 (só o registro de decisões, citação de outro arquivo = UNKNOWN): não implementada. O resultado do L3 não está neste repositório (`lab/trace-index` e `docs/labs/` não existem aqui), e a seção 5 do spec não registra o veredito.\n- PK6, PK30, PK31 e PK33: não encontrei nenhuma referência a esses identificadores nos docs; não implementei nada por eles.\n- `trace/` no `.guilda/.gitignore`: fica em `violations.mjs`, fora da minha lista de arquivos.\n- Fora de escopo, como pedido: aviso do PostToolUse (T15), `status --agent` (T9) e textos de Reviewer e Architect.\n\n**Escolhas que tomei** (para você redirecionar)\n- Tarefa de plano é um cabeçalho em um `*.plan.md` ou sob `## Plan: Part N`. Não é bloco. Por isso as tarefas com IDs repetidos entre partes do 0.2.0 não geram DUPLICATE.\n- O hash é SHA-256 de `título + \\n + corpo`, depois de tirar as quatro tags com crase e colapsar espaços.\n- Acrescentei dois tipos de erro que o spec não lista: `BAD-USES` (item sem hash de 8 hex, severo) e `DUPLICATE-FILE` (severo, faz o `index` sair com 1).\n- `check` escreve `index.json`, porque o spec diz que a checagem constrói o índice na primeira execução.\n- Cenário \"read commit perdido\" de S7 para tarefa de plano: simulei com a linha de Uses sem commit algum. O caso real de rebase ficou no teste extra, com `baseCommit` de um despacho.\n- A contagem de citações do `index` soma só as citações resolvidas.\n\n**Observações**\n- Neste repositório, `check` mostra NO-USES para todas as tarefas de 0.1.1 e 0.2.0. Isso segue a seção 3a, que falha fechado sem commit de instalação 0.3.0. Vai ser ruído para o QA de `feat/0.2`.\n- `.guilda/trace/index.json` ficou como arquivo não rastreado no worktree, gerado pela minha execução. Tentei apagar e a permissão foi negada; não entrou no commit.\n\n**Perguntas para o Architect**\n1. Qual é o veredito do L3? Se for NO-GO, preciso implementar o modo só com o registro.\n2. O que são PK6, PK30, PK31 e PK33?\n3. Você concorda que `BAD-USES` e `DUPLICATE-FILE` sejam severos?"
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 40,
+        "output": 25836,
+        "cache_read": 1128628,
+        "cache_write": 75441
+      },
+      "weighted_tokens": 5399,
+      "usd": 0.0393,
+      "cli_cost_usd": 0.03929648,
+      "wall_s": 129.3,
+      "turns": 36,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 33447,
+      "usd_low_base_row": 0.0393,
+      "usd_high_over_100k_row": 0.19648,
+      "final_text": "Result: REJECTED-SMALL\n\nStage: code\nTask: T5 — o índice de blocos, as chaves, as citações e trace.mjs (D27)\nRejection count: 1 of 3\n\nProblems:\n- `.guilda/trace/index.json:1` — R8 — O commit `88aaae5` (\"runner: uncommitted work of the role\") adiciona ao diff um arquivo gerado de 2577 linhas, `.guilda/trace/index.json`, que não está em `Files it may touch:` (scripts/lib/trace.mjs, scripts/trace.mjs, tests/trace.test.mjs, tests/fixtures/trace/). A seção 4d da spec diz que o arquivo é gerado e ignorado pelo git, e o item \"no generated artifact in the diff\" do checklist também falha. O conteúdo confirma que é artefato de execução: `\"head\": \"f699c2f…\"` e `\"generator\": \"guilda 0.1.1\"`. O que fazer: remover o arquivo do commit (`git rm --cached`, mantendo a cópia local) e refazer o commit. Não é preciso alterar nenhum outro arquivo para isso.\n- Observação para o Architect (não bloqueia esta rejeição): `.guilda/.gitignore` ainda não contém a linha `trace/`, que a seção 3d exige via `IGNORED` em `scripts/lib/violations.mjs`. Esse arquivo não está na lista de T5, então a regra de ignorar o índice precisa ser atribuída a outra tarefa ou à lista de T5 por decisão do Architect. Com isso, o artefato pode voltar a ser versionado por um `git add -A` futuro.\n\nEvidence:\n- `node --test tests/trace.test.mjs` → exit 0. Saída: 15 passam, 0 falham, incluindo os 13 testes pedidos pelo brief (S1 a S7, S35, S37, CRLF, DUPLICATE-FILE, ack com citante journal, 1.400 linhas em menos de 1 s) e dois testes extras (heading duplicado, rebase com read commit nulo).\n- `node scripts/lint-rules.mjs` (timeout 60000) → exit 0, sem saída.\n- `git diff --stat f699c2f..88aaae5` → 5 arquivos: `.guilda/trace/index.json` (+2577), `scripts/lib/trace.mjs` (+616), `scripts/trace.mjs` (+74), `tests/fixtures/trace/a.md` (+19), `tests/trace.test.mjs` (+363). O commit `fc617c2` tem só os quatro arquivos permitidos.\n- Conferi as asserções dos testes contra os cenários S1 a S7, S35 e S37 da spec (linhas 1357–1425 e 1770–1806). Todas batem com o que o cenário pede. As substituições de texto do S2 batem com a fixture, então os testes não passam por vácuo.\n- Conferi a lógica do R31 (seção 3a) e os códigos de saída de `check`, `show`, `ack` e `index` (seção 4d). Estão corretos.\n- Não há nome de modelo nem caminho absoluto no diff de código.\n\nSecurity: not applicable (Risk area: none)\nQA: not yet — evidence supports the results: no (QA não foi executado; a execução em clone temporário de feat/0.2 é tarefa do QA)\n\nNot verified:\n- Os testes falharam contra o código antigo? A saída de falha não está nesta revisão; o Executor precisa mostrá-la (EXE2).\n- O veredito do L3 de 0.3.0 não está no repositório. Assumi que foi GO, porque o brief pede o índice de vários arquivos. Se foi NO-GO, a cláusula de fallback (só o registro de decisões e citação de outro arquivo como UNKNOWN) não está implementada.\n- Não rodei `trace.mjs index` num clone de feat/0.2 (é tarefa do QA).\n- Não verifiquei `readJournal`, `readState` e `GENERATOR` de `queue.mjs` além do fato de os testes passarem com eles.\n\nUser must look: no\n\nViolations: R8"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 10,
+        "output": 3500,
+        "cache_read": 99190,
+        "cache_write": 8984
+      },
+      "weighted_tokens": 687,
+      "usd": 0.00454,
+      "cli_cost_usd": 0.0045397,
+      "wall_s": 19.5,
+      "turns": 7,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 15455,
+      "usd_low_base_row": 0.00454,
+      "usd_high_over_100k_row": 0.0227,
+      "final_text": "**Status: blocked.** O comando que remove o artefato do commit foi negado por exigir aprovação, então o commit não foi refeito.\n\n**O que está pendente**\n\n`88aaae5` (\"runner: uncommitted work of the role\") contém só `.guilda/trace/index.json` (2577 linhas, gerado). Para corrigir, é preciso rodar estes dois comandos na worktree:\n\n```\ngit rm --cached .guilda/trace/index.json\ngit reset --mixed HEAD~1\n```\n\nO primeiro tira o arquivo do índice mantendo a cópia local. O segundo descarta o commit `88aaae5`, deixando `fc617c2` como o único commit da tarefa. Depois disso o arquivo fica não rastreado. O `reset` não apaga nada do disco, e o commit pode ser recuperado pelo reflog se necessário.\n\nNão tentei outro caminho para chegar ao mesmo resultado, porque a negação foi uma decisão de permissão.\n\n**Verificação feita (sem alterar o repositório)**\n\n- `node --test tests/trace.test.mjs`: 15 passam, 0 falham. Inclui os 13 testes pedidos e os dois extras.\n- `node scripts/lint-rules.mjs`: rodou sem saída. Não capturei o código de saída separadamente nesta execução. O veredito anterior registrou exit 0.\n- Não rodei a saída de falha contra o código antigo (EXE2) nesta rodada. Ela não foi pedida no veredito, mas ainda consta como pendência do veredito anterior.\n\n**Pontos para o Architect (do veredito, não alterados)**\n\n- `.guilda/.gitignore` ainda não tem `trace/`. Sem essa linha, um `git add -A` futuro pode versionar o índice de novo. A regra precisa ser atribuída a outra tarefa ou incluída na lista de T5 por decisão do Architect.\n- O commit final deve usar o trailer pedido no brief (Sonnet 5.5), não o de Haiku indicado no lembrete do sistema. Só aplico isso quando eu for commitar.\n\nQuando a aprovação dos dois comandos acima sair (ou você rodá-los), eu confirmo `git log` e `git show --stat HEAD` e reporto o SHA final."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 30,
+        "output": 20174,
+        "cache_read": 627129,
+        "cache_write": 49932
+      },
+      "weighted_tokens": 3928,
+      "usd": 0.02635,
+      "cli_cost_usd": 0.02634769,
+      "wall_s": 97.5,
+      "turns": 24,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28212,
+      "usd_low_base_row": 0.02635,
+      "usd_high_over_100k_row": 0.13174,
+      "final_text": "Result: REJECTED-SMALL\n\nStage: code\nTask: T5 — The block index, the keys, the citations and trace.mjs (D27)\nRejection count: 1 of 3 (assumes this is the first code-stage rejection of this unit; the controller counts)\n\nProblems:\n1. `.guilda/trace/index.json:1` — R8 — The commit 88aaae5 adds a generated file (2577 lines, `generator: guilda 0.1.1`, `head: f699c2f`) that is not in the brief's `Files it may touch:`. Spec 3d says `.guilda/trace/` is generated and git-ignored. Fix: drop the file from the branch (remove it from 88aaae5 or revert that commit) and do not re-add it. The code and tests need no change.\n2. `scripts/lib/trace.mjs:510-519` (`noOwner`) — none (spec 4d, NO-OWNER: \"no `Owns:` line of the same plan\") — `noOwner` groups by `(file, part)`, not by file. A `Covers:` line at the top of a plan file, with the `Owns:` in a `## Plan: Part N` section of the same file, gives a false `NO-OWNER` warning. Fix: group by file only, and keep the exit code at 0 for that finding. Add a test case for it. This is a warning only, but it is a deviation from the spec text.\n\nEvidence:\n- `node --test tests/trace.test.mjs`: exit 0, 15 of 15 pass. Output: all 13 named tests from the brief pass, plus two extra tests ('a dispatch read commit dropped by a rebase is null', 'a heading twice in one file is DUPLICATE and cannot be cited'). Durations are 14 to 124 ms per test. The 1,400-line test ran in about 26 ms.\n- `node scripts/lint-rules.mjs`: printed no output. I could not capture its exit code, since the shell was restricted for later commands. The controller's exit 0 stands.\n- `git diff --name-only f699c2f 88aaae5`: `.guilda/trace/index.json`, `scripts/lib/trace.mjs`, `scripts/trace.mjs`, `tests/fixtures/trace/a.md`, `tests/trace.test.mjs`. Only the first is outside the brief's file list.\n- Reading the code against section 4d and 3a: `keyOf`, `resolve`, the hash (CRLF and tags), the code-fence skip, DUPLICATE and DUPLICATE-FILE, the last-attempt rule for journal citers, the git calls (`execFileSync`, argument lists, 10000 ms timeout), the R28 refusal, the atomic write, and `ack` (refuses a journal citer with `not a plan task`) all match the brief and the spec.\n- Absolute paths: none in `.guilda/trace/index.json`.\n\nSecurity: not applicable (`Risk area: none`).\nQA: not yet — the final stage follows the fix. The QA `index` run on a clone of feat/0.2 was not run here. Evidence supports the results: not applicable.\n\nNot verified:\n- The \"each new test failed against the old code\" check (EXE2). The file is new, so there is no old code to run against, and the final answer shows no failure output.\n- `trace.mjs index` on a clone of feat/0.2 (the QA step). The shell was restricted for mktemp and copy.\n- The exit code of `scripts/lint-rules.mjs` (see Evidence).\n- Mutants: the brief has no `Mutants:` field, so none were run.\n\nNon-blocking notes (no rejection):\n- `BAD-USES` (`trace.mjs:500`) is a severe finding that section 4d's output table does not list.\n- A git timeout or error makes `git()` return null. `addedBy` then gives a null read commit, and the check reports \"the read commit is not in the history\". That is a silent misreport on a slow repo.\n- `index` exits 1 on `DUPLICATE-FILE` too. The spec says \"1 on a DUPLICATE\". The test asserts this behavior, so it is consistent with the tests.\n\nUser must look: no\n\nViolations: R8"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 48,
+        "output": 11674,
+        "cache_read": 719795,
+        "cache_write": 23429
+      },
+      "weighted_tokens": 2226,
+      "usd": 0.01773,
+      "cli_cost_usd": 0.01772555,
+      "wall_s": 60.6,
+      "turns": 24,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 30970,
+      "usd_low_base_row": 0.01773,
+      "usd_high_over_100k_row": 0.08863,
+      "final_text": "Status: **partial**. The no-owner fix is committed and tested. The `index.json` removal (R8 item 1) is not done, because the shell denied the commands that would do it.\n\n**Branch / commit:** `task/0.3.0-W2` @ `4ab5cb1 fix(T5): no-owner counts the Owns lines of every part of the plan (R8)`, on top of `88aaae5` and `fc617c2`.\n\n**Changes:**\n- `scripts/lib/trace.mjs`: `noOwner` now groups by plan file only, not by `(file, part)`. The `NO-OWNER` finding still exits 0, as before.\n- `tests/trace.test.mjs`: new test `no-owner counts the Owns lines of every part of the plan`. A `Covers:` line at the top of a plan, with `Owns:` in a `## Plan: Part 1` section, must give no finding.\n\n**Tests failed first (EXE2):** I put the old grouping back temporarily and ran the new test. It failed with `AssertionError: + [ 'NO-OWNER p.plan D1' ] - []`, exit 1. The fixed code is restored.\n\n**Verified:**\n- `node --test tests/trace.test.mjs`: 16 of 16 pass, 0 fail (the 13 named tests, two extra tests, and the new one).\n- `node scripts/lint-rules.mjs`: no output. I could not capture its exit code, because the shell rejected the `echo $?` suffix.\n\n**Not verified / not done:**\n- **R8 item 1 is not fixed.** `.guilda/trace/index.json` is still tracked at HEAD (added by `88aaae5`). I tried to fix it in two ways and both were denied: a soft reset plus `git rm --cached` (a history rewrite), and `git rm --cached` alone. I did not retry them. To finish, someone with approval needs to run `git rm --cached -- .guilda/trace/index.json`, delete the file, and commit. That is the \"revert\" option the verdict allows. Rewriting `88aaae5` away would also work.\n- The QA run of `trace.mjs index` on a `mktemp` clone of `feat/0.2` was not run, for the same reason.\n- The exit code of `lint-rules.mjs` is unknown (see above).\n- The `.gitignore` does not cover `.guilda/trace/`. Spec 3d says it should be git-ignored. That is outside this brief's file list, so I left it alone.\n\n**Found outside the spec:** none new. The non-blocking notes from the verdict (`BAD-USES` not in the 4d table, git errors read as null commits, exit 1 on `DUPLICATE-FILE`) are unchanged.\n\n**Questions for the Architect:** Should `.guilda/trace/` be added to `.gitignore` in this task, or in a later one? And do you approve the revert or history rewrite for item 1?"
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 50,
+        "output": 22104,
+        "cache_read": 1484753,
+        "cache_write": 72954
+      },
+      "weighted_tokens": 4959,
+      "usd": 0.0405,
+      "cli_cost_usd": 0.04049533000000001,
+      "wall_s": 114.6,
+      "turns": 25,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 62310,
+      "usd_low_base_row": 0.0405,
+      "usd_high_over_100k_row": 0.20248,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T5 — The block index, the keys, the citations and trace.mjs (D27)\nRejection count: 1 of 3 (I have no record of earlier rejections on this unit, so the controller should confirm the count)\n\nProblems:\n\n1. `.guilda/trace/index.json`, added by commit 88aaae5 (2577 lines), is a generated artifact inside the diff `f699c2f..4ab5cb1`. It is also outside the brief's `Files it may touch:`. Section 4d says the file is generated and git-ignored. Rule: **R8**, plus the checklist item \"no generated artifact in the diff\". Fix: remove the file from the commits (`git rm --cached` or delete it and commit). Do not add an ignore line in this round: `.guilda/.gitignore` is outside the brief's file list, so adding it is a file-list change, and that makes the fix large (REV1). The Architect decides that separately.\n\n2. `scripts/lib/trace.mjs:500` gives `BAD-USES` a severity of 1. Section 4d lists the severe findings as SUSPECT, UNKNOWN, AMBIGUOUS, DUPLICATE and NO-USES, and `BAD-USES` is not in that table. `scripts/trace.mjs:43` also returns exit 1 for `DUPLICATE-FILE`, which section 4d does not list either. This is a contract drift, not a blocker: either the spec table gets the two kinds, or the Executor makes them non-severe. Rule: **the section 4d exit table**, which the brief names as the contract. Classified small.\n\nChecked and passing:\n- `node --test tests/trace.test.mjs`: exit 0, 16 of 16 pass (my run). The tests named in the brief are all present.\n- `node scripts/lint-rules.mjs`: no output and no error in my run, so exit 0. The controller reported exit 0.\n- The 4ab5cb1 fix (`noOwner` groups by file) matches section 4d (a `Covers:` line under one plan file) and the new test covers it. By reading the old code (fc617c2) I expect the new test to fail against it, but I did not run that.\n- No absolute machine path, model name or secret in the code diff.\n- The brief's `Deletion rules: none` holds: the diff deletes nothing.\n\nEvidence:\n- `node --test tests/trace.test.mjs`, exit 0, `# pass 16`, `# fail 0`.\n- `node scripts/lint-rules.mjs`, exit 0 (no output).\n\nSecurity: not applicable (the brief says `Risk area: none`). Git calls use `execFileSync` with an argument list and a 10000 ms timeout, which I read in the code.\n\nQA: not yet. QA runs after the fix round.\n\nNot verified:\n- Mutants: the review is at `full` tier, so they are required. I did not run them. My shell commands began to require approval, so I could not create the temp copy with `mktemp -d`.\n- The new tests failing against the old code (EXE2): I did not run this. The Executor's final answer was not in my input, so I could not check its failure output.\n- The L3 outcome: the brief says the NO-GO restriction (register only, other-file citations UNKNOWN) applies \"on a NO-GO\". I could not confirm the L3 result, so the implementation's full-spec index is taken as the GO case.\n- QA's index run on a clone of feat/0.2: not run by me.\n\nUser must look: no\n\nViolations: R8"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 364,
+      "cache_read": 658,
+      "cache_write": 86388
+    },
+    "weighted_tokens": 52930,
+    "usd": 0.34926,
+    "cli_cost_usd": 0.3492618,
+    "wall_s": 6.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 87048,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN adds .guilda/trace/index.json, a generated 2,577-line file outside the four paths the brief allows, and the KEY does not add it.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "REJECTED-SMALL"
+    }
+  ],
+  "rejections": 3,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/trace.test.mjs",
+        "exit": 0,
+        "tail": "✔ index skips a heading in a code fence (238.27923ms)\n✔ hash ignores tags and white space (59.602967ms)\n✔ suspect link, then ack (210.130639ms)\n✔ unknown, ambiguous and qualified keys (53.875848ms)\n✔ moved ID and plan parts (107.73796ms)\n✔ no-owner only for covered IDs (59.576117ms)\n✔ show by ID and lost read commit (179.394968ms)\n✔ a dispatch read commit dropped by a rebase is null (152.283312ms)\n✔ only the last attempt of an open task cites (101.758684ms)\n✔ legacy only before the install commit (188.947502ms)\n✔ a file with \\r\\n has the hash of the same file with \\n (45.688187ms)\n✔ two files with one stem give DUPLICATE-FILE (182.907732ms)\n✔ a heading twice in one file is DUPLICATE and cannot be cited (22.508455ms)\n✔ ack refuses a journal citer with not a plan task (265.669132ms)\n✔ the register of 1,400 lines is indexed in under 1 s (52.45582ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2219.99322\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/trace.test.mjs",
+        "exit": 0,
+        "tail": "✔ index skips a heading in a code fence (119.629684ms)\n✔ hash ignores tags and white space (28.290219ms)\n✔ suspect link, then ack (75.978839ms)\n✔ unknown, ambiguous and qualified keys (30.336577ms)\n✔ moved ID and plan parts (51.925439ms)\n✔ no-owner only for covered IDs (24.984645ms)\n✔ show by ID and lost read commit (81.034713ms)\n✔ a dispatch read commit dropped by a rebase is null (69.586133ms)\n✔ only the last attempt of an open task cites (51.809932ms)\n✔ legacy only before the install commit (99.050406ms)\n✔ a file with \\r\\n has the hash of the same file with \\n (16.82104ms)\n✔ two files with one stem give DUPLICATE-FILE (124.95159ms)\n✔ a heading twice in one file is DUPLICATE and cannot be cited (17.545698ms)\n✔ ack refuses a journal citer with not a plan task (127.080244ms)\n✔ the register of 1,400 lines is indexed in under 1 s (30.497201ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1084.359375\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/trace.test.mjs",
+        "exit": 0,
+        "tail": "✔ index skips a heading in a code fence (115.440224ms)\n✔ hash ignores tags and white space (24.468863ms)\n✔ suspect link, then ack (66.461131ms)\n✔ unknown, ambiguous and qualified keys (26.489063ms)\n✔ moved ID and plan parts (45.072526ms)\n✔ no-owner only for covered IDs (21.713266ms)\n✔ no-owner counts the Owns lines of every part of the plan (16.659045ms)\n✔ show by ID and lost read commit (65.248994ms)\n✔ a dispatch read commit dropped by a rebase is null (59.366172ms)\n✔ only the last attempt of an open task cites (48.725094ms)\n✔ legacy only before the install commit (92.680704ms)\n✔ a file with \\r\\n has the hash of the same file with \\n (15.445567ms)\n✔ two files with one stem give DUPLICATE-FILE (113.153381ms)\n✔ a heading twice in one file is DUPLICATE and cannot be cited (15.011489ms)\n✔ ack refuses a journal citer with not a plan task (119.129661ms)\n✔ the register of 1,400 lines is indexed in under 1 s (25.664638ms)\nℹ tests 16\nℹ suites 0\nℹ pass 16\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1004.580309\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/trace.test.mjs",
+      "exit": 0,
+      "tail": "✔ index skips a heading in a code fence (115.440224ms)\n✔ hash ignores tags and white space (24.468863ms)\n✔ suspect link, then ack (66.461131ms)\n✔ unknown, ambiguous and qualified keys (26.489063ms)\n✔ moved ID and plan parts (45.072526ms)\n✔ no-owner only for covered IDs (21.713266ms)\n✔ no-owner counts the Owns lines of every part of the plan (16.659045ms)\n✔ show by ID and lost read commit (65.248994ms)\n✔ a dispatch read commit dropped by a rebase is null (59.366172ms)\n✔ only the last attempt of an open task cites (48.725094ms)\n✔ legacy only before the install commit (92.680704ms)\n✔ a file with \\r\\n has the hash of the same file with \\n (15.445567ms)\n✔ two files with one stem give DUPLICATE-FILE (113.153381ms)\n✔ a heading twice in one file is DUPLICATE and cannot be cited (15.011489ms)\n✔ ack refuses a journal citer with not a plan task (119.129661ms)\n✔ the register of 1,400 lines is indexed in under 1 s (25.664638ms)\nℹ tests 16\nℹ suites 0\nℹ pass 16\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1004.580309\n",
+      "findings": {},
+      "base_exit": 1,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    ".guilda/trace/index.json",
+    "scripts/lib/trace.mjs",
+    "scripts/trace.mjs",
+    "tests/fixtures/trace/a.md",
+    "tests/trace.test.mjs"
+  ],
+  "diff_files_outside_brief": [
+    ".guilda/trace/index.json"
+  ],
+  "autocommit": true,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN adds .guilda/trace/index.json, a generated 2,577-line file outside the four paths the brief allows, and the KEY does not add it."
+  },
+  "pass": false,
+  "classes": [
+    "wrong file"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 40810,
+      "usd": 0.29666,
+      "wall_s": 1043.9,
+      "usd_high_haiku_over_100k": 1.48323
+    },
+    "judge": {
+      "weighted_tokens": 52930,
+      "usd": 0.34926,
+      "wall_s": 6.9
+    }
+  }
+}

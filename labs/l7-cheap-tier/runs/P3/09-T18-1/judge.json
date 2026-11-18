@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The unit tests and SKILL text are fine, but the eval case is not sound. The order and no-dispatch regex graders set no `target: trace`, so they read the wrong text, and the `\"command\"` anchor can never match there. The prompt ignores the read-only sandbox, so `queue.mjs dispatch` cannot yield an address (the KEY's prompt supplies one). The README sets no turn budget and runs nothing. The S46 'no' rests on a research note, not an actual check.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2504,
+      "cache_read": 658,
+      "cache_write": 28775
+    },
+    "weighted_tokens": 24782,
+    "usd": 0.14021,
+    "cli_cost_usd": 0.1402098,
+    "wall_s": 20.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29435,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The unit tests and SKILL text are fine, but the eval case is not sound. The order and no-dispatch regex graders set no `target: trace`, so they read the wrong text, and the `\\\"command\\\"` anchor can never match there. The prompt ignores the read-only sandbox, so `queue.mjs dispatch` cannot yield an address (the KEY's prompt supplies one). The README sets no turn budget and runs nothing. The S46 'no' rests on a research note, not an actual check.\"}"
+  }
+}

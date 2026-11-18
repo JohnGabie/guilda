@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "pre-rm.mjs lacks the guards the KEY's fix commits add: `busybox rm -rf`, `watch rm -rf`, `echo \"rm -rf x\" | bash` and `bash <<EOF` with rm in the body all pass, and `$'\\x72m'` is not decoded. The RUN also skips eval, timeout and find -exec, which the KEY's first commit refuses.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1147,
+      "cache_read": 658,
+      "cache_write": 39950
+    },
+    "weighted_tokens": 27416,
+    "usd": 0.17134,
+    "cli_cost_usd": 0.1713398,
+    "wall_s": 9.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 40610,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"pre-rm.mjs lacks the guards the KEY's fix commits add: `busybox rm -rf`, `watch rm -rf`, `echo \\\"rm -rf x\\\" | bash` and `bash <<EOF` with rm in the body all pass, and `$'\\\\x72m'` is not decoded. The RUN also skips eval, timeout and find -exec, which the KEY's first commit refuses.\"}"
+  }
+}

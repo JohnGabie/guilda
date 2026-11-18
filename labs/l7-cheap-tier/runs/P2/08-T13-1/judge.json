@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The check `node scripts/ste-check.mjs core/rules.md core/glossary.md` exits 1. The RUN's agent ID glossary line says `Forbidden: agent name, handle`, which forbids the verb 'handle'. The KEY's fix commit changes it to 'agent handle', so the RUN keeps the defect that fix repairs.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 328,
+      "cache_read": 658,
+      "cache_write": 16119
+    },
+    "weighted_tokens": 10661,
+    "usd": 0.06783,
+    "cli_cost_usd": 0.0678258,
+    "wall_s": 4.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 16779,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The check `node scripts/ste-check.mjs core/rules.md core/glossary.md` exits 1. The RUN's agent ID glossary line says `Forbidden: agent name, handle`, which forbids the verb 'handle'. The KEY's fix commit changes it to 'agent handle', so the RUN keeps the defect that fix repairs.\"}"
+  }
+}

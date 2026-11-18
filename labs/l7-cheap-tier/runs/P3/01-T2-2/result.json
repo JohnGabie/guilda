@@ -1,0 +1,193 @@
+{
+  "arm": "P3",
+  "case": "01-T2",
+  "k": 2,
+  "task": "T2",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": "journeyman",
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "plan",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 22755,
+        "cache_read": 345067,
+        "cache_write": 123072
+      },
+      "weighted_tokens": 144188,
+      "usd": 0.75438,
+      "cli_cost_usd": 0.7543767000000001,
+      "wall_s": 172.4,
+      "turns": 20,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 23408,
+      "final_text": "Resumo em pt-BR: li o spec (seções 4a, X4 e X5, S17 e S40), `scripts/lib/queue.mjs`, `scripts/queue.mjs`, os helpers de teste e as regras do core. O brief refinado para o worker segue abaixo, em inglês, porque o worker lê esse texto.\n\nSHARPENED BRIEF — T2: the signal script and the run wrapper of an external run (D14, D35)\n\nKeep the original brief. This text adds steps, first assertions and traps. It adds no scope.\n\nWHERE TO WORK\nWork and commit only in the worktree on branch task/0.3.0-W2 (base commit f699c2f). You may create or change only these paths (R8):\n- scripts/signal.mjs (new)\n- tests/signal.test.mjs (new)\n- tests/fixtures/signal/ (new)\n\nDo not change scripts/lib/queue.mjs, scripts/queue.mjs or any other file. If you think you need a change elsewhere, stop and report it.\n\nWHAT EXISTS (read these first)\n- scripts/lib/queue.mjs exports these names:\n  - validId(kind, value): kinds `task`, `attempt`, `address`.\n  - writeSignal(projectDir, {task, attempt}, kind, data): see the next paragraph.\n  - readState(projectDir): the state, from state.json or from a fold of the journal.\n  - queuePaths(projectDir).\n  - END_REASONS: `finished`, `error`, `limit`, `timeout`.\n  - checkSignalBody(kind, body): returns null for a bad body.\n  - DEFAULT_TOOL_TIMEOUT_MS.\n- writeSignal behavior:\n  - It writes started, done and failed with the flag wx. An existing file throws Error('exists').\n  - It writes heartbeat again by temp file and rename.\n  - A bad ID throws Error('invalid ID').\n  - A missing .guilda folder, or a link in the path, throws an Error whose message starts with `refused`. It creates nothing in that case.\n- scripts/queue.mjs is the pattern to copy:\n  - It exports `main(argv)` and returns `{ code, lines }`. It never calls process.exit.\n  - The entry guard is `if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)`. It sets process.exitCode.\n  - It uses projectState and SETUP_NOTICE from scripts/lib/project.mjs. State `none` means no .guilda folder: exit 1 with `refused: guilda is not set up` and SETUP_NOTICE.\n- tests/queue.test.mjs and tests/helpers.mjs are the pattern for tests. They use tempProject({ config: MINIMAL_CONFIG }), spawnSync(process.execPath, [SCRIPT, dir, ...]) and node:test with assert/strict.\n- The spec is docs/superpowers/specs/2026-11-10-guilda-0.3.0.md:\n  - section 4a, \"Signals\" (about lines 682-717)\n  - section 4a, \"The `signal` command\" (about lines 765-782)\n  - X4 and X5\n  - S17 (line 1546) and S40 (line 1834)\n- The L2 report is not in this repo. The lab branch lab/agent-bus is not here either. Do NOT guess the usage fields of `codex exec --json` or `claude -p`. A guess from memory is not allowed (R5).\n\nSTEPS (in this order)\n\nStep 1. Create tests/fixtures/signal/usage.json.\n- Content: a JSON list with one item, `[{\"model\":\"test-model\",\"input\":100,\"cacheRead\":0,\"cacheCreation\":0,\"output\":40}]`.\n- Model name: use the neutral word `test-model` only. R17 forbids real model names outside core/tiers.json.\n\nStep 2. Create tests/fixtures/signal/usage-bad.json.\n- Same list, but `\"input\":\"100\"` as a string. A command that reads it must exit 1.\n\nStep 3. Write tests/signal.test.mjs with the six tests, using exactly these names.\n- Helpers in the file:\n  - `project()` makes a project with tempProject({ config: MINIMAL_CONFIG }).\n  - `sig(dir, ...args)` runs `node scripts/signal.mjs <dir> ...args`. It returns `{ code, out }` with stdout and stderr joined.\n  - `queue(dir, ...args)` runs scripts/queue.mjs with the real clock. Do not pass `--now`.\n  - `dispatched(dir, id)` runs, in this order:\n    1. `queue add <id> --title t`\n    2. `queue sync`. A task is pending until the next run; this moves it to ready.\n    3. `queue dispatch <id> --role exe --tool codex --tier journeyman --external`\n    - It parses the address from the line `dispatched T5 attempt 1 address <address>` and returns it. Each queue step must exit 0.\n- Use the real clock for the signals and for the queue. A fake clock in the queue and a real clock in the signals would mix two time lines.\n- Read signal files from `<dir>/.guilda/queue/signals/<task>/<attempt>/<kind>`.\n- Use only temp folders made by the test. No deleting.\n- Test A, `the signal commands and the usage of an external run` (S40):\n  - Setup: `dispatched(dir, 'T5')`.\n  - Sequence of calls and expected results:\n    1. `started T5 1` -> code 0, output `signal: started`.\n    2. `heartbeat T5 1 --tokens 60` -> code 0, output `signal: heartbeat`.\n    3. `done T5 1 --usage <path of usage.json>` -> code 0, output `signal: done`.\n    4. `done T5 1` -> code 1, output `signal: done exists`.\n    5. `failed T5 1 --reason bad` -> code 1, and no `failed` file exists.\n    6. `done` with usage-bad.json on a new task or attempt -> code 1, and no `done` file exists. Use a second attempt-less case: call `done T6 1 --usage <usage-bad.json>`. It must exit 1 before it writes anything.\n    7. `queue sync` -> code 0.\n  - After sync: `T5` state is `review` in state.json. The journal has a `signal` event with kind `done`, and its usage item has input 100 and output 40.\n  - First assertion to write: `assert.equal(started.code, 0, started.out)`.\n  - Expected failure before the code exists: code is 1 (node says \"Cannot find module .../scripts/signal.mjs\").\n- Test B, `run writes started, heartbeat and failed, and exits with the code of the command` (S40, second fixture):\n  - New project, `dispatched(dir, 'T5')`.\n  - Command: `run T5 1 -- node -e \"console.log(1); process.exit(3)\"`.\n  - Expect:\n    - exit code 3\n    - stdout exactly `1\\n`\n    - files `started`, `heartbeat` and `failed` exist, and `done` does not exist\n    - the `failed` JSON has reason `error` and usage null\n    - a run of `queue sync` exits 0 and T5 is `failed`\n  - First assertion: `assert.equal(r.code, 3)`.\n  - Expected failure before the code exists: 1 !== 3.\n- Test C, `run --timeout ends the command and writes failed with reason timeout`:\n  - Command: `run T5 1 --timeout 1 -- node -e \"setInterval(()=>{},1000)\"`.\n  - Expect:\n    - the `failed` file has reason `timeout`\n    - the `started` file exists\n    - the exit code is not 0\n    - a `done` file does not exist\n    - the run lasts less than 8 seconds\n  - First assertion: read the `failed` file and check `.reason === 'timeout'`.\n  - Expected failure before the code exists: ENOENT, because the file is missing. Do NOT start with `assert.notEqual(code, 0)`. It would pass by accident, because a missing script also exits 1.\n- Test D, `run writes the log of the address, and cuts a message at 500 characters`:\n  - Setup: `dispatched(dir, 'T5')` gives the address.\n  - Command: `run T5 1 -- node -e \"console.log('x'.repeat(600)); console.log('short')\"`.\n  - Set `env: { ...process.env, GUILDA_T2_PROBE: 'probe-value-7731' }` on the spawn.\n  - Read `<dir>/.guilda/logs/<address>.jsonl`. Parse every line. Each line has exactly the keys `t`, `kind`, `text`, and `t` is an ISO time.\n  - Expect, in order:\n    - first line `{kind:'state', text:'started'}`\n    - then two `message` lines: the first text is exactly 500 `x` characters, the second text is `short`\n    - last line `{kind:'state', text:'done'}`\n  - The file mode is 0o600: `fs.statSync(file).mode & 0o777`.\n  - The whole file text does NOT contain `probe-value-7731`, `GUILDA_T2_PROBE`, or the command text (`repeat`).\n  - A run for a task that has no dispatch writes no log. The folder `.guilda/logs` must not exist after it.\n  - If `.guilda/logs` is a symbolic link to an empty temp folder, `run` still exits with the command's code (0). The outside folder stays empty.\n  - First assertion: `assert.equal(lines[0].text, 'started')`.\n  - Expected failure before the code exists: ENOENT while you read the log file.\n  - Do not use words like secret, password or token=value in the file or the fixtures. R19 scans commits.\n- Test E, `an ID with a slash exits 1 and writes nothing` (S17, signal part):\n  - Run with cwd set to the project dir and `.` as projectDir. Try these task and attempt pairs: `../x 1`, `main 1`, `T1 0`, `T1 4`, `a/b 1`. Run each with command `started`. Also run `run ../x 1 -- node -e \"require('fs').writeFileSync('marker','x')\"`.\n  - Expect for every call:\n    - exit code 1 and output matching /invalid ID/\n    - no `.guilda/queue` folder, no `marker` file, and no `x` entry next to the project folder\n  - First assertion: `assert.match(r.out, /invalid ID/)`. Write it before the code assertion.\n  - Expected failure before the code exists: the output says \"Cannot find module\", so the match fails. A check of `code === 1` alone would pass by accident.\n- Test F, `no .guilda folder: refused and no folder`:\n  - Use `tempProject()` with no config, so there is no .guilda folder.\n  - Run `started T1 1` and `run T1 1 -- node -e \"require('fs').writeFileSync('marker','x')\"`.\n  - Expect:\n    - exit 1\n    - output contains `not set up`\n    - `fs.readdirSync(dir)` is `[]`. No `.guilda` folder, no marker file. The command of `run` never ran.\n  - First assertion: `assert.match(r.out, /not set up/)`.\n  - Expected failure before the code exists: the output has \"Cannot find module\" instead.\n\nRun `node --test tests/signal.test.mjs` now. All six tests must fail. Then continue.\n\nStep 4. Write scripts/signal.mjs.\n- File header: a short comment in the style of scripts/queue.mjs. Add `#!/usr/bin/env node`.\n- Imports allowed:\n  - from `./lib/queue.mjs`: validId, writeSignal, readState, queuePaths, END_REASONS, checkSignalBody\n  - from `./lib/project.mjs`: projectState, SETUP_NOTICE\n  - node built-ins\n- Imports NOT allowed: runWriter, takeLock, openQueue, readJournal, parseJournal, fold. The script never takes the lock and never reads the journal.\n- `export async function main(argv)` returns `{ code, lines }`. It never calls process.exit. The entry guard is the same as in queue.mjs, and it sets process.exitCode after the promise resolves.\n- Argument parse:\n  - First cut the argv at the FIRST `--`. Everything after it is the command, verbatim. Never parse flags in it.\n  - The part before `--` is `<projectDir> <command> <task> <attempt> [flags]`.\n  - Value flags are `--busy-until`, `--tokens`, `--usage`, `--reason`, `--timeout`. An unknown flag, a flag with no value, or a missing positional is a bad argument: exit 1 with a USAGE line.\n  - Allowed flags per command:\n    - `started` takes none.\n    - `heartbeat` takes `--busy-until` and `--tokens`.\n    - `done` takes `--usage`.\n    - `failed` takes `--reason` (required) and `--usage`.\n    - `run` takes `--timeout` and needs a non-empty command after `--`.\n    - A `--` on a command other than `run` is a bad argument.\n- Order of checks (this order is a trap): \n  1. Parse the arguments.\n  2. Check the IDs with validId('task', ...) and validId('attempt', ...). A failure gives exit 1 and the line `invalid ID`.\n  3. Check projectState(root).state. `none` gives exit 1 with `refused: guilda is not set up` and SETUP_NOTICE.\n  4. Only then touch any file.\n- Values:\n  - `--tokens` must match /^[0-9]+$/. Make it a Number.\n  - `--busy-until` must pass Date.parse. Store `new Date(ms).toISOString()`.\n  - `--reason` must be in END_REASONS and not `finished`.\n  - `--timeout` must match /^[1-9][0-9]{0,6}$/ (seconds, whole number).\n  - `--usage <file>`:\n    - The file must be a plain file (statSync isFile) of at most 1 MB.\n    - Parse it as JSON and call checkSignalBody('done', { at, reason: 'finished', usage }). A null result is a bad argument (exit 1, `signal: bad usage file`). Write the cleaned list from the result into the signal file.\n- File contents (`at` is `new Date().toISOString()`):\n  - `started`: `{ at }`\n  - `heartbeat`: `{ at, busyUntil, tokens }`, both null when no flag\n  - `done`: `{ at, reason: 'finished', usage }`, usage null when no file\n  - `failed`: `{ at, reason, usage }`\n- Outputs on success: `signal: started`, `signal: heartbeat`, `signal: done`, `signal: failed`. Exit 0.\n- Error map for writeSignal errors:\n  - 'exists' -> exit 1, line `signal: <kind> exists`\n  - 'invalid ID' -> exit 1\n  - a message that starts with `refused` -> exit 1 with the message\n  - anything else -> exit 2, line `io-error: <first line of the message>`\n- None of the four plain commands calls readState.\n\nThe `run` wrapper (an async function inside signal.mjs):\n1. After the checks above, write `started` with writeSignal. On any error use the error map. The command does not start. This includes `signal: started exists`.\n2. Find the address ONCE:\n   - Call readState(root) inside try/catch.\n   - Take `t = state.tasks[task]` only with Object.hasOwn.\n   - Use `t.address` only when `t.attempt === Number(attempt)` and validId('address', t.address) holds. Otherwise the address is null.\n   - This is the only read of state. It is also the only place that can read the journal, as a fallback. It is allowed by the brief (\"with the address of the attempt from readState\").\n3. Open the log (only when the address is not null; the log is best effort):\n   - `.guilda` must be a real folder: lstat, not a link.\n   - Make `.guilda/logs` with mkdirSync if it is missing. lstat it. It must be a real folder, not a link. If it is a link, write no log. Never create anything outside.\n   - Open `.guilda/logs/<address>.jsonl` with `fs.openSync(file, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0o600)`. Then fstat. It must be `isFile()` with `nlink === 1`, or you close it and write no log.\n   - On any failure write no log, print one line to stderr (`signal: log not written`), and go on. Do not fail the run.\n   - Write each line as `JSON.stringify({ t, kind, text }) + '\\n'` with fs.writeSync. Close the fd at the end.\n4. Write the log line `{kind:'state', text:'started'}`.\n5. Spawn the command: `spawn(cmd[0], cmd.slice(1), { stdio: ['ignore', 'pipe', 'inherit'], shell: false })`. No shell. The env is the normal process.env.\n6. For every stdout chunk:\n   - Write the raw chunk to process.stdout, so the wrapper stdout is the command stdout.\n   - Add the chunk to a line buffer (setEncoding utf8). Split on `\\n`.\n   - For each full line: write a `heartbeat` signal (`{ at, busyUntil: null, tokens: null }`) and one log line `{kind:'message', text: line.slice(0, 500)}`.\n   - At the end, flush a last line with no newline in the same way.\n   - A heartbeat write error never stops the run. Ignore it.\n   - Usage hook: call `extractUsage(event)` on a line that parses as a JSON object. If it returns non-null, write a `tokens` log line instead of the `message` line (text is the total as text) and keep the running usage. Until L2 (I10) records the fields, `extractUsage` returns null and `limitEvent` returns false. Export both as small pure functions with a comment \"L2 (I10) fills this\". Do not invent field names.\n7. Timeout:\n   - With `--timeout n`, start a timer of n seconds. When it fires: set `timedOut = true`, call `child.kill('SIGTERM')`, and start a second timer of KILL_GRACE_MS = 5000 that calls `child.kill('SIGKILL')`.\n   - Clear BOTH timers in the 'close' handler. A timer left running keeps the wrapper alive for up to 5 s.\n8. On 'close' (code, signal):\n   - Flush the line buffer.\n   - Compute the result:\n     - if timedOut: failed with reason `timeout`\n     - else if code === 0: done with reason `finished`\n     - else: failed with reason `error`\n     - A limit end (`limitEvent`) gives reason `limit`, but until L2 records it every such end is `error`.\n   - The usage written to the end signal is the running usage, or null.\n   - Write the log state line: text `done`, or `failed <reason>`.\n   - Write the end signal with writeSignal. On an error print the line to stderr and still return the command's exit code.\n   - The wrapper exit code is `code` if it is not null, else 128 + the signal number (os.constants.signals). If the code is 0 but timedOut is true, use 124.\n9. If the spawn emits 'error' (for example the command is not found):\n   - Write `failed` with reason `error` and the state log line.\n   - Print `signal: cannot run command` to stderr.\n   - Exit 127.\n   - Do not print the command text.\n10. Output and exit code of `run`: the wrapper prints only the command's stdout to stdout. Its own messages go to stderr. The wrapper exit code is described in step 8.\n\nStep 5. Run the checks below. Fix only your three paths.\n\nStep 6. Commit once, in the worktree: `feat(T2): the signal script and the run wrapper of an external run (D14, D35)`. End the commit message with the attribution lines that the harness gives. Do not commit anything outside the three paths.\n\nTRAPS\n- R8: only the three paths. No edit of scripts/lib/queue.mjs, even to export `mkdirInside`. Write the small folder check you need inside signal.mjs.\n- R19: no absolute path and no secret-like text in any committed file. Fixtures hold only `test-model`. The probe value `probe-value-7731` is a plain word, not a secret.\n- R17: no real model name anywhere in the three paths.\n- R15 and R16: write comments, messages and test names in short ASD-STE100 sentences. Use glossary terms.\n- Secrets: the log can hold agent text. Never write the command, its arguments, the cwd or the environment into the log, into a signal file or into an error line. State lines are only `started`, `done` and `failed <reason>`.\n- Paths from IDs (X4): validate before you build any path. The address is validated with validId('address', ...) before it becomes a file name. Never use `path.join` with a raw argument.\n- `run` uses `--` as the border. Parse the flags only before the first `--`.\n- The stdin of the command is `/dev/null` (`stdio[0] = 'ignore'`).\n- A missing script exits 1 in a test. A test of exit code 1 can pass by accident. For those tests, assert the output text first (see the first assertions above).\n- Exit codes: 0 ok; 1 bad argument, invalid ID, exists, refused; 2 I/O error. `run` exits with the code of the command.\n- No `process.exit()` in main. No `--now` flag. No change to the journal, the lock, the hooks or the panel (out of scope).\n- Open points to report to the controller, not to settle alone (R2):\n  - Brief says `run` reads the address \"from readState\", and the spec says the script \"does not read the journal\". The resolution here: only `run` calls readState, once, in try/catch.\n  - The exit codes 124, 127 and 128+signal are guesses where the spec is silent.\n  - `busyUntil` and `tokens` of a wrapper heartbeat are null until L2.\n  - The tokens log line and the `limit` reason are NOT verified (L2/I10 not in this repo).\n\nCHECKS TO RUN AT THE END\nRun each from the worktree root. Report the real exit code and the unfiltered tail of the output (R6).\n1. `node --test tests/signal.test.mjs`. Expected exit 0, with 6 tests passing and 0 failing.\n2. `node scripts/lint-rules.mjs`. Run it with a Bash timeout of 60000 ms. Expected exit 0.\n3. `git status --short` and `git diff --stat HEAD~1`. They must show only scripts/signal.mjs, tests/signal.test.mjs and files under tests/fixtures/signal/.\n4. Optional sanity, not a required check: `node --test tests/queue.test.mjs`. If it fails, report it. Do not edit other files.\n\nAcceptance: S40 and the signal part of S17 pass. QA reads one log file and reports that it has no environment value of the test."
+    },
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 38,
+        "output": 57168,
+        "cache_read": 1797391,
+        "cache_write": 115200
+      },
+      "weighted_tokens": 10476,
+      "usd": 0.0696,
+      "cli_cost_usd": 0.19192899000000002,
+      "wall_s": 247.8,
+      "turns": 28,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 68308,
+      "usd_low_base_row": 0.0696,
+      "usd_high_over_100k_row": 0.34801,
+      "final_text": "**Status: done.** Commit `aefc076` (`feat(T2): the signal script and the run wrapper of an external run (D14, D35)`) adds the four files of the task and nothing else. I did not push.\n\n**Branch:** the worktree was on a detached HEAD at `f699c2f`, not on `task/0.3.0-W2` as the brief says. I did not create that branch. The commit is on the detached HEAD.\n\n**Changes**\n- `scripts/signal.mjs` (new): the plain commands (`started`, `heartbeat`, `done`, `failed`) and the `run` wrapper. It does not take the lock or write the journal. Only `run` reads the state, once.\n- `tests/signal.test.mjs` (new): the six named tests.\n- `tests/fixtures/signal/usage.json` and `usage-bad.json` (new): only the neutral model name `test-model`.\n\n**Tests failed first:** before `scripts/signal.mjs` existed, all six failed. Five failed on `Cannot find module`. The timeout test failed on `ENOENT` for the `failed` file, and the log test on `ENOENT` for the log file.\n\n**Verified**\n- `node --test tests/signal.test.mjs`: exit 0, 6 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: no output and no error code, so exit 0.\n- `git diff --stat HEAD~1`: only the four paths above.\n- Secret and model-name scan of the four files: no match.\n- Optional `node --test tests/queue.test.mjs`: exit 0, 23 pass.\n- Extra probe, not in the tests: `run` of a command that does not exist exits 127. It prints `signal: cannot run command` and not the command text. It writes `failed` with `reason: error`.\n\n**Not verified**\n- The usage fields of `codex exec --json` and `claude -p`. L2 is not in this repo, so `extractUsage` and `limitEvent` return null. The tokens line and the `limit` reason are untested.\n- Log file contents for a real external run. Only the test fixtures ran.\n\n**Choices I made, for you to review**\n- Exit codes 124 (timeout with exit 0), 127 (command not found), and 128+signal (killed by a signal) are my picks, because the spec is silent.\n- Every `run` message goes to stderr, including the early refusals. Only the command's stdout goes to stdout.\n- The trailer is `Co-Authored-By: Claude Sonnet 5.5`, as your message asked. The system reminder asked for Haiku 5.5. I followed your message.\n\n**Open points for the Architect (not settled here)**\n- The brief says `run` reads the address \"from readState\", but the spec says the script does not read the journal. I resolved it so only `run` reads state, once, inside try/catch.\n- `busyUntil` and `tokens` on wrapper heartbeats stay null until L2."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 24,
+        "output": 6185,
+        "cache_read": 422990,
+        "cache_write": 35468
+      },
+      "weighted_tokens": 42388,
+      "usd": 0.24607,
+      "cli_cost_usd": 0.24606899999999998,
+      "wall_s": 63.5,
+      "turns": 15,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 30565,
+      "final_text": "Status: the diff review and both brief checks are done. I can't finish the mutant step because the sandbox blocked creating a temp directory with `mktemp -d`. I'm not working around that block, and I'm writing the verdict now.\n\n```\nResult: APPROVED\nStage: code\nTask: T2 — The signal script and the run wrapper of an external run (D14, D35)\nRejection count: 0 of 3\nProblems:\n- tests/signal.test.mjs (the bad-usage call, 'T6' with USAGE_BAD) — REV2/EXE2 note, small, not a rejection —\n  the test checks exit 1 and that no file exists, but not the text `signal: bad usage file`. A second cause of\n  exit 1 would pass it. Anchor the message in a later round.\n- scripts/signal.mjs:~290 (the 'close' event) — observation, not verified — `close` waits for the stdio pipes.\n  A grandchild of the command that keeps stdout open could hold the wrapper after SIGKILL of the direct child,\n  so `failed timeout` would be late. No test covers it. Same for an EPIPE on `process.stdout.write`, which has\n  no error listener. The Architect decides if this belongs to the spec.\n- scripts/signal.mjs:`extractUsage`, `limitEvent` — the stubs return null/false, as the brief allows until L2\n  (I10). The `tokens` line and the reason `limit` have no test. They need tests when L2 fills them.\nChecked, no problem:\n- Files: only scripts/signal.mjs, tests/signal.test.mjs and tests/fixtures/signal/ (R8).\n- Contract: commands, outputs and exits match section 4a. The error map is 1 for exists/invalid ID/refused/bad\n  argument and 2 for I/O. `failed` requires --reason, and `finished` is refused. `run` takes --timeout before `--`,\n  stdin is ignored (/dev/null), spawn has no shell, and the exit code is the code of the command (128+signal for\n  a signal).\n- The wrapper never takes the lock and never writes the journal. readState is read once, for the address.\n- The address is checked with validId before it becomes a file name. The log opens with O_NOFOLLOW and mode 0600,\n  and refuses a link in `.guilda` or `logs` and a file with more than one link. The test covers the\n  symlinked `logs` folder.\n- The log has no environment value and no command text (the test asserts it). Lines are cut at 500 characters.\n  Message text can still hold a secret from the command output, and the spec accepts that (section 4a, R19 as is).\n- The 6 tests match the 6 titles of the brief. Assertions use exact values.\nEvidence:\n- node --test tests/signal.test.mjs — exit 0 — 6 tests, 6 pass, 0 fail (the six titles of the brief)\n- node scripts/lint-rules.mjs — no output (exit code not captured here; the controller reported exit 0)\nSecurity: not applicable (the controller runs it for the risk area `secrets`; I did not receive its verdict. The\n  final approval needs it, REV3)\nQA: not yet — not yet\nNot verified:\n- Mutants (ARC9) — not run. The sandbox blocked `mktemp -d`, and I do not apply mutants in the worktree. The\n  controller should grant the temp dir or run them. Candidates: LINE_MAX 500→501; log mode 0600→0644; remove the\n  `beat()` call; stdio `ignore`→`inherit`; drop the `timedOut` branch; skip the `validId` check in `main`.\n- Whether each new test failed against the old code (EXE2) — the final answer of the Executor was not given to me.\n- The skills loaded by the Executor (D28) — not shown.\n- The grandchild and EPIPE cases above — read only, not run.\nUser must look: no\nViolations: none\n```"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1438,
+      "cache_read": 658,
+      "cache_write": 28011
+    },
+    "weighted_tokens": 21126,
+    "usd": 0.12649,
+    "cli_cost_usd": 0.12649380000000002,
+    "wall_s": 13.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 28671,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Checks pass and all named tests and contract items are covered (exit codes, timeout, 500-char cut, log guards, ID/no-.guilda refusals, exit 0 gives done, hard-link guard). The run leaves usage extraction and limit detection as stubs, but the brief says usage stays null and a limit end is error until L2 records the fields.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/signal.test.mjs",
+        "exit": 0,
+        "tail": "✔ the signal commands and the usage of an external run (871.601967ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (491.860617ms)\n✔ run --timeout ends the command and writes failed with reason timeout (1346.697435ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (988.022683ms)\n✔ an ID with a slash exits 1 and writes nothing (491.629051ms)\n✔ no .guilda folder: refused and no folder (165.151738ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4472.353516\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/signal.test.mjs",
+      "exit": 0,
+      "tail": "✔ the signal commands and the usage of an external run (871.601967ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (491.860617ms)\n✔ run --timeout ends the command and writes failed with reason timeout (1346.697435ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (988.022683ms)\n✔ an ID with a slash exits 1 and writes nothing (491.629051ms)\n✔ no .guilda folder: refused and no folder (165.151738ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4472.353516\n",
+      "findings": {},
+      "base_exit": 1,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "scripts/signal.mjs",
+    "tests/fixtures/signal/usage-bad.json",
+    "tests/fixtures/signal/usage.json",
+    "tests/signal.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Checks pass and all named tests and contract items are covered (exit codes, timeout, 500-char cut, log guards, ID/no-.guilda refusals, exit 0 gives done, hard-link guard). The run leaves usage extraction and limit detection as stubs, but the brief says usage stays null and a limit end is error until L2 records the fields."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 197052,
+      "usd": 1.07005,
+      "wall_s": 483.7,
+      "usd_high_haiku_over_100k": 1.34846
+    },
+    "judge": {
+      "weighted_tokens": 21126,
+      "usd": 0.12649,
+      "wall_s": 13.1
+    }
+  }
+}

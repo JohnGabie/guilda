@@ -1,0 +1,29 @@
+{
+  "verdict": "ERROR",
+  "why": "no JSON in the judge reply",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 3693,
+      "cache_read": 658,
+      "cache_write": 33632
+    },
+    "weighted_tokens": 31263,
+    "usd": 0.17153,
+    "cli_cost_usd": 0.1715278,
+    "wall_s": 29,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 34292,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"Checks pass, but R32 is a fail-closed law and the RUN has fail-open gaps the KEY closes. A brace list like `rm .guilda/queue/{lock,state.json}` is not read as a glob and passes. A hook input with no session_id skips the --session check, so a queue call with no or a wrong --session is allowed, against the brief's 'no --session -> deny' now that I6 PASS. A `--session` hidden as another flag's value is also accepted.\"}"
+  }
+}

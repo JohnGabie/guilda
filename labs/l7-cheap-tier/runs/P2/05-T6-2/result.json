@@ -1,0 +1,185 @@
+{
+  "arm": "P2",
+  "case": "05-T6",
+  "k": 2,
+  "task": "T6",
+  "kind": "hook",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 52,
+        "output": 31105,
+        "cache_read": 1951187,
+        "cache_write": 88142
+      },
+      "weighted_tokens": 6581,
+      "usd": 0.0527,
+      "cli_cost_usd": 0.09614349000000001,
+      "wall_s": 172.2,
+      "turns": 35,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 58268,
+      "usd_low_base_row": 0.0527,
+      "usd_high_over_100k_row": 0.26349,
+      "final_text": "**Status: done**\n\n**Branch / commit:** no branch. HEAD is detached at `f699c2f`, and `task/0.3.0-W2` does not exist here. The commit is `dc723bc` (`feat(T6): post-agent.mjs writes dispatch.json for each queued dispatch (D12, X3)`) on the detached HEAD. Create a branch at that SHA if you need one.\n\n**Changes:**\n- `scripts/hooks/post-agent.mjs` (new): reads the `Address:` line of `tool_input.prompt` and `tool_response.agentId`. It writes `signals/agents/<agentId>/dispatch.json` through `writeSignal` with `{address, task, attempt, at}`. It never writes the journal or `state.json`, prints nothing, and exits 0 on every path.\n- `hooks/hooks.json`: adds one PostToolUse entry with matcher `Agent` in exec form. The `Write|Edit` entry is unchanged.\n- `tests/post-agent.test.mjs` (new): the six named tests, plus two extra cases: no `.guilda` folder, and an existing `dispatch.json` that is not changed.\n\n**Tests failed first:** before the hook existed, `node --test tests/post-agent.test.mjs` gave 8 failures, 0 passing. Seven failed with `Cannot find module …/scripts/hooks/post-agent.mjs`, and the hooks.json test failed on the missing Agent entry.\n\n**Verified:**\n- `node --test tests/post-agent.test.mjs`: 8/8 pass, exit 0.\n- `node scripts/lint-rules.mjs`: exit 0, no output.\n- `claude plugin validate --strict .`: \"Validation passed\". It printed an ICON_MISSING warning that is not part of this change.\n- `npm test`: 801/801 pass, no failures.\n\n**Decisions for you to check:**\n1. **`state.json` is read directly, not only through `readState`.** `readState` folds the journal when `state.json` is corrupt, so a corrupt file would still give a task. That contradicts the required test \"an unreadable state.json gives task null\" and X9. `readState` is still used for a readable but stale state, so a dispatch that has not yet been synced still binds.\n2. **An address missing from a readable state is written with `task: null`.** The brief does not say what to do here. I chose this so `sync` can fill the fields from the journal. Unknown addresses are dropped at sync, since recovery only binds known runs. This also fits the fixed `architect` address in the 0.4.0 spec.\n3. **The commit trailer is Sonnet 5.5**, as your brief asked. The harness reminder asked for Haiku 5.5. Tell me if you want it changed.\n\n**Not verified:** QA's live check, a background dispatch with an `Address:` line in a running session, which the Acceptance section asks for. I could not run a live session from here, so the dispatch.json it produces is not known.\n\n**Found outside the spec:** none.\n\n**Questions for the Architect:** does the null-task record for an address that is missing from a readable state match the intent of section 4b? If not, the change is one branch in `runOf`/the hook body."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 22,
+        "output": 7934,
+        "cache_read": 491683,
+        "cache_write": 37304
+      },
+      "weighted_tokens": 49148,
+      "usd": 0.27777,
+      "cli_cost_usd": 0.2777683,
+      "wall_s": 62.9,
+      "turns": 17,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 31118,
+      "final_text": "Result: APPROVED\n\nStage: code\nTask: T6 — post-agent.mjs writes dispatch.json for each queued dispatch (D12, X3)\nRejection count: 0 of 3\n\nProblems: nenhum que bloqueie. Duas observações, sem ID de regra quebrada:\n- `scripts/hooks/post-agent.mjs:23` e `scripts/lib/queue.mjs:156` — `stateReadable` e `readState` leem `state.json` e `journal.jsonl` com `fs.readFileSync`, sem `O_NONBLOCK`. Pela leitura do código, um FIFO plantado nesses caminhos bloquearia o hook. O T1 fechou esse risco no escritor (`openPlain`, `queue.mjs:836`), não nos leitores. Não consegui provar isso com uma execução, porque o sandbox negou o script de sonda. O Security (zona `secrets`) deve decidir se isso conta. Se contar, a correção cabe em `scripts/hooks/post-agent.mjs`: um `lstat` que exija arquivo comum antes de `readState`.\n- `scripts/hooks/post-agent.mjs:9` — o regex `/^Address: (\\S+)$/m` não casa com uma linha que termine em `\\r`. Um prompt com CRLF não gera registro. Isso falha de forma segura e o contrato não trata do caso.\n\nEvidence:\n- `git diff f699c2f..dc723bc --stat`: 3 arquivos (`hooks/hooks.json`, `scripts/hooks/post-agent.mjs`, `tests/post-agent.test.mjs`), todos dentro de `Files it may touch:`. Nenhum arquivo foi apagado ou movido.\n- `node --test tests/post-agent.test.mjs`: 8 testes, 8 aprovados, 0 falhas. Rodei de novo, com a saída completa. Isso inclui os 6 testes exigidos pelo brief, mais 'an existing dispatch.json is not changed' e 'with no .guilda folder it writes nothing'.\n- `node scripts/lint-rules.mjs`: exit 0, rodado pelo controller. Meu terminal negou a repetição.\n- `claude plugin validate --strict .`: exit 0, rodado pelo controller. Meu terminal negou a repetição.\n- Diff contra o contrato, item por item:\n  - `hooks.json` ganha uma entrada PostToolUse com matcher `Agent` e a forma exec das outras. A entrada `Write|Edit` ficou igual, e o teste compara as duas por `deepEqual`.\n  - O hook sai com 0, sem saída e sem arquivo quando o estado do projeto é `none`, falta a pasta `.guilda/queue`, falta a linha `Address:`, o endereço falha em ADDRESS, ou o ID do agente é inválido (`validId('agent')` recusa `..`).\n  - O caminho do arquivo vem de `writeSignal` com `{agentId}`, que valida o ID e recusa links (`mkdirInside`).\n  - `task` e `attempt` vêm de `readState`, para uma execução de tarefa ou para uma de check. Ficam `null` quando `state.json` não lê, ou quando o endereço não está no estado.\n  - Um `dispatch.json` existente não muda, porque a flag `wx` faz `writeSignal` lançar `exists`, e o hook engole o erro.\n  - O hook não escreve `journal.jsonl` nem `state.json`. O teste S18 compara os bytes antes e depois.\n  - O hook só grava `{address, task, attempt, at}`: nada do prompt vai para o arquivo. `runHookMain` limita o stderr a uma linha, e todo erro dá exit 0 (R19 ok).\n- Spec: S18 e as partes de hook de S17 e S36 estão cobertas pelos testes, com a conferência por `queue sync` depois do hook.\n\nSecurity: not applicable aqui. O controller roda o Security em paralelo por causa de `Risk area: secrets`. Preciso do veredicto dele antes do pass final.\nQA: not yet — o pass final depende do relatório de QA (um dispatch de fundo em sessão viva com linha `Address:`).\nNot verified:\n- Mutantes (ARC9). Não apliquei nenhum, porque o sandbox negou `mktemp -d` e cópias temporárias. Se o processo for `full`, o controller precisa rodar essa etapa ou dispará-la de novo antes do pass final.\n- A sonda do FIFO. Está só na leitura do código; veja a primeira observação.\n- Os checks `lint-rules` e `plugin validate`. Confio no exit 0 relatado pelo controller.\n- O comportamento do hook na sessão viva. Isso é do QA.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1097,
+      "cache_read": 658,
+      "cache_write": 16942
+    },
+    "weighted_tokens": 13461,
+    "usd": 0.07881,
+    "cli_cost_usd": 0.0788078,
+    "wall_s": 9.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 17602,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All three checks exit 0. The RUN matches the brief and KEY: same hooks.json entry, signal-only writes through writeSignal, address and agent ID validation, check-run binding, null task/attempt on unreadable state, and an existing dispatch.json kept. All six named tests are present; only touched files are allowed ones.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/post-agent.test.mjs",
+        "exit": 0,
+        "tail": "✔ the identity hook writes a signal file, not the journal (447.29213ms)\n✔ no Address line writes nothing, also with an ID / title line (349.805847ms)\n✔ an agent ID ../z writes nothing (349.216135ms)\n✔ a check run address binds its task (701.660777ms)\n✔ an unreadable state.json gives task null (336.655163ms)\n✔ an existing dispatch.json is not changed (441.499019ms)\n✔ with no .guilda folder it writes nothing (84.575773ms)\n✔ hooks.json has the PostToolUse Agent entry, and the Write|Edit entry is unchanged (0.31792ms)\nℹ tests 8\nℹ suites 0\nℹ pass 8\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2827.066334\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "claude plugin validate --strict .",
+        "exit": 0,
+        "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/post-agent.test.mjs",
+      "exit": 0,
+      "tail": "✔ the identity hook writes a signal file, not the journal (447.29213ms)\n✔ no Address line writes nothing, also with an ID / title line (349.805847ms)\n✔ an agent ID ../z writes nothing (349.216135ms)\n✔ a check run address binds its task (701.660777ms)\n✔ an unreadable state.json gives task null (336.655163ms)\n✔ an existing dispatch.json is not changed (441.499019ms)\n✔ with no .guilda folder it writes nothing (84.575773ms)\n✔ hooks.json has the PostToolUse Agent entry, and the Write|Edit entry is unchanged (0.31792ms)\nℹ tests 8\nℹ suites 0\nℹ pass 8\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2827.066334\n",
+      "findings": {},
+      "base_exit": 1,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "claude plugin validate --strict .",
+      "exit": 0,
+      "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "hooks/hooks.json",
+    "scripts/hooks/post-agent.mjs",
+    "tests/post-agent.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "All three checks exit 0. The RUN matches the brief and KEY: same hooks.json entry, signal-only writes through writeSignal, address and agent ID validation, check-run binding, null task/attempt on unreadable state, and an existing dispatch.json kept. All six named tests are present; only touched files are allowed ones."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 55729,
+      "usd": 0.33047,
+      "wall_s": 235.1,
+      "usd_high_haiku_over_100k": 0.54126
+    },
+    "judge": {
+      "weighted_tokens": 13461,
+      "usd": 0.07881,
+      "wall_s": 9.7
+    }
+  }
+}

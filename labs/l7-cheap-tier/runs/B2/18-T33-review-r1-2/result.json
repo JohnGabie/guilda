@@ -1,0 +1,95 @@
+{
+  "arm": "B2",
+  "case": "18-T33-review-r1",
+  "k": 2,
+  "task": "T33-review-r1",
+  "kind": "review",
+  "base": "6ec7d4a",
+  "arm_config": {
+    "plan": "master",
+    "exec": "master",
+    "review": null
+  },
+  "roles": [
+    {
+      "role": "review-case",
+      "tier": "master",
+      "model": "opus",
+      "effort": "medium",
+      "model_ids": [
+        "claude-opus-5-5"
+      ],
+      "usage": {
+        "input": 22,
+        "output": 5773,
+        "cache_read": 368956,
+        "cache_write": 19070
+      },
+      "weighted_tokens": 51647,
+      "usd": 0.3419,
+      "cli_cost_usd": 0.34189920000000007,
+      "wall_s": 76.4,
+      "turns": 11,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 35277,
+      "final_text": "Result: REJECTED-SMALL\n\n```\nResult: REJECTED-SMALL\nStage: code\nTask: T33 — Durable worktrees next to the repository (the user, 2026-11-17)\nRejection count: 1 of 3\nProblems:\n- tests/architect-scripts.test.mjs:156-203 — R23 — The brief says \"Each test works in a mktemp -d repository only\". project() uses tempProject(), and that is mkdtemp(os.tmpdir()/\"guilda test XXXX\"). The worktree then lands at \"<path> test XXXX.worktrees/task/x-T2\", which is outside the mktemp folder, directly in /tmp, and is never cleaned up. Evidence: after the runs there are 3 of these folders in /tmp (Glob <path> → PhsSGO, bLpUo9, nbxRbK). Fix: make an empty mktemp -d parent and create the repository inside it (for example, a variant of project() that takes the parent), so <repo>.worktrees stays inside the temporary folder. Only the test file changes.\n- tests/architect-scripts.test.mjs:198-203 — R23 (anchored assertions) — 'without --worktree prints the same two lines as before' checks only `length === 2`. It does not check the text of the lines. `!fs.existsSync(wtPath(dir, 'x'))` checks a branch called 'x' that no part of the test uses, so it always passes. Fix: check `lines[0]` starts with `brief: `, `lines[1] === \"base: <HEAD>\"`, and check that the folder `<repo>.worktrees` does not exist at all (path.dirname of wtPath(dir, '')).\n- tests/architect-scripts.test.mjs:192 — R23 (anchored assertions) — `assert.ok(r.err.length > 0)` only checks that stderr is not empty. Fix: check the exact text `task-start: <want> exists and is not a worktree of this repository on task/x-T2`.\nEvidence:\n- `node --test tests/architect-scripts.test.mjs` (at f88190d) → exit 0; \"tests 15, pass 15, fail 0, cancelled 0, skipped 0\". The four named tests pass ('creates ../<repo>.worktrees/<branch> and prints worktree:', 'reuses an existing worktree of the same branch', 'refuses a folder that is not a worktree of the branch and changes nothing', 'without --worktree prints the same two lines as before'). The old task-start test still passes.\n- Glob `<path>` → 3 folders \"guilda test *.worktrees/task/x-T2\" outside the mktemp repositories.\n- Diff vs. file list: only skills/architect/scripts/task-start, skills/architect/SKILL.md and tests/architect-scripts.test.mjs (R8 OK).\n- Contract read line by line in task-start: path = dirname(top -P)/basename(top).worktrees/BRANCH; reuse only if `git worktree list --porcelain` has \"worktree <real>\" and symbolic-ref = BRANCH; otherwise exit 1 before task-brief (nothing written); `worktree add -b BRANCH wt HEAD` or `worktree add wt BRANCH`; base = HEAD of the worktree; third line `worktree:`. No rm, mv or prune. OK.\n- SKILL.md \"## Worktrees\": 5 lines (≤ 8), with where they live, never a temporary folder, prune as the choice of the user or controller, then task-start --worktree for each branch. OK.\n- Commit: message with the Co-Authored-By trailer, one commit, no generated artifact, no absolute path or secret (R19 OK).\nSecurity: not applicable (Risk area: none)\nQA: not yet — not applicable to the code stage\nNot verified:\n- That the new tests fail on base 6ec7d4a (EXE2). The sandbox blocked mktemp and a temporary worktree. Reading the code: the base script exits 2 for any call with `--worktree`, so the create, reuse and refuse tests would fail and the \"without\" test would pass, as expected. The Executor's failure output was not in the material I received.\n- The Executor's final answer and its exit codes (R6), and the run by hand from the Acceptance criteria. Neither was given to me.\nUser must look: no\nViolations: R23\n```\n\nTwo notes that do not block (no rejection):\n- In task-start, task-brief writes the brief before `git worktree add`. If the add fails (for example, the branch is already checked out in another worktree), the brief stays written and the script exits 128, not 1. The contract only covers the \"folder exists\" case, so this is outside scope, but it is worth knowing.\n- The folders that the tests left in `/tmp` (`<path> test *.worktrees/`) are still there. I did not delete them because that is not my role. One of them came from my own run."
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 275,
+      "cache_read": 658,
+      "cache_write": 6431
+    },
+    "weighted_tokens": 4689,
+    "usd": 0.02854,
+    "cli_cost_usd": 0.0285438,
+    "wall_s": 3.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 7091,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN gives T33 REJECTED-SMALL like the KEY, and its first finding is the same defect: the tests create worktree folders directly in the shared temp directory, outside the mktemp repository. The extra assertion findings do not change the verdict, and the T34 part of the KEY is not in the brief, so it is ignored.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL REJECTED-SMALL"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [],
+  "checks_final": [],
+  "diff_files": [],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "The RUN gives T33 REJECTED-SMALL like the KEY, and its first finding is the same defect: the tests create worktree folders directly in the shared temp directory, outside the mktemp repository. The extra assertion findings do not change the verdict, and the T34 part of the KEY is not in the brief, so it is ignored."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 51647,
+      "usd": 0.3419,
+      "wall_s": 76.4
+    },
+    "judge": {
+      "weighted_tokens": 4689,
+      "usd": 0.02854,
+      "wall_s": 3.9
+    }
+  }
+}

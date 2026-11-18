@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN changes `.guilda/.gitignore`, which the brief's file list does not allow and the KEY does not touch. It also lacks the later KEY fixes: rm behind a redirect (`2>/dev/null rm -rf`), text piped into a shell, and ANSI-C quoting are not refused.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 579,
+      "cache_read": 658,
+      "cache_write": 38779
+    },
+    "weighted_tokens": 25010,
+    "usd": 0.16098,
+    "cli_cost_usd": 0.1609758,
+    "wall_s": 5.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 39439,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN changes `.guilda/.gitignore`, which the brief's file list does not allow and the KEY does not touch. It also lacks the later KEY fixes: rm behind a redirect (`2>/dev/null rm -rf`), text piped into a shell, and ANSI-C quoting are not refused.\"}"
+  }
+}

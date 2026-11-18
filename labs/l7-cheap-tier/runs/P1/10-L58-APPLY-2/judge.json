@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The brief says to move the lab script as is, with the same CLI and exits. The RUN rewrote it: it takes one case/trace pair instead of several, prints plain text instead of JSON lines, and exports no `check` or `readTurns`. The lab tests, which are meant to run against the moved script, would not work against this rewrite, and the RUN replaced them with its own tests.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 839,
+      "cache_read": 658,
+      "cache_write": 13291
+    },
+    "weighted_tokens": 10497,
+    "usd": 0.06162,
+    "cli_cost_usd": 0.061623800000000006,
+    "wall_s": 8.4,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 13951,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The brief says to move the lab script as is, with the same CLI and exits. The RUN rewrote it: it takes one case/trace pair instead of several, prints plain text instead of JSON lines, and exports no `check` or `readTurns`. The lab tests, which are meant to run against the moved script, would not work against this rewrite, and the RUN replaced them with its own tests.\"}"
+  }
+}

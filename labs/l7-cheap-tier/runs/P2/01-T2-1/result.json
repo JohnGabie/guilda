@@ -1,0 +1,328 @@
+{
+  "arm": "P2",
+  "case": "01-T2",
+  "k": 1,
+  "task": "T2",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 78,
+        "output": 46355,
+        "cache_read": 2412600,
+        "cache_write": 85205
+      },
+      "weighted_tokens": 8530,
+      "usd": 0.06435,
+      "cli_cost_usd": 0.06435229999999999,
+      "wall_s": 246.4,
+      "turns": 41,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 60924,
+      "usd_low_base_row": 0.06435,
+      "usd_high_over_100k_row": 0.32176,
+      "final_text": "**Status:** done\n\n**Branch / commit:** no branch created. Creating `task/0.3.0-W2` needed approval, so the commit is on detached HEAD: `5d3b3a6 feat(T2): the signal command and the run wrapper of an external run`. To name the branch, run `git branch task/0.3.0-W2 5d3b3a6`.\n\n**Changes:**\n- `scripts/signal.mjs` (new): the `started`, `heartbeat`, `done` and `failed` commands, and `run`. It uses `writeSignal`, `readState`, `validId`, `checkSignalBody` and `DEFAULT_TOOL_TIMEOUT_MS` from `scripts/lib/queue.mjs`. It never takes the lock or writes the journal.\n- `tests/signal.test.mjs` (new): the six tests named in the brief, plus one test for a bad `--usage` file.\n- `tests/fixtures/signal/`: `one.plan.md` (task T5), `usage.json` (one valid item), `bad-usage.json` (a negative count).\n\n**Tests failed first:** before `scripts/signal.mjs` existed, `node --test tests/signal.test.mjs` failed in the S17 test with `Cannot find module '.../scripts/signal.mjs'` (the exit code was 1 and the assertion was on `invalid ID`).\n\n**Verified:**\n- `node --test tests/signal.test.mjs`: 7 pass, 0 fail.\n- `node --test tests/queue.test.mjs tests/signal.test.mjs`: 30 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: exit 0.\n- Manual check of the SIGKILL path, with a child that traps SIGTERM: exit 124 after 6.1 s, `failed` with reason `timeout`. This path is not in the test suite.\n- The environment check (QA): the test passes a unique env value to the wrapper's call. The child does not print it, and the log file does not contain it.\n\n**Not verified:**\n- **Usage from external runs is always `null`.** The L2 report (`lab/0.3-identity`) is not in this clone, so I did not parse the usage fields of `codex exec --json` or `claude -p`. A limit end is therefore `error`, as the brief says.\n- **Heartbeat:** the brief says one per stdout line, while the spec text says one per JSON event. I followed the brief.\n- **Timeout exit code:** I chose 124 (the coreutils convention). `busyUntil` is now plus the timeout, or plus `DEFAULT_TOOL_TIMEOUT_MS` when there is no timeout.\n- **Grandchild processes:** the wrapper waits for the `close` event. If a grandchild keeps stdout open after the timeout kill, the wrapper can hang. Not tested.\n- **Signals to the wrapper:** the wrapper does not forward its own SIGINT or SIGTERM to the child.\n- **`.guilda/logs/` ignore:** the spec says the folder is git-ignored, but this repo's `.gitignore` does not list it. I did not confirm where that ignore is set, because it is outside my file list.\n- **Log permissions:** the log is created with mode 0600.\n\n**Found outside the spec:** none beyond the `.guilda/logs/` ignore question above.\n\n**Questions for the Architect:** none."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 28,
+        "output": 8319,
+        "cache_read": 458633,
+        "cache_write": 37028
+      },
+      "weighted_tokens": 49942,
+      "usd": 0.27722,
+      "cli_cost_usd": 0.27722129999999995,
+      "wall_s": 93.5,
+      "turns": 26,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 19065,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T2 — The signal script and the run wrapper of an external run (D14, D35)\nRejection count: 1 of 3\n\nProblems:\n1. `scripts/signal.mjs:207-218` (with `:190`) — R6, ARC9 — The timeout is not enforced when the command has a child process.\n   - `child.kill()` signals only the direct child. The wrapper resolves on `close`, and `close` waits until every holder of the stdout pipe has exited.\n   - `codex exec` and `claude -p` both spawn children, so a grandchild that keeps stdout open delays `failed timeout`. With a SIGKILL-proof grandchild, the wrapper never ends.\n   - Reproduced at this head: `run T5 1 --timeout 1 -- sh -c 'sleep 12 & wait'` exited 124 after 12094 ms, not after about 1 s (see Evidence).\n   - Fix: end the whole process group, or stop waiting for stdio after the kill (resolve on `exit`, then destroy the pipe). The change stays in `scripts/signal.mjs`.\n2. `tests/signal.test.mjs:102-111` — R6, ARC9 — The timeout test is too weak for the reject reason above.\n   - It uses a direct child that dies at SIGTERM, so it cannot see problem 1.\n   - It asserts only `notEqual(r.code, 0)`, not the exact exit code (124) or the elapsed bound.\n   - Add a case with a child that leaves a process holding stdout, and assert the code and a time bound that fails against the current code. The final answer must show the failure output against the old code (EXE2).\n3. `tests/signal.test.mjs:133-137` — non-blocking — The \"no environment value\" check cannot fail.\n   - The test command never prints its environment, and the wrapper only logs stdout.\n   - Making it meaningful needs the command to print `process.env.GUILDA_SIGNAL_TEST_ENV` into a case where the log must not hold it. Otherwise drop the claim.\n   - If the stdout line is expected in the log, say so in the Executor's answer, because QA reports from it.\n\nEvidence:\n- `node --test tests/signal.test.mjs` — exit 0 (the exit code is not printed in the tool output, but the run printed `pass 7`, `fail 0`):\n  ```\n  ✔ the signal commands and the usage of an external run\n  ✔ a done with a bad usage file exits 1 and writes no done\n  ✔ run writes started, heartbeat and failed, and exits with the code of the command\n  ✔ run --timeout ends the command and writes failed with reason timeout\n  ✔ run writes the log of the address, and cuts a message at 500 characters\n  ✔ an ID with a slash exits 1 and writes nothing (S17)\n  ✔ no .guilda folder: refused and no folder\n  ℹ tests 7  ℹ pass 7  ℹ fail 0\n  ```\n- `node scripts/lint-rules.mjs` — no output. I could not read the exit code in this session, and the controller reported exit 0.\n- Timeout reproduction (temp project made with `node -e`, removed at the end): `exit 124 elapsed ms 12094 \"\"`; the signals folder held `[ 'failed', 'started' ]`.\n- Diff against the brief:\n  - Only `scripts/signal.mjs`, `tests/signal.test.mjs` and `tests/fixtures/signal/` changed, so no file is outside the list (R8).\n  - The usage fixtures include a rejected record (`input: -1`), with a test.\n  - There is no generated artifact, no absolute machine path and no secret in the diff.\n  - The contract matches the table of section 4a otherwise:\n    - the commands, outputs and exits (the `exists` text, bad argument exit 1);\n    - heartbeat per stdout line;\n    - the `failed error` text;\n    - the log cut at 500 characters;\n    - no log when the attempt has no address;\n    - stdin `ignore`;\n    - the `.guilda` link and no-folder refusals via `lstat` and `O_NOFOLLOW`.\n- `usage: null` and a `limit` end written as `error` are allowed by the brief until L2 records the fields. No L2 report is in the repo, so a `tokens` log line and a `limit` reason are not present. This is a noted gap, not a rejection.\n\nSecurity: not received — the brief has `Risk area: secrets`, so the controller must read the Security verdict before it uses this one.\nQA: not yet — not applicable at the code stage\nNot verified:\n- Mutants — the brief has no `Mutants:` field and no tier is stated, so I did not run them.\n- Real `codex exec` and `claude -p` JSON events — L2 is not recorded.\n- Lint exit code — not readable in this session, and I use the controller's exit 0.\n- The skills of the brief `Skills:` field — the brief has none.\n\nUser must look: no\nViolations: R6, ARC9"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 30,
+        "output": 17245,
+        "cache_read": 572296,
+        "cache_write": 32843
+      },
+      "weighted_tokens": 3121,
+      "usd": 0.02092,
+      "cli_cost_usd": 0.020917059999999994,
+      "wall_s": 134.7,
+      "turns": 23,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 26312,
+      "usd_low_base_row": 0.02092,
+      "usd_high_over_100k_row": 0.10459,
+      "final_text": "Status: done\n\nBranch / commit: detached HEAD (no branch name, the clone was checked out detached) @ 780d383 `fix(T2): a timeout ends the whole process group and does not wait for the stdout pipe`\n\nChanges:\n- `scripts/signal.mjs`: `runChild` now spawns the command with `detached: true`, so it leads its own process group. On timeout it sends SIGTERM to the group, then SIGKILL to the group after 5 s, and resolves at that SIGKILL step. It no longer waits for the stdout pipe to close after a timeout, so a grandchild holding stdout cannot delay `failed timeout`.\n- `tests/signal.test.mjs`:\n  - `sig()` accepts extra spawn options.\n  - The timeout test now asserts exit code 124 and a 10 s bound.\n  - New test: `run --timeout ends a grandchild that holds stdout, and writes failed with reason timeout`. The direct child spawns a 30 s grandchild that inherits stdout.\n  - The env check is now non-vacuous. The command prints `GUILDA_SIGNAL_TEST_ENV` to stderr, the test asserts the value reached the command (on the call's stderr), and asserts the log does not hold it.\n\nTests failed first (EXE2), against the old `scripts/signal.mjs`:\n`node --test --test-name-pattern=timeout tests/signal.test.mjs` → exit 1\n```\n✖ run --timeout ends a grandchild that holds stdout, and writes failed with reason timeout (30542.758801ms)\n  AssertionError [ERR_ASSERTION]: the grandchild was not ended in time: 30255 ms\n```\nThe first timeout test passed against the old code, as expected, since its child dies on SIGTERM.\n\nVerified:\n- `node --test tests/signal.test.mjs`, after the fix: pass 8, fail 0. The grandchild test takes about 6.4 s, the same as the direct-child timeout test.\n- `node scripts/lint-rules.mjs`, exit 0 (read through a Node `spawnSync` wrapper, since the shell hid the code), no output.\n- `git status` before the commit: only `scripts/signal.mjs` and `tests/signal.test.mjs` changed. Both were staged by path, and the commit was made in a separate command. Pushes were not run.\n\nNot verified:\n- Leftover processes after the grandchild test: my check command was blocked by the approval gate, so I did not confirm that the 30 s grandchild is gone. The group SIGKILL should end it.\n- Real `codex exec` and `claude -p` JSON events and the usage fields: L2 is not recorded, as the verdict already notes.\n- Windows behavior of the process-group kill: not tested.\n\nFound outside the spec:\n- `detached: true` puts the command in its own session, so a Ctrl-C sent to the wrapper's terminal no longer reaches the command. The wrapper does not forward signals to the group. This follows from the fix, and the Architect should decide whether it needs forwarding.\n- With no `--timeout`, a command that exits while a grandchild still holds stdout keeps the wrapper waiting until that grandchild exits. The verdict did not cover this path, so I left it unchanged.\n\nQuestions for the Architect: none for the fix itself. Two items for the Reviewer's judgment: the signal forwarding above, and the stdout-holding case without a timeout.\n\nEnvironment-value note for QA: the log holds the stdout lines of the command (cut at 500 characters), not stderr and not the environment. If the command prints an env value to stdout, that value is logged. The test checks the stderr path, so QA reads the log for the absence of the env value, not for its presence."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 8805,
+        "cache_read": 312886,
+        "cache_write": 29842
+      },
+      "weighted_tokens": 46210,
+      "usd": 0.23875,
+      "cli_cost_usd": 0.23874659999999998,
+      "wall_s": 95.5,
+      "turns": 18,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 19042,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T2 — The signal script and the run wrapper of an external run (D14, D35)\nRejection count: 1 of 3\n\nProblems:\n- `scripts/signal.mjs:166-167` — REV1 does not apply; no rule ID in the brief covers it, so this is a gap against T1's own hardening (commit f699c2f) — `openLog` opens `.guilda/logs/<address>.jsonl` with `O_NOFOLLOW` only. `queue.mjs:836-846` opens the journal with `O_NONBLOCK`, then checks `isFile()` and `nlink === 1`. Here a FIFO at that path blocks `openSync` forever, before `started` is written. A hard link at that path makes the wrapper append log lines to another file. Fix: use the same open and `fstat` check as T1, and refuse with exit 1.\n- `scripts/signal.mjs:260` — the contract says \"positive number of seconds\", but `setTimeout` (line 223) overflows above 2^31−1 ms (about 24.8 days). `--timeout 3000000` then fires at once, and the command is killed with `timeout`. Fix: refuse a value above the limit with exit 1, or clamp it. Add a test.\n- `tests/signal.test.mjs` — the contract line \"with no address it writes no log\" has no test. `addressOf` can return null (task not dispatched, or attempt differs from the state), and nothing checks the `fd === null` branch. Fix: add a case where `run` on an attempt with no address writes the signals, exits with the command's code, and creates no `.guilda/logs` file.\n\nNot blocking (noted, no fix round):\n- `scripts/signal.mjs:226-229` — after a timeout, `run` always waits the full 5 s before `failed`, even when the command exits on SIGTERM at once (the test took 6.38 s for a 1 s timeout). It matches the brief's wording, but the wait is unneeded.\n- `scripts/signal.mjs:193` — `detached: true` puts the command in its own process group. If the wrapper itself gets SIGTERM, the command is orphaned. The spec does not ask for forwarding.\n- Without `--timeout`, a grandchild that holds the stdout pipe delays `close`, so `run` hangs after the command ends. Only the timeout path handles this.\n- The usage fields of L2 (I10) are not in the repo, so `usage` is always null and a `limit` end is `error`. The brief allows this until L2 records them. No `tokens` log line is written. The Architect should keep the L2 follow-up open.\n- The new tests I read have exact assertions: exit codes, signal file names, `reason` values, 500-character cut and exact line text. The env value reaches the command through stderr, so the \"log has no env value\" check cannot pass vacuously.\n- The diff touches only `scripts/signal.mjs`, `tests/signal.test.mjs` and `tests/fixtures/signal/`, inside the allowed files. It has no deletions, no absolute machine path and no secret.\n\nEvidence:\n- `node --test tests/signal.test.mjs` — the shell here refused my runs that used `$?`, so I read the exit code from the output. 8 tests, 8 pass, 0 fail, duration 15936 ms, including the 6 named in the brief plus the bad-usage case and the grandchild timeout case. The controller recorded exit 0.\n- `node scripts/lint-rules.mjs` — no output (the controller recorded exit 0). I read the S40 text in the spec (line 1834) and the signals table of section 4a against `signal.mjs`. They match: `signal: <cmd>` output, `signal: done exists`, exit 1 on a bad argument and exit 3 from the wrapper.\n\nSecurity: not yet received (the brief has `Risk area: secrets`; the controller runs Security in parallel). The first problem above is for Security to rule on too.\nQA: report received: no — evidence supports the results: not applicable (code stage)\nNot verified:\n- Mutants: the brief has no `Mutants:` field. I could not make the temp copy, because `mktemp -d` needed an approval I did not have. So no mutant was run.\n- EXE2 (each new test failed against the old code), the exit code of each Executor command and the Executor's \"not verified\" list: the Executor's final answer was not given to me.\n- Whether the Executor and I loaded only the skills of the brief `Skills:` field: the brief has no such field.\n\nUser must look: no\nViolations: none (the problems above have no rule ID in the brief; REV2 cites none)"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 34,
+        "output": 12997,
+        "cache_read": 646688,
+        "cache_write": 33334
+      },
+      "weighted_tokens": 2620,
+      "usd": 0.01964,
+      "cli_cost_usd": 0.01963558,
+      "wall_s": 88.7,
+      "turns": 28,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 24288,
+      "usd_low_base_row": 0.01964,
+      "usd_high_over_100k_row": 0.09818,
+      "final_text": "Status: done, with two scratch files left behind. Commit `233de98` fixes the two code problems and adds the test the verdict asked for.\n\n**Branch / commit:** detached HEAD @ `233de98` (`fix(T2): the log is a plain file with one link, opened non-blocking; a timeout above the timer limit is refused`). The branch is the one in the brief's worktree, but this checkout is detached. I did not push.\n\n**Changes**\n- `scripts/signal.mjs` `openLog`: the log opens with `O_NOFOLLOW` and `O_NONBLOCK`, then an `fstat` check requires a plain file with `nlink === 1`. Any other case, including a FIFO with no reader, a symlink or a hard link, exits 1 before `started` is written. This follows the T1 pattern.\n- `scripts/signal.mjs` `run --timeout`: a value above 2^31−1 ms is refused with exit 1 and writes nothing. I chose refusal over clamping.\n- `tests/signal.test.mjs`: three new tests:\n  - `run on an attempt with no address writes the signals and no log`: exit 3 with the command's code, the three signal files, and no `.guilda/logs`.\n  - `run --timeout above the longest timer is refused…`: exit 1, the command does not run, no `started` file.\n  - `run refuses a log that is a FIFO or a hard link…`: a hard link is refused and the outside file is unchanged. The FIFO case is skipped via `t.skip` if `mkfifo` is missing.\n\n**Verified**\n- `node --test tests/signal.test.mjs`: 11 tests, 11 pass, 0 fail (16959 ms). The 8 earlier tests and the 3 new ones are included.\n- `node scripts/lint-rules.mjs`: exit 0 (printed `LINT_OK`).\n- EXE2, against the pre-fix `signal.mjs` (committed at 780d383), in a scratch copy:\n  - Timeout above the limit: fails, exit 124 instead of 1. Node reports `TimeoutOverflowWarning: 3000000000 does not fit into a 32-bit signed integer`.\n  - Hard link and FIFO: fails. The hard-link case exits 0 and appends to the log, as the verdict described.\n  - No-address test: passes on old code. It pins existing behaviour, not a fix, so it does not count as a failing-first test.\n\n**Not verified**\n- The FIFO sub-case did not run on the old code. On the old code, the hard-link assertion fails first, so the FIFO assertion was never reached.\n- The mutant check the verdict mentioned was not run.\n- The rejection's \"not blocking\" items are unchanged. As the verdict said, the 5 s wait after a timeout, the process group signal forwarding and the L2 usage fields are left as they were.\n\n**Needs your action:** two untracked scratch files are in the worktree, `scripts/signal-old.mjs` and `tests/signal-old.test.mjs`. I used them for the old-code check. Deleting them was denied, so please remove them. They are not in the commit. `tests/signal-old.test.mjs` would also be picked up by a plain `node --test` run, so it should go before the next review.\n\n**Commit trailer:** I used `Co-Authored-By: Claude Sonnet 5.5`, as you asked. The attribution reminder in the context named Haiku 5.5, but your instruction takes precedence over it."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 3772,
+        "cache_read": 194412,
+        "cache_write": 18585
+      },
+      "weighted_tokens": 23643,
+      "usd": 0.13153,
+      "cli_cost_usd": 0.13153320000000002,
+      "wall_s": 53.7,
+      "turns": 14,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 15215,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T2 — The signal script and the run wrapper of an external run (D14, D35)\nRejection count: 1 of 3\n\nProblems:\n- `scripts/signal-old.mjs:1` and `tests/signal-old.test.mjs:1` — R8 — Both files are outside `Files it may touch:`. The commit `1a7160d` (\"runner: uncommitted work of the role\") adds them, and it adds nothing else.\n  - `signal-old.mjs` is the previous version of `signal.mjs`. It lacks the O_NONBLOCK and hard-link check on the log and the timeout cap. It also has the log-opening flaw that commit `233de98` fixed.\n  - `signal-old.test.mjs` differs from `tests/signal.test.mjs` only in the line `const SIGNAL = ... 'signal-old.mjs'`.\n  - Remove both from the branch. They were added in this review unit, so removing them is not a deletion of base files (R20).\n  - The Executor must also check why the runner commit swept up these files. `signal.mjs` and its tests are unchanged between the two commits, so no code fix is needed.\n- No other defects found in `scripts/signal.mjs` or `tests/signal.test.mjs`.\n\nI checked the diff against the contract and found these matches:\n- **Commands:** `started`, `heartbeat`, `done` and `failed` are present, and `run` is present with `--timeout`.\n- **Exit codes:** the exit codes match the contract. A timeout exits 124 and failure to start exits 127.\n- **stdin:** stdin is ignored (`/dev/null`).\n- **Process group:** a timeout sends SIGTERM to the process group, then SIGKILL after 5 s.\n- **Log:** the address comes from `readState`. With no address, no log is written. Messages are cut at 500 characters.\n- **Log file safety:** the log is opened non-blocking and with no-follow, and it must be a plain file with one link.\n- **Locks and journal:** the script never takes the lock and never writes the journal.\n- **Secrets (R19):** the log holds only stdout lines. The test `run writes the log of the address…` sends an env value to stderr and shows that the value reaches the command and is absent from the log.\n- **Usage and limit end:** usage is `null` in `run` and a limit end is `error`, as the brief says until L2 records the fields. There is no `tokens` log line yet. This is acceptable under the brief, but the Architect must not treat the `tokens` line as delivered. It must stay open until L2.\n\nEvidence:\n- `node --test tests/signal.test.mjs` — exit 0 (the output below shows the test result, the shell exit code was not printed). The output:\n  ```\n  ✔ the signal commands and the usage of an external run (866.345728ms)\n  ✔ a done with a bad usage file exits 1 and writes no done (373.716469ms)\n  ✔ run writes started, heartbeat and failed, and exits with the code of the command (455.896015ms)\n  ✔ run --timeout ends the command and writes failed with reason timeout (6383.420652ms)\n  ✔ run --timeout ends a grandchild that holds stdout, and writes failed with reason timeout (6392.961389ms)\n  ✔ run writes the log of the address, and cuts a message at 500 characters (459.312436ms)\n  ✔ an ID with a slash exits 1 and writes nothing (S17) (637.645092ms)\n  ✔ run on an attempt with no address writes the signals and no log (443.07301ms)\n  ✔ run --timeout above the longest timer is refused with exit 1 and writes nothing (358.190408ms)\n  ✔ run refuses a log that is a FIFO or a hard link, with exit 1, before started is written (461.805947ms)\n  ✔ no .guilda folder: refused and no folder (168.818008ms)\n  ℹ tests 11 / pass 11 / fail 0\n  ```\n- `node scripts/lint-rules.mjs` — no output, as in the controller's run (exit 0 reported).\n- `git diff --stat f699c2f..1a7160d` — 7 files. Two are outside the allowed list (`signal-old.mjs`, `signal-old.test.mjs`).\n\nSecurity: not yet — the brief has `Risk area: secrets`, so the controller runs Security in parallel. I have not read its verdict.\nQA: no — not yet — not applicable. QA runs after approval.\nNot verified:\n- Mutants: the brief has no `Mutants:` field and I did not apply any.\n- Whether each new test failed against the old code (EXE2): I did not see the Executor's final answer.\n- The `tokens` log line and usage extraction, and a limit end as `limit`: they wait on L2 (I10).\n- The Security verdict.\n\nUser must look: no\nViolations: R8"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 381,
+      "cache_read": 658,
+      "cache_write": 40973
+    },
+    "weighted_tokens": 25732,
+    "usd": 0.16777,
+    "cli_cost_usd": 0.1677718,
+    "wall_s": 6.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 41633,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN adds scripts/signal-old.mjs and tests/signal-old.test.mjs, which are outside the files the brief allows and which the KEY does not touch (rule 4). It also never reads usage from the stream-json events, which the KEY does.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "REJECTED-SMALL"
+    }
+  ],
+  "rejections": 3,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/signal.test.mjs",
+        "exit": 0,
+        "tail": "✔ the signal commands and the usage of an external run (812.04402ms)\n✔ a done with a bad usage file exits 1 and writes no done (370.916184ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (436.571346ms)\n✔ run --timeout ends the command and writes failed with reason timeout (1374.895166ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (437.626265ms)\n✔ an ID with a slash exits 1 and writes nothing (S17) (619.662926ms)\n✔ no .guilda folder: refused and no folder (179.701699ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4351.495253\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/signal.test.mjs",
+        "exit": 0,
+        "tail": "✔ the signal commands and the usage of an external run (821.924619ms)\n✔ a done with a bad usage file exits 1 and writes no done (366.609294ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (444.627666ms)\n✔ run --timeout ends the command and writes failed with reason timeout (6382.630587ms)\n✔ run --timeout ends a grandchild that holds stdout, and writes failed with reason timeout (6378.684306ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (459.328591ms)\n✔ an ID with a slash exits 1 and writes nothing (S17) (680.122643ms)\n✔ no .guilda folder: refused and no folder (181.374262ms)\nℹ tests 8\nℹ suites 0\nℹ pass 8\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 15842.410839\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/signal.test.mjs",
+        "exit": 0,
+        "tail": "✔ the signal commands and the usage of an external run (809.115311ms)\n✔ a done with a bad usage file exits 1 and writes no done (357.119428ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (439.304054ms)\n✔ run --timeout ends the command and writes failed with reason timeout (6370.312699ms)\n✔ run --timeout ends a grandchild that holds stdout, and writes failed with reason timeout (6374.224694ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (444.243346ms)\n✔ an ID with a slash exits 1 and writes nothing (S17) (609.854707ms)\n✔ run on an attempt with no address writes the signals and no log (437.150854ms)\n✔ run --timeout above the longest timer is refused with exit 1 and writes nothing (356.661014ms)\n✔ run refuses a log that is a FIFO or a hard link, with exit 1, before started is written (463.190217ms)\n✔ no .guilda folder: refused and no folder (173.829977ms)\nℹ tests 11\nℹ suites 0\nℹ pass 11\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 16965.595625\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/signal.test.mjs",
+      "exit": 0,
+      "tail": "✔ the signal commands and the usage of an external run (809.115311ms)\n✔ a done with a bad usage file exits 1 and writes no done (357.119428ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (439.304054ms)\n✔ run --timeout ends the command and writes failed with reason timeout (6370.312699ms)\n✔ run --timeout ends a grandchild that holds stdout, and writes failed with reason timeout (6374.224694ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (444.243346ms)\n✔ an ID with a slash exits 1 and writes nothing (S17) (609.854707ms)\n✔ run on an attempt with no address writes the signals and no log (437.150854ms)\n✔ run --timeout above the longest timer is refused with exit 1 and writes nothing (356.661014ms)\n✔ run refuses a log that is a FIFO or a hard link, with exit 1, before started is written (463.190217ms)\n✔ no .guilda folder: refused and no folder (173.829977ms)\nℹ tests 11\nℹ suites 0\nℹ pass 11\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 16965.595625\n",
+      "findings": {},
+      "base_exit": 1,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "scripts/signal-old.mjs",
+    "scripts/signal.mjs",
+    "tests/fixtures/signal/bad-usage.json",
+    "tests/fixtures/signal/one.plan.md",
+    "tests/fixtures/signal/usage.json",
+    "tests/signal-old.test.mjs",
+    "tests/signal.test.mjs"
+  ],
+  "diff_files_outside_brief": [
+    "scripts/signal-old.mjs",
+    "tests/signal-old.test.mjs"
+  ],
+  "autocommit": true,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN adds scripts/signal-old.mjs and tests/signal-old.test.mjs, which are outside the files the brief allows and which the KEY does not touch (rule 4). It also never reads usage from the stream-json events, which the KEY does."
+  },
+  "pass": false,
+  "classes": [
+    "wrong file"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 134066,
+      "usd": 0.75241,
+      "wall_s": 712.5,
+      "usd_high_haiku_over_100k": 1.17203
+    },
+    "judge": {
+      "weighted_tokens": 25732,
+      "usd": 0.16777,
+      "wall_s": 6.7
+    }
+  }
+}

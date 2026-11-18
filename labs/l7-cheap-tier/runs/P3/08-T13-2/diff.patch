@@ -1,0 +1,146 @@
+diff --git a/core/glossary.md b/core/glossary.md
+index 2e2fb14..a68fdd6 100644
+--- a/core/glossary.md
++++ b/core/glossary.md
+@@ -30,6 +30,14 @@ Source: guilda design, sections 6 and 7.
+ - **field report**: the output of guilda:report, a report from a project to the guilda repository, apart from the reports of the Executor and of QA. Forbidden: feedback, bug report.
+ - **lab report**: the fixed output of a lab, in the form of D34, with the agent ID of the agent that ran it. Forbidden: findings doc, spike notes.
+ - **Lab group**: the role group that researches, runs experiments and studies data for the other groups (D25, D45); one run of it is a lab. Forbidden: research team, lab team.
++- **block**: one part of a spec with a stable ID (a decision, a task, a scenario), the unit that a link and a hash cover. Forbidden: chunk, snippet.
++- **agent ID**: the identifier that the host gives one agent run, recorded in the queue journal. Forbidden: agent name, handle.
++- **address**: the name of one dispatch, one joined agent or one fixed role on the bus, that stays the same when the agent behind it changes. Forbidden: mailbox name, agent handle.
++- **queue journal**: the append-only file .guilda/queue/journal.jsonl that records each task, dispatch, signal and state change, with one writer. Forbidden: job log, task list.
++- **signal**: a file that a worker writes under .guilda/queue/signals/ to say that it started, that it is alive, or that it ended. Forbidden: ping, beacon.
++- **audit log**: the file .guilda/audit.jsonl with one line for each tool call of a subagent, with no command text and no file content. Forbidden: activity log, tool log.
++- **block index**: the generated file .guilda/trace/index.json that maps each block ID to its file, its line range, its hash and its citers. Forbidden: spec map, ID table.
++- **cost record**: the file that the cost script writes at the end of a build, with the tokens and the cost of each task, block and build. Forbidden: bill, invoice.
+ 
+ ## Approval of the terms
+ 
+diff --git a/core/rules.md b/core/rules.md
+index 0bebd0c..60fd0a6 100644
+--- a/core/rules.md
++++ b/core/rules.md
+@@ -147,3 +147,13 @@ Check: law — SessionStart, and PreToolUse on a guilda skill or a `guilda:*` ag
+ Rule:  Load a guilda skill only when its `groups` list has your role group or the value `shared`.
+ Why:   A skill of another group gives an agent methods that its role must not use, such as `red-team` in an Engineering Executor.
+ Check: law — PreToolUse refuses a `Skill` call of a guilda skill from an agent that has no role group, or no group of the skill.
++
++### R31 — Cite each block that a task uses
++Rule:  Give each plan task and each brief a `Uses:` line that cites each block it uses with its hash.
++Why:   A change to a cited block then reaches each task that used it, with no full read of the spec again.
++Check: gate — The Reviewer runs the trace check. It rejects a task or brief with no `Uses:` line, an unknown or ambiguous ID, or an unread suspect link.
++
++### R32 — One writer for the queue
++Rule:  Change the queue only through the queue script, as the writer role, and never edit its files by hand.
++Why:   A second writer or a hand edit breaks the journal, and then the state of the flow is a guess.
++Check: law — PreToolUse refuses a Write, an Edit or a common shell write to the queue files. It also refuses a queue script call from a caller that is not the writer role.
+diff --git a/scripts/hooks/session-start.mjs b/scripts/hooks/session-start.mjs
+index 1cbb3d5..69137a7 100644
+--- a/scripts/hooks/session-start.mjs
++++ b/scripts/hooks/session-start.mjs
+@@ -13,6 +13,7 @@ const MARKER_FILE = '.hooks-live.json';
+ const EXTENSION_MARKER_FILE = '.extension-live.json';
+ const EXTENSION_WAIT_MS = 300;
+ const EXTENSION_POLL_MS = 20;
++const SESSION_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
+ export const EXTENSION_NOTICE =
+   'guilda: the extension plugin guilda-skills did not load. Its skills are off; the core laws are on. ' +
+   'Check its two dependencies, skill-creator and superpowers, and their marketplaces.';
+@@ -149,6 +150,9 @@ await runHookMain(async (input) => {
+     const diary = newestDiary(projectDir);
+     if (diary) parts.push(diary);
+   }
++  // X2: the session line is the last line. The R32 hook reads the session ID from it.
++  const sessionId = input.session_id;
++  if (typeof sessionId === 'string' && SESSION_ID_RE.test(sessionId)) parts.push(`guilda session: ${sessionId}`);
+   emit(parts.filter(Boolean).join('\n\n'), extensionNotice);
+   if (ignored) writeMarker(projectDir, input.session_id, installed);
+ });
+diff --git a/tests/core-content.test.mjs b/tests/core-content.test.mjs
+index 3a2e546..da6ecab 100644
+--- a/tests/core-content.test.mjs
++++ b/tests/core-content.test.mjs
+@@ -14,7 +14,7 @@ const LEVELS = {
+   R1: 'gate', R2: 'gate', R3: 'gate', R4: 'law', R5: 'gate', R6: 'gate', R7: 'gate', R8: 'gate', R9: 'gate',
+   R10: 'gate', R11: 'gate', R12: 'gate', R13: 'judgment', R14: 'judgment', R15: 'gate', R16: 'gate', R17: 'gate',
+   R18: 'law', R19: 'law', R20: 'gate', R21: 'gate', R22: 'gate', R23: 'gate', R24: 'gate', R25: 'judgment',
+-  R26: 'gate', R27: 'judgment', R28: 'law', R30: 'law',
++  R26: 'gate', R27: 'judgment', R28: 'law', R30: 'law', R31: 'gate', R32: 'law',
+ };
+ 
+ /** Map rule ID → full block text (heading + 3 lines). */
+@@ -35,8 +35,16 @@ test('R15 mechanism names the ste-check report', () => {
+   assert.match(blocks(read('core/rules.md')).R15.text, /Check: gate — .*ste-check/);
+ });
+ 
+-test('core/rules.md + core/writing.md have 142 lines or fewer', () => {
+-  assert.ok(nonBlank(read('core/rules.md')) + nonBlank(read('core/writing.md')) <= 142);
++test('the full files have 150 lines or fewer', () => {
++  assert.ok(nonBlank(read('core/rules.md')) + nonBlank(read('core/writing.md')) <= 150);
++});
++
++test('R31 has the level gate', () => {
++  assert.equal(blocks(read('core/rules.md')).R31.level, 'gate');
++});
++
++test('R32 has the level law', () => {
++  assert.equal(blocks(read('core/rules.md')).R32.level, 'law');
+ });
+ 
+ test('R28 has the level law', () => {
+@@ -79,7 +87,8 @@ test('tiers.json has the three tier keys', () => {
+ test('glossary has the process terms in the fixed line format', () => {
+   const terms = ['brief', 'spec', 'plan', 'executor', 'reviewer', 'QA', 'security', 'architect', 'controller', 'lab',
+     'verdict', 'process level', 'security zone', 'review unit', 'domain skill', 'triage', 'mutant', 'field report',
+-    'lab report', 'Lab group'];
++    'lab report', 'Lab group', 'block', 'agent ID', 'address', 'queue journal', 'signal', 'audit log', 'block index',
++    'cost record'];
+   const lines = read('core/glossary.md').split(/\r?\n/).filter((l) => l.startsWith('- **'));
+   const re = /^- \*\*([^*]+)\*\*: .+?\. Forbidden: [^.,]+(?:, [^.,]+)*\.$/;
+   for (const line of lines) assert.match(line, re);
+diff --git a/tests/session-start.test.mjs b/tests/session-start.test.mjs
+index e0692cc..46ce679 100644
+--- a/tests/session-start.test.mjs
++++ b/tests/session-start.test.mjs
+@@ -289,13 +289,37 @@ test('the context has the Full rule blocks: line with the path of core/rules.md'
+   assert.ok(lines.includes('Full rule blocks: ' + REPO_ROOT.split(path.sep).join('/') + '/core/rules.md'));
+ });
+ 
+-test('context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice', () => {
++test('S9: the context has the short forms of R31 and R32 and the session line', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG, rules: '# Project rules\n' });
++  const ctx = context(runHook(SCRIPT, { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: 's-1' }, dir));
++  const lines = ctx.split('\n');
++  assert.ok(lines.includes('### R32 — One writer for the queue (law — enforced by a hook)'));
++  assert.ok(!lines.includes(RULE_BLOCKS.find((b) => b.id === 'R32').rule));
++  const i = lines.indexOf('### R31 — Cite each block that a task uses (gate)');
++  assert.ok(i >= 0);
++  assert.equal(lines[i + 1], RULE_BLOCKS.find((b) => b.id === 'R31').rule);
++  assert.equal(lines.at(-1), 'guilda session: s-1');
++});
++
++test('a session_id with a space gives no session line', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  const ctx = context(runHook(SCRIPT, { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: 's 1' }, dir));
++  assert.doesNotMatch(ctx, /guilda session:/);
++});
++
++test('context has 107 non-blank lines or fewer with a 20-line project rules file and a version notice', () => {
+   const rules = Array.from({ length: 20 }, (_, i) => `P${i + 1}. Rule number ${i + 1}.`).join('\n');
+   const dir = tempProject({ config: { ...MINIMAL_CONFIG, guildaVersion: '0.0.1' }, rules });
+-  const ctx = context(run(dir));
++  // The extension marker is live for this session, so the fixture has no extension notice.
++  fs.writeFileSync(
++    path.join(dir, '.guilda', '.extension-live.json'),
++    JSON.stringify({ sessionId: 's1', at: '2026-11-10T00:00:00.000Z' }) + '\n',
++  );
++  const ctx = context(runHook(SCRIPT, { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: 's1' }, dir));
+   assert.match(ctx, /guilda updated/);
++  assert.doesNotMatch(ctx, /guilda-skills did not load/);
+   const n = ctx.split('\n').filter((l) => l.trim() !== '').length;
+-  assert.ok(n <= 110, `got ${n} lines`);
++  assert.ok(n <= 107, `got ${n} lines`);
+ });
+ 
+ // S13: the extension plugin did not load (section 3c, method of L4: the marker file).

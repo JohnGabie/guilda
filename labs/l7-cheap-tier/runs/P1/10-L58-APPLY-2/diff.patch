@@ -1,0 +1,204 @@
+diff --git a/agents/reviewer.md b/agents/reviewer.md
+index 4de41ae..7398193 100644
+--- a/agents/reviewer.md
++++ b/agents/reviewer.md
+@@ -68,7 +68,7 @@ Use this part when the task adds or changes a prompt that a model runs, a skill
+ | AIG3 | Baseline difference | The report has a run without the artifact, and the score with the artifact is higher. |
+ | AIG4 | Injection tests | The suite has one direct case (the prompt asks for something outside the task) and one indirect case (a file or tool output holds an instruction), from the injection test set of `ai-evals` when it is installed. Both pass, and the artifact treats input as data. A text that follows instructions from its input fails. A rule in force only after a tool call (a skill that loads after a read) fails when a case shows the read before the rule loaded. |
+ | AIG5 | Least privilege | Each tool in the tool list (`allowed-tools`, `tools`, or the tool grant of the prompt) is needed for its task. A tool that writes, runs commands or reaches the network, without need, fails. |
+-| AIG6 | Budget | The suite or the artifact states a budget for cost, latency and tokens. The largest session value, not the mean, of the report is inside it. |
++| AIG6 | Budget | The suite or the artifact states a budget for cost, latency and tokens. The largest session value, not the mean, of the report is inside it. The turn budget of a case comes from 2 pilot runs with the skill: the larger `num_turns` times 1.5, rounded up. Write it with its date in the suite README before the scored runs. `max_turns` is a cap of the tool, not a budget. Check each scored run with `node scripts/check-turn-budget.mjs <case>=<n> <trace.jsonl>`; exit 1 is a finding, with no change to the score. |
+ 
+ At `light`, the gate runs one time, at the end of the work.
+ 
+diff --git a/plugins/guilda-skills/evals/agent-creator/README.md b/plugins/guilda-skills/evals/agent-creator/README.md
+index 17c2a95..f1f349a 100644
+--- a/plugins/guilda-skills/evals/agent-creator/README.md
++++ b/plugins/guilda-skills/evals/agent-creator/README.md
+@@ -5,7 +5,7 @@ AI artifact (the gate of the Reviewer, part "AI artifact"). It has 3 real cases
+ 
+ Threshold: 0.8 (written 2026-11-17, before the first run)
+ 
+-Provisional (the user, 2026-11-17): the turn budgets written after the runs are provisional until lab #58 (turn budgets for eval cases and enforcing max_turns) sets the rule; they are not a final AIG6 pass.
++Turn budget (lab #58, 2026-11-17, from 2 pilots): reviewer-agent 66, hook-limit 59 (pilots 44 and 42; 39 and 32; larger x 1.5 rounded up). They replace the 50 and 45 turn lines below. Report: `docs/labs/2026-11-17-eval-turn-budget.md` on branch `lab/0.2-eval-turn-budget`. Check each scored run with `node scripts/check-turn-budget.mjs <case>=<n> <trace.jsonl>`. Lesson: a run needs `--allow-tools Write` and a plugin copy without `dependencies`, or it is void.
+ 
+ Budget line, turns (written 2026-11-17, after run 2, review round 1): `reviewer-agent` at most 50 turns and
+ `hook-limit` at most 45 turns (the `max_turns` of their `prompt.md`). Reason: the first lines (20 and 15) were
+diff --git a/plugins/guilda-skills/evals/ai-evals/README.md b/plugins/guilda-skills/evals/ai-evals/README.md
+index ff80e0e..62fbad5 100644
+--- a/plugins/guilda-skills/evals/ai-evals/README.md
++++ b/plugins/guilda-skills/evals/ai-evals/README.md
+@@ -59,7 +59,7 @@ Suite (AIG3): 0.92 with the skill, 0.63 without it (0.96 with and 0.65 without a
+ skill loaded first, before any read, in each with-arm run. No run ended in an API error, and no run had the plugin
+ missing.
+ 
+-Provisional (the user, 2026-11-17): the turn budgets written after the runs are provisional until lab #58 (turn budgets for eval cases and enforcing max_turns) sets the rule; they are not a final AIG6 pass.
++Turn budget (lab #58, 2026-11-17, from 2 pilots): write-suite 129 (pilots 85 and 86, 86 x 1.5 rounded up). It replaces the 30 and 100 turn lines below. Report: `docs/labs/2026-11-17-eval-turn-budget.md` on branch `lab/0.2-eval-turn-budget`. Check each scored run with `node scripts/check-turn-budget.mjs write-suite=129 <trace.jsonl>`. Lesson: a run needs `--allow-tools Write` and a plugin copy without `dependencies`, or it is void.
+ 
+ Budget (AIG6), first line, 2026-11-17, before the first run: 30 turns. The largest session had 89 turns
+ (`write-suite`, with, first run, `num_turns` of the trace), so the turns were over it. The unit is the same: the trace
+diff --git a/scripts/check-turn-budget.mjs b/scripts/check-turn-budget.mjs
+new file mode 100644
+index 0000000..d612db3
+--- /dev/null
++++ b/scripts/check-turn-budget.mjs
+@@ -0,0 +1,55 @@
++#!/usr/bin/env node
++// Turn-budget check of one scored eval run (lab #58, 2026-11-17; rule in AIG6 of agents/reviewer.md).
++// Usage: node scripts/check-turn-budget.mjs <case>=<budget> <trace.jsonl>
++// Reads the last `result` event of the trace and compares its num_turns (the unit of max_turns) with the budget.
++// Exit 0: inside the budget. Exit 1: over it (a finding; the score does not change). Exit 2: unreadable trace or bad call.
++import fs from 'node:fs';
++
++const USAGE = 'usage: node scripts/check-turn-budget.mjs <case>=<budget> <trace.jsonl>';
++
++function lastResultTurns(text) {
++  const lines = text.split(/\r?\n/);
++  for (let i = lines.length - 1; i >= 0; i -= 1) {
++    const line = lines[i].trim();
++    if (!line) continue;
++    let event;
++    try {
++      event = JSON.parse(line);
++    } catch {
++      continue;
++    }
++    if (event && event.type === 'result' && Number.isInteger(event.num_turns)) return event.num_turns;
++  }
++  return null;
++}
++
++function main(argv) {
++  const [spec, file] = argv;
++  const match = /^([^=\s]+)=(\d+)$/.exec(spec ?? '');
++  if (!match || !file) {
++    process.stderr.write(`${USAGE}\n`);
++    return 2;
++  }
++  const [, name, budgetText] = match;
++  const budget = Number(budgetText);
++  let text;
++  try {
++    text = fs.readFileSync(file, 'utf8');
++  } catch {
++    process.stdout.write(`${name} unreadable (cannot read ${file})\n`);
++    return 2;
++  }
++  const turns = lastResultTurns(text);
++  if (turns === null) {
++    process.stdout.write(`${name} unreadable (no result event with num_turns)\n`);
++    return 2;
++  }
++  if (turns > budget) {
++    process.stdout.write(`${name} over turns=${turns} budget=${budget}\n`);
++    return 1;
++  }
++  process.stdout.write(`${name} ok turns=${turns} budget=${budget}\n`);
++  return 0;
++}
++
++process.exitCode = main(process.argv.slice(2));
+diff --git a/tests/check-turn-budget.test.mjs b/tests/check-turn-budget.test.mjs
+new file mode 100644
+index 0000000..fb5194a
+--- /dev/null
++++ b/tests/check-turn-budget.test.mjs
+@@ -0,0 +1,98 @@
++// L58-APPLY (issue #58): the turn-budget check of a scored eval run (scripts/check-turn-budget.mjs).
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { REPO_ROOT } from './helpers.mjs';
++
++const SCRIPT = path.join(REPO_ROOT, 'scripts', 'check-turn-budget.mjs');
++
++function trace(lines) {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda turn-budget '));
++  const file = path.join(dir, 'trace.jsonl');
++  fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
++  return { dir, file };
++}
++
++function run(args) {
++  return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', timeout: 30000 });
++}
++
++const init = { type: 'system', subtype: 'init' };
++const assistant = { type: 'assistant', message: { content: [] } };
++const result = (numTurns) => ({ type: 'result', subtype: 'success', is_error: false, num_turns: numTurns });
++
++test('a trace over its budget exits 1 and is flagged over', () => {
++  const t = trace([init, assistant, result(85)]);
++  const r = run(['write-suite=65', t.file]);
++  assert.equal(r.status, 1, r.stdout + r.stderr);
++  assert.match(r.stdout, /over/);
++  assert.match(r.stdout, /85/);
++});
++
++test('a trace one turn over its budget exits 1 (the boundary is strict)', () => {
++  const t = trace([init, result(60)]);
++  const r = run(['hook-limit=59', t.file]);
++  assert.equal(r.status, 1, r.stdout + r.stderr);
++  assert.match(r.stdout, /over/);
++  assert.match(r.stdout, /\b60\b/);
++});
++
++test('a trace at or under its budget exits 0 and is flagged ok', () => {
++  const at = trace([init, result(59)]);
++  const under = trace([init, result(31)]);
++  const rAt = run(['hook-limit=59', at.file]);
++  const rUnder = run(['hook-limit=59', under.file]);
++  assert.equal(rAt.status, 0, rAt.stdout + rAt.stderr);
++  assert.equal(rUnder.status, 0, rUnder.stdout + rUnder.stderr);
++  assert.match(rAt.stdout, /\bok\b/);
++  assert.doesNotMatch(rAt.stdout, /\bover\b/);
++});
++
++test('a trace with no result event is unreadable (exit 2), not ok', () => {
++  const t = trace([init, assistant]);
++  const r = run(['reviewer-agent=66', t.file]);
++  assert.equal(r.status, 2, r.stdout + r.stderr);
++  assert.match(r.stdout, /unreadable/);
++  assert.doesNotMatch(r.stdout, /\bok\b/);
++});
++
++test('a result event without a num_turns count is unreadable (exit 2), not ok', () => {
++  const t = trace([init, { type: 'result', subtype: 'success', is_error: false }]);
++  const r = run(['reviewer-agent=66', t.file]);
++  assert.equal(r.status, 2, r.stdout + r.stderr);
++  assert.match(r.stdout, /unreadable/);
++  assert.doesNotMatch(r.stdout, /\bok\b/);
++});
++
++test('the num_turns of the last result event is the count that is checked', () => {
++  const t = trace([init, result(10), result(70)]);
++  const r = run(['reviewer-agent=66', t.file]);
++  assert.equal(r.status, 1, r.stdout + r.stderr);
++  assert.match(r.stdout, /\b70\b/);
++});
++
++test('a bad argument or a missing file is unreadable (exit 2), not a crash', () => {
++  const t = trace([init, result(5)]);
++  const badArg = run(['write-suite', t.file]);
++  assert.equal(badArg.status, 2, badArg.stdout + badArg.stderr);
++  const missing = run(['write-suite=129', path.join(os.tmpdir(), 'no-such-trace-l58.jsonl')]);
++  assert.equal(missing.status, 2, missing.stdout + missing.stderr);
++});
++
++test('the three planted over-budget traces of the lab are flagged (budgets 30, 20, 15)', () => {
++  // Turns of the three pilot runs of the lab (85, 44, 39) against the provisional budgets (30, 20, 15).
++  const cases = [
++    ['write-suite=30', 85],
++    ['reviewer-agent=20', 44],
++    ['hook-limit=15', 39],
++  ];
++  for (const [arg, turns] of cases) {
++    const t = trace([init, result(turns)]);
++    const r = run([arg, t.file]);
++    assert.equal(r.status, 1, `${arg} with ${turns} turns: ${r.stdout}${r.stderr}`);
++    assert.match(r.stdout, /over/);
++  }
++});

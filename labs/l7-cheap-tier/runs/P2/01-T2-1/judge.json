@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN adds scripts/signal-old.mjs and tests/signal-old.test.mjs, which are outside the files the brief allows and which the KEY does not touch (rule 4). It also never reads usage from the stream-json events, which the KEY does.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 381,
+      "cache_read": 658,
+      "cache_write": 40973
+    },
+    "weighted_tokens": 25732,
+    "usd": 0.16777,
+    "cli_cost_usd": 0.1677718,
+    "wall_s": 6.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 41633,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN adds scripts/signal-old.mjs and tests/signal-old.test.mjs, which are outside the files the brief allows and which the KEY does not touch (rule 4). It also never reads usage from the stream-json events, which the KEY does.\"}"
+  }
+}

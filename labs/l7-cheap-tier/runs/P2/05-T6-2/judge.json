@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "All three checks exit 0. The RUN matches the brief and KEY: same hooks.json entry, signal-only writes through writeSignal, address and agent ID validation, check-run binding, null task/attempt on unreadable state, and an existing dispatch.json kept. All six named tests are present; only touched files are allowed ones.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1097,
+      "cache_read": 658,
+      "cache_write": 16942
+    },
+    "weighted_tokens": 13461,
+    "usd": 0.07881,
+    "cli_cost_usd": 0.0788078,
+    "wall_s": 9.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 17602,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All three checks exit 0. The RUN matches the brief and KEY: same hooks.json entry, signal-only writes through writeSignal, address and agent ID validation, check-run binding, null task/attempt on unreadable state, and an existing dispatch.json kept. All six named tests are present; only touched files are allowed ones.\"}"
+  }
+}

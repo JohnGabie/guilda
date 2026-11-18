@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The ste-check on core/rules.md and core/glossary.md exits 1, and the run keeps the defect that the KEY's fix commit repairs: 'handle' as a forbidden word in the 'agent ID' glossary line, instead of 'agent handle'.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 392,
+      "cache_read": 658,
+      "cache_write": 16078
+    },
+    "weighted_tokens": 10828,
+    "usd": 0.0683,
+    "cli_cost_usd": 0.0683018,
+    "wall_s": 5.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 16738,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The ste-check on core/rules.md and core/glossary.md exits 1, and the run keeps the defect that the KEY's fix commit repairs: 'handle' as a forbidden word in the 'agent ID' glossary line, instead of 'agent handle'.\"}"
+  }
+}

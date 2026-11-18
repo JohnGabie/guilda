@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "The hook, the hooks.json entry and all six named tests match the brief and the KEY in behavior, and all three checks exit 0. The only gaps are no explicit projectState 'none' check (covered by the queue-folder check) and task null whenever state.json is unreadable, which fits the brief's test name.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1420,
+      "cache_read": 658,
+      "cache_write": 17197
+    },
+    "weighted_tokens": 14583,
+    "usd": 0.08306,
+    "cli_cost_usd": 0.0830578,
+    "wall_s": 11.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 17857,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The hook, the hooks.json entry and all six named tests match the brief and the KEY in behavior, and all three checks exit 0. The only gaps are no explicit projectState 'none' check (covered by the queue-folder check) and task null whenever state.json is unreadable, which fits the brief's test name.\"}"
+  }
+}

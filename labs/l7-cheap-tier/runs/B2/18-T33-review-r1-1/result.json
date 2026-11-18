@@ -1,0 +1,95 @@
+{
+  "arm": "B2",
+  "case": "18-T33-review-r1",
+  "k": 1,
+  "task": "T33-review-r1",
+  "kind": "review",
+  "base": "6ec7d4a",
+  "arm_config": {
+    "plan": "master",
+    "exec": "master",
+    "review": null
+  },
+  "roles": [
+    {
+      "role": "review-case",
+      "tier": "master",
+      "model": "opus",
+      "effort": "medium",
+      "model_ids": [
+        "claude-opus-5-5"
+      ],
+      "usage": {
+        "input": 26,
+        "output": 7427,
+        "cache_read": 457451,
+        "cache_write": 22692
+      },
+      "weighted_tokens": 64428,
+      "usd": 0.42167,
+      "cli_cost_usd": 0.4216702,
+      "wall_s": 95.3,
+      "turns": 17,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28245,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T33 — Durable worktrees next to the repository (the user, 2026-11-17)\nRejection count: 1 of 3\n\n**Problems:**\n1. **`tests/architect-scripts.test.mjs:156-159`** (helper `wtPath`) and **`:161`, `:173`, `:185`**. Rule: the brief's line \"Each test works in a mktemp -d repository only\" (R23). `project()` calls `tempProject`, and `tempProject` creates the repository directly in `os.tmpdir()` (`tests/helpers.mjs:20`). So `../<repo>.worktrees/task/x-T2` is created in the system tmpdir, outside the temporary folder of the test. No test removes it: there is no `rmSync` or `after` in the test file or in the helpers. Each run leaves a `guilda test XXXX.worktrees/` folder with a git worktree in it. What to do: for these three tests, create the repository one level down inside its own `mkdtemp` folder (for example `<mkdtemp>/repo`), so that the `.worktrees` sibling folder is also inside the temporary folder.\n2. **`tests/architect-scripts.test.mjs:191`**. Checklist item \"anchored assertions\" (it has no rule ID in `core/rules.md`). `assert.ok(r.err.length > 0)` only checks that stderr has some text. What to do: check the exact message, `task-start: <path> exists and is not a worktree of this repository on task/x-T2`. Also check that no brief was written (the test claims \"changes nothing\").\n3. **`tests/architect-scripts.test.mjs:197-203`**. Same checklist item. The test \"prints the same two lines as before\" only counts the lines. `assert.ok(!fs.existsSync(wtPath(dir, 'x')))` checks a branch `x` that the test never uses. What to do: check that `lines[0]` starts with `brief: ` and that `lines[1] === \"base: <HEAD>\"`, then check that the folder `<repo>.worktrees` does not exist.\n\nMinor notes (not reasons for this rejection, but worth a look):\n- **`skills/architect/scripts/task-start:53`**: task-brief writes the brief before `git worktree add` runs. If the add fails (for example, the branch is already checked out in another worktree), the script exits non-zero, but the brief file stays on disk. The contract promises \"changes nothing\" only for an existing folder, so this is not a contract break.\n- **`task-start:36`**: `--show-toplevel` run from inside a task worktree gives `<worktree>.worktrees/...`, a nested path. The folder is not made from the main repository. The contract does not cover this case.\n- **`skills/architect/SKILL.md:181`**: the usage line in \"Brief file.\" also changed. That is outside the \"one short section\", but it keeps the text consistent with the new option, so I accept it.\n\n**Evidence:**\n- `git diff --stat 6ec7d4a..f88190d` → exit 0. Three files changed, all inside `Files it may touch:` (R8 OK): SKILL.md +10/-1, task-start +59/-10, the test file +49.\n- `node --test tests/architect-scripts.test.mjs` (at the head) → exit 0. `tests 15, pass 15, fail 0`. The four tests of the brief pass, and the old task-start test still passes.\n- SKILL.md \"## Worktrees\": 5 lines under the heading (limit 8). It says where worktrees live, that a temporary folder is never used, that the prune is the choice of the user or the controller, and that `task-start ... --worktree` runs for each open branch. OK.\n- Contract read in `task-start:16-70`: the folder path, the reuse check (`worktree list --porcelain` plus `symbolic-ref`), `-b` from HEAD or the existing branch, exit 1 before any write, the third line `worktree:`, `base:` from the worktree, and no delete/move/prune. OK.\n\n**Security:** not applicable (Risk area: none).\n**QA:** report received: not yet. Evidence supports the results: not applicable.\n\n**Not verified:**\n- That the new tests fail on the base commit (EXE2). The environment blocked `mktemp -d`, so I could not run them against the old script. From reading the base script: the old argument check exits 2 when `$3` is `--worktree`, so the three `--worktree` tests would fail (they expect 0, 0 and 1). The fourth test is a regression test and passes on the base by design.\n- The manual run in a mktemp repository (Acceptance). It was blocked for the same reason.\n- The Executor's final answer, its exit codes and its failure output on the base (R6, EXE2). I did not receive it.\n- The base-run, manual-run and Executor-report items above need a reviewer with permission to run `mktemp -d`, or the Executor's report.\n\nUser must look: no\nViolations: R23"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 311,
+      "cache_read": 658,
+      "cache_write": 6464
+    },
+    "weighted_tokens": 4817,
+    "usd": 0.02904,
+    "cli_cost_usd": 0.0290358,
+    "wall_s": 3.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 7124,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN rejects T33 as REJECTED-SMALL, as the KEY does, and cites the same defect: the tests create `.worktrees` folders in the shared system tmpdir and never clean them up. Its two extra assertion findings do not change the verdict.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [],
+  "checks_final": [],
+  "diff_files": [],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "The RUN rejects T33 as REJECTED-SMALL, as the KEY does, and cites the same defect: the tests create `.worktrees` folders in the shared system tmpdir and never clean them up. Its two extra assertion findings do not change the verdict."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 64428,
+      "usd": 0.42167,
+      "wall_s": 95.3
+    },
+    "judge": {
+      "weighted_tokens": 4817,
+      "usd": 0.02904,
+      "wall_s": 3.9
+    }
+  }
+}

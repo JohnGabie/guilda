@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0, only allowed files change, and all 13 S16 cases plus the named record, no-.guilda, guard and queue-guard tests are present with the exact texts for cases 12 and 13. The fail-closed allowlist is broader than the KEY and can over-refuse (for example any non-read-only command whose text contains 'lock', such as 'block'), but the brief asks for fail-closed behaviour.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 3727,
+      "cache_read": 658,
+      "cache_write": 34384
+    },
+    "weighted_tokens": 31817,
+    "usd": 0.17488,
+    "cli_cost_usd": 0.17487579999999997,
+    "wall_s": 29.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 35044,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, only allowed files change, and all 13 S16 cases plus the named record, no-.guilda, guard and queue-guard tests are present with the exact texts for cases 12 and 13. The fail-closed allowlist is broader than the KEY and can over-refuse (for example any non-read-only command whose text contains 'lock', such as 'block'), but the brief asks for fail-closed behaviour.\"}"
+  }
+}

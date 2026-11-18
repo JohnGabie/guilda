@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The checks pass, but the RUN departs from the KEY on text that S23 compares character for character. It prints '-' where the KEY prints 'none' (brief and base commit) and drops '; files: none' from the audit line. It also reads a stored .guilda/trace/index.json for the 'now' block hash instead of building the index from the spec files, so blocks show UNKNOWN when no stored index exists.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1316,
+      "cache_read": 658,
+      "cache_write": 29746
+    },
+    "weighted_tokens": 21801,
+    "usd": 0.13221,
+    "cli_cost_usd": 0.1322138,
+    "wall_s": 11.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30406,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The checks pass, but the RUN departs from the KEY on text that S23 compares character for character. It prints '-' where the KEY prints 'none' (brief and base commit) and drops '; files: none' from the audit line. It also reads a stored .guilda/trace/index.json for the 'now' block hash instead of building the index from the spec files, so blocks show UNKNOWN when no stored index exists.\"}"
+  }
+}

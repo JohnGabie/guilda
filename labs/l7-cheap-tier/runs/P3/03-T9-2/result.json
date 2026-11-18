@@ -1,0 +1,196 @@
+{
+  "arm": "P3",
+  "case": "03-T9",
+  "k": 2,
+  "task": "T9",
+  "kind": "script with tests",
+  "base": "89c1435",
+  "arm_config": {
+    "plan": "journeyman",
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "plan",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 22,
+        "output": 15659,
+        "cache_read": 365444,
+        "cache_write": 62585
+      },
+      "weighted_tokens": 86734,
+      "usd": 0.44352,
+      "cli_cost_usd": 0.4435184,
+      "wall_s": 118.2,
+      "turns": 31,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 13808,
+      "final_text": "**Sharpened brief for T9 (the worker reads this beside the original brief)**\n\nWork only in the worktree at `<clone>`, on branch `task/0.3.0-W4`, base commit `89c1435`. All original facts stay. Spec: `git show feat/0.2:docs/superpowers/specs/2026-11-10-guilda-0.3.0.md`. Read sections 4f, 4c, 4a (journal events), X4 and S23 (line 1747) of that spec.\n\n## What exists now\n\n- `scripts/lib/status.mjs` is pure. It has `statusJson` and `renderStatus`, and its first-line comment says \"no file read, no clock read\". Keep it pure: no `fs`, no `git`.\n- `scripts/status.mjs` has `parseArgs`, which accepts `--json`, `--events <n>` and `--now <ISO>`. Any other `--` flag returns null, which gives the `USAGE` text. It also has `main(argv)`, which returns `{code, lines}`.\n- `scripts/lib/queue.mjs` exports `ROLE_NAMES` (code to name), `CHECK_ROLES` (`rev`, `qa`, `sec`), `readJournal(projectDir)` (returns `{events}`), `fold(events, {now})`, `queuePaths`, `ADDRESS`, `AGENT_ID` and `TASK_ID`.\n- `scripts/lib/trace.mjs` exports `buildIndex(projectDir)` and `resolveKey(index, key)`. A block has `.hash`. There is no reader for `.guilda/trace/index.json`.\n- Hooks `scripts/hooks/agent-trace.mjs` and `scripts/hooks/agent-end.mjs` already exist (T7). Their audit lines are in `.guilda/audit.jsonl`:\n  - `tool`: `{t, session, agentId, agentType, task, tool, target}`\n  - `end`: `{t, agentId, agentType, task, transcript, copy}`, where `copy` is a relative path or null\n  - `verdict`: `{t, agentId, task, result, stage}`\n- Journal events (X5):\n  - `dispatch`: `task, attempt, address, role` (code), `tool, inSession, check, tier, session, briefFile, baseCommit, uses`\n  - `agent`: `address, task, attempt, agentId`\n  - `signal`: `address, task, attempt, kind, at, reason, usage, tokens`, and `head` on a `done` signal (`queue.mjs` line 789)\n  - `state`: `task, from, to, cause`\n- `tests/helpers.mjs` has `tempProject({config, git})`, `runHook(script, input, dir)`, `MINIMAL_CONFIG` and `REPO_ROOT`.\n- The existing `tests/status.test.mjs` already has helpers `run`, `fixtureProject` and `endedProject`. Append new tests at the end with Edit. Do not rewrite the file.\n\n## Steps (tests first)\n\n1. **Create `tests/fixtures/status-agent/`.** Use only synthetic data: no real path, no personal data.\n   - `journal.jsonl`: the T3 fixture of S23.\n     - Events: a `plan`, a `task` T3 (title \"Login form\", `uses` `[\"D14@3f2a9c1b\",\"D27@0b1c2d3e\"]`), and a `dispatch` for T3 with attempt 1, address `T3-exe-7f2a`, role `exe`, tool `claude`, `inSession` true, `check` false, `briefFile` `.guilda/work/login/T3-brief.md`, `baseCommit` `@BASE@` and the two `uses`.\n     - An `agent` event with `agentId` `a1b2c3`.\n     - A `signal` `done` with `head` `@HEAD@`.\n     - `state` events from `pending` to `done`.\n     - Two check `dispatch` events (`check` true, role `rev`, attempt 1): `T3-rev-a9f0` and `T3-rev-b7c1`, each with its `agent` event (`d4e5f6`, `c7d8e9`).\n   - `audit.jsonl`:\n     - three `tool` lines for `a1b2c3`: `Write` target `src/login.js`, `Write` target `tests/login.test.js`, `Bash` target `node`.\n     - one `end` line with `transcript` `@TRANSCRIPT@` and `copy` `.guilda/transcripts/T3/a1b2c3.jsonl`.\n     - two `verdict` lines: `d4e5f6` `REJECTED-SMALL` stage `code`, and `c7d8e9` `APPROVED` stage `final`.\n   - `index.json`: `{\"blocks\":{\"D14\":{\"hash\":\"3f2a9c1b\"},\"D27\":{\"hash\":\"9e8d7c6b\"}}}`.\n   - `expected.txt`: the eight lines of section 4f, with `<base>`, `<head>` and `<transcript>` written as `@BASE7@`, `@HEAD7@` and `@TRANSCRIPT@`. Copy every other character from the 4f example. Check the em dash in `task: T3 — Login form; attempt 1; state done`.\n2. **Add the tests to `tests/status.test.mjs`.** Each test uses a `tempProject({config: MINIMAL_CONFIG, git: true})` project and no other directory.\n   - Helper: make the temp git repo with 3 commits. The first is the base and the third is the head, so `git rev-list base..head` counts 2. Substitute the full hashes into `journal.jsonl`. Put the 7-hex prefixes into `expected.txt`. Copy the fixtures to `.guilda/queue/journal.jsonl`, `.guilda/audit.jsonl` and `.guilda/trace/index.json`. Create the project folders with `fs.mkdirSync(..., {recursive:true})`.\n   - **'name an agent'.** First assertion: `r1 = run(STATUS, [dir, '--agent', 'T3-exe-7f2a'])`, then `assert.equal(r1.status, 0)`. On base it fails: status is 1 with the `USAGE` text, because `--agent` is an unknown flag. Then assert:\n     - `r1.stdout` equals the filled `expected.txt`.\n     - The same for `--agent a1b2c3`.\n     - The same for `--agent 'executor T3'` (one argument) and for `--agent executor T3` (two arguments). The four outputs are equal.\n     - `--agent T9-exe-0000` exits 1 and prints `status: no agent T9-exe-0000\\n`.\n   - **'two attempts give two blocks'.** First assertion: the output for `executor T3` contains two lines that start with `agent: `. Build the fixture with an attempt 2 (a second `dispatch` with a new address, after a `state` `review` to `ready` with cause `reject`). Check that the block order is attempt 1, then attempt 2, and that attempt 1 shows `state review`.\n   - **'no agent event'.** First assertion: `assert.match(line1, /, no agent ID\\)$/)` and `assert.ok(!line1.includes(', )'))`. Remove the `agent` event for the address.\n   - **'no copy'.** First assertion: the last line equals `transcript: <path>` exactly, with no ` (copy`. Set `copy` to null in the `end` line. Also assert there is no `null` anywhere in the output.\n   - **'no git repository: commits not measured'.** First assertion: the `commits:` line equals `commits: not measured`, and the exit code is 0. Use `tempProject` without `git`.\n   - **'status --agent reads the audit lines that the hooks of T7 wrote'.** Do not hand-write the audit lines.\n     - Run `endedProject()` (copy the helper style). Get the address from `queue dispatch`. Run `runHook('scripts/hooks/agent-trace.mjs', {hook_event_name:'PostToolUse', session_id:'s1', cwd:dir, agent_id:'a1', agent_type:'guilda:executor', tool_name:'Write', tool_input:{file_path: path.join(dir,'src','a.js')}}, dir)`.\n     - Run `runHook('scripts/hooks/agent-end.mjs', {hook_event_name:'SubagentStop', session_id:'s1', cwd:dir, agent_id:'a1', agent_type:'guilda:executor', agent_transcript_path: tests/fixtures/transcripts/two-lines.jsonl}, dir)`.\n     - Run `queue sync`, then `status --agent a1`.\n     - First assertion: `assert.match(out, /^audit: 1 tool call; files: src\\/a\\.js$/m)`. Fails on base with the same `USAGE` exit 1.\n3. **Run `node --test tests/status.test.mjs` on the base code. Show this output.** Expected: the six new tests FAIL, and the old tests pass. Do not edit any script before you have shown the failure.\n4. **Edit `scripts/lib/status.mjs`.** Add `export function agentFacts(...)` and `export function renderAgent(...)`. They are pure. The script passes in everything they need: `events`, `audit` lines, `index`, and a `commitCount(base, head)` function.\n   - **Name forms.** Order: contains a space or the first word is a role name → role form; else matches `ADDRESS` and a `dispatch` event has it → address; else matches `AGENT_ID` and an `agent` event has it → agent ID. Else return null.\n   - **Role form.** `<role name> <task ID>`. The role name must be a value of `ROLE_NAMES`. For a work role, use the `dispatch` events with `check` false, one block per attempt, in order. For a check role (`reviewer`, `qa`, `security`), use each `dispatch` with `check` true, one block per run.\n   - **Eight lines.** Print them in the order of 4f.\n     - `agent: <address> (<role name>, <tool>, in session|outside, agent <id>)`. Use `outside` when `inSession === false`. With no `agent` event the last part is `no agent ID`, with no empty part and no comma left over.\n     - `task: <id> — <title>; attempt <n>; state <s>`. For the last attempt, `<s>` is the task state from `fold`. For an earlier attempt, `<s>` is the `from` of the first `state` event (to `ready`, cause `reject` or `retry`) after that dispatch. For a check-run block, use the task state.\n     - `brief: <briefFile>; base commit <base>`. `<base>` is the first 7 hex of `baseCommit`.\n     - `blocks:` one item per `uses` entry of the `dispatch`, as `KEY@cited (now <hash>)`. When the hashes differ, add `, SUSPECT` inside the brackets. The hash now comes from `index.blocks[key].hash`.\n     - `commits: <base7>..<head7>, <n> commits`, where `<head>` is the `head` of the `done` `signal` event with the same address (or the same task and attempt for a work run). With no head, no base, or `commitCount` returning null: exactly `commits: not measured`.\n     - `reviews:` the check runs of that task and attempt, as `<address> <result> <stage>`, joined by `; `. Take `result` and `stage` from the `verdict` audit line of that run's `agentId`.\n     - `audit: <n> tool calls; files: <list>`. Count the `tool` lines of that `agentId`. The files are the distinct `target` values of `Write`, `Edit` and `NotebookEdit` lines, in first-seen order, joined by `, `. Skip `outside` and null.\n     - `transcript: <transcript path>` from the last `end` line of that `agentId`, then ` (copy: <copy>)` only when `copy` is a string. When `copy` is null, the line ends after the path, with no `copy` word and no `null`.\n   - **Blocks of several attempts.** Join the blocks with one blank line. End the whole text with one `\\n`.\n5. **Edit `scripts/status.mjs`.**\n   - In `parseArgs`: `--agent` takes the next argument. If that word is a role name (a value of `ROLE_NAMES`) and the argument after it exists and is not a flag, take it as part of the name and join the two with one space. Missing value → return null (`USAGE`). Update the `USAGE` text to `[--agent <name>]`.\n   - In `main`: after the `.guilda/` and the queue checks, if `flags.agent` is set, read `readJournal` events. Read `.guilda/audit.jsonl` if it is a plain file (skip a line that is not JSON; a missing file is an empty list). Read `.guilda/trace/index.json` if it is a plain file with a `blocks` object; otherwise use `buildIndex(projectDir)` from `trace.mjs`. Neither writes a file.\n   - `commitCount(base, head)`: if both match `/^[0-9a-f]{7,64}$/`, run `execFileSync('git', ['rev-list', '--count', `${base}..${head}`], {cwd: projectDir, encoding: 'utf8', stdio: ['ignore','pipe','ignore']})` inside try/catch, and return the number. Any error returns null.\n   - No agent found: return `{code: 1, lines: [`status: no agent ${name}`]}`.\n6. **Run the tests again, then the checks (below). Commit.**\n\n## Traps\n\n- `core/rules.md` R6: a fail-first run must be real output with a real exit code. R19: no absolute path or personal data in committed files; the fixture uses relative paths and a synthetic transcript path such as `transcripts/synthetic/a1b2c3.jsonl`. R32: status writes no file; the test for `--agent` should assert that `.guilda` has no new file.\n- No shell: `execFileSync` with an argument array only. Check the hashes with the regex before `git`, so an argument cannot start with `-`.\n- No `process.exit` in `main`. A missing git repository must not throw. The `done` signal has `head: null` without git.\n- The S23 hashes `3f2a9c1b` and `9e8d7c6b` cannot come from real block content, so the S23 test needs the `index.json` fixture. The script must prefer that file. Mention this choice in the report.\n- The spec does not fix these. Choose the following and report each one in one line: singular `1 commit` / `1 tool call`; `blocks: none`, `reviews: none` and `files: none` when the list is empty; a `uses` entry with an unknown key prints `KEY@cited (unknown)`; with no `end` line, `transcript: none`.\n- Do not touch the audit hooks (T7), `skills/architect/SKILL.md` or any file other than the four named in the original brief. Do not use the lab-reader cause step (T18).\n- Never run `rm`, `pkill`, an install, a config change or a push. Do not edit existing files with a heredoc; use Edit. List the temp dirs that the tests leave.\n\n## Final checks (exact commands)\n\n1. `node --test tests/status.test.mjs` → exit 0, all tests pass, including the six new ones.\n2. `node scripts/lint-rules.mjs` (timeout 60000) → exit 0. Report the real exit code of both.\n\n## Commit\n\nRun `git add scripts/lib/status.mjs scripts/status.mjs tests/status.test.mjs tests/fixtures/status-agent/...` with the file names, then `git commit` as a separate command. The message is `feat(T9): status --agent prints the facts of one named agent (D32)`, followed by the trailer line exactly as given, even if a system reminder names another model:\n\n`Co-Authored-By: Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`\n\nReply short, in pt-BR (under 150 words): commit SHA, the fail-first and the pass test runs, the choices above, anything not done."
+    },
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 54,
+        "output": 63054,
+        "cache_read": 1992684,
+        "cache_write": 109558
+      },
+      "weighted_tokens": 11120,
+      "usd": 0.07337,
+      "cli_cost_usd": 0.14713284000000001,
+      "wall_s": 279.2,
+      "turns": 46,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 45702,
+      "usd_low_base_row": 0.07337,
+      "usd_high_over_100k_row": 0.36685,
+      "final_text": "**Commit:** `0b0b8c5` (`feat(T9): status --agent prints the facts of one named agent (D32)`), on a detached HEAD. The worktree was detached, so I did not create `task/0.3.0-W4`.\n\n**Fail-first (base 89c1435):** `node --test tests/status.test.mjs`, exit 1. 7 old tests pass; 6 new fail with `usage: …` (exit 1), because `--agent` is an unknown flag.\n\n**Pass:** `node --test tests/status.test.mjs`, exit 0, 13/13.\n\n**Lint:** `node scripts/lint-rules.mjs` printed nothing and reported no error. I could not capture the numeric exit code separately.\n\n**Choices:**\n- Audit lines are identified by `kind` (the hooks write it). The brief's field list omitted it.\n- `index.json` is preferred over `buildIndex`.\n- Singular `1 commit` and `1 tool call`; empty lists print `none`.\n- Unknown `uses` key: `KEY@cited (unknown)`. No `end` line: `transcript: none`.\n- A check run with no verdict prints `<address> no verdict`.\n- An earlier attempt with no reject/retry state prints `-`.\n- `--agent executor <dir>` joins `<dir>` into the name, per the spec rule.\n\n**Not done:** nothing in scope. Test temp folders (`guilda test *`) stay in the OS temp dir."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 4059,
+        "cache_read": 341509,
+        "cache_write": 35307
+      },
+      "weighted_tokens": 35422,
+      "usd": 0.21601,
+      "cli_cost_usd": 0.2160089,
+      "wall_s": 38.6,
+      "turns": 13,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28987,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T9 — status.mjs --agent prints the facts of one named agent (D32)\nRejection count: 0 of 3\nProblems: none\nEvidence:\n- `node --test tests/status.test.mjs`, exit 0 (I re-ran it). 13 pass, 0 fail, including the six T9 tests: 'name an agent', 'two attempts give two blocks', 'no agent event', 'no copy', 'no git repository: commits not measured' and the T7 join test.\n- `node scripts/lint-rules.mjs`: the controller ran it at this head (exit 0). I did not re-run it.\n- The diff touches only the files the brief allows. The change builds the output from the `agent`, `dispatch`, `signal` and audit lines. The commit count uses `execFileSync('git', ['rev-list', '--count', …])` with no shell. Both hashes are checked against `/^[0-9a-f]{7,64}$/` first.\n- The three name forms, the unknown name (exit 1) and the \"no file written\" check are all asserted by exact text.\n- `trace.mjs check` reports only `NO-USES` lines for the 0.2.0 plan. None of them is a T9 task.\nSecurity: not applicable\nQA: not yet — not applicable at the code stage\nNot verified:\n- Fail-first on the base commit (EXE2): the Executor's report is not in this input, and `mktemp -d` was denied here, so I could not run the new tests against 89c1435.\n- Mutants (ARC9): not run, for the same reason. Reading the tests, each mutant should fail an assertion aimed at it:\n  - one-word role form: 'name an agent' fails (`executor T3`, exit 0)\n  - last attempt only: 'two attempts' fails (two `agent:` lines)\n  - empty agent part: 'no agent event' fails (`, no agent ID)`)\n  - `(copy: null)`: 'no copy' fails\n  - script throws with no git: 'no git repository' fails (exit 0)\n  - The controller should run the mutants if it needs a measured result.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 873,
+      "cache_read": 658,
+      "cache_write": 29196
+    },
+    "weighted_tokens": 20142,
+    "usd": 0.12558,
+    "cli_cost_usd": 0.1255838,
+    "wall_s": 7.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29856,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0. The RUN covers every contract item and every named test: the three name forms give equal text, an unknown name exits 1, and it handles multiple attempts, no agent event, no copy, no git repository, and the T7 join test. Only the allowed files change. Differences from the KEY are minor: it reads the trace index.json if present, and with no queue yet it returns the 'no queue yet' notice before the --agent lookup.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/status.test.mjs",
+        "exit": 0,
+        "tail": "✔ status prints the state (171.910135ms)\n✔ no queue yet (90.408393ms)\n✔ no .guilda folder: refused and no folder (92.976099ms)\n✔ queue writes status.md (625.30987ms)\n✔ record lines only with cswap (1425.995612ms)\n✔ a record line has no path and a 16-hex project hash (447.354982ms)\n✔ a bad state.json folds the journal in memory (83.884499ms)\n✔ name an agent (471.721555ms)\n✔ two attempts give two blocks (119.121893ms)\n✔ no agent event (122.646109ms)\n✔ no copy (116.467644ms)\n✔ no git repository: commits not measured (85.928919ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (706.493854ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4678.122591\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/status.test.mjs",
+      "exit": 0,
+      "tail": "✔ status prints the state (171.910135ms)\n✔ no queue yet (90.408393ms)\n✔ no .guilda folder: refused and no folder (92.976099ms)\n✔ queue writes status.md (625.30987ms)\n✔ record lines only with cswap (1425.995612ms)\n✔ a record line has no path and a 16-hex project hash (447.354982ms)\n✔ a bad state.json folds the journal in memory (83.884499ms)\n✔ name an agent (471.721555ms)\n✔ two attempts give two blocks (119.121893ms)\n✔ no agent event (122.646109ms)\n✔ no copy (116.467644ms)\n✔ no git repository: commits not measured (85.928919ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (706.493854ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4678.122591\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "scripts/lib/status.mjs",
+    "scripts/status.mjs",
+    "tests/fixtures/status-agent/audit.jsonl",
+    "tests/fixtures/status-agent/expected.txt",
+    "tests/fixtures/status-agent/index.json",
+    "tests/fixtures/status-agent/journal.jsonl",
+    "tests/status.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0. The RUN covers every contract item and every named test: the three name forms give equal text, an unknown name exits 1, and it handles multiple attempts, no agent event, no copy, no git repository, and the T7 join test. Only the allowed files change. Differences from the KEY are minor: it reads the trace index.json if present, and with no queue yet it returns the 'no queue yet' notice before the --agent lookup."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 133276,
+      "usd": 0.7329,
+      "wall_s": 436,
+      "usd_high_haiku_over_100k": 1.02638
+    },
+    "judge": {
+      "weighted_tokens": 20142,
+      "usd": 0.12558,
+      "wall_s": 7.8
+    }
+  }
+}

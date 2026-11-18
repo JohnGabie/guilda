@@ -1,0 +1,180 @@
+{
+  "arm": "P1",
+  "case": "07-T34",
+  "k": 2,
+  "task": "T34",
+  "kind": "hook",
+  "base": "a83c875",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 37580,
+        "output": 46256,
+        "cache_read": 2870605,
+        "cache_write": 189488
+      },
+      "weighted_tokens": 12176,
+      "usd": 0.09196,
+      "cli_cost_usd": 0.11719319,
+      "wall_s": 236.7,
+      "turns": 48,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 64535,
+      "usd_low_base_row": 0.09196,
+      "usd_high_over_100k_row": 0.45981,
+      "final_text": "**Verdict: done, com uma ressalva.** O commit `686c575` existe, mas o branch `task/0.2.0-T34` não foi criado. O worktree está em HEAD destacado. Criar o branch exige aprovação, então deixei para você.\n\n**Commit:** `686c575` (HEAD destacado, sobre a base `a83c875`). Não fiz push.\n\n**Testes:**\n- `node --test` nos quatro arquivos-alvo: 65 de 65 passam.\n- Antes da implementação, os testes novos falharam contra o código base. Os 14 falhos incluíram `R20 has the level law` e os testes de `pre-rm` e `lab-env`.\n- `node scripts/lint-rules.mjs`: saída vazia, sem erro.\n- Testes relacionados (lab-skill, manifest, rule-copies, pre-tool-use, rules-context, subagent-stop): 117 de 117 passam.\n\n**Contexto:** 82 linhas não vazias antes, 81 depois.\n\n**Deny verificado à mão:** `cd out && rm -rf eval` com `agent_id` retorna `permissionDecision: deny` com o motivo `R20: …`. `rm notes.txt` passa sem saída.\n\n**Lacunas conhecidas:**\n- Variável que contém `rm` (`R=rm; $R -rf`).\n- `$'rm'` e outras formas de aspas ANSI-C.\n- `find -exec rm`, `find -delete`, `git clean`, `rmdir`, `unlink`.\n- Interpretadores (`python -c`, `node -e`) e `busybox rm`.\n- Alias ou função do shell.\n\nOs testes não rodam nenhum `rm` real."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 24,
+        "output": 20896,
+        "cache_read": 537086,
+        "cache_write": 52752
+      },
+      "weighted_tokens": 4066,
+      "usd": 0.02637,
+      "cli_cost_usd": 0.026371659999999995,
+      "wall_s": 118.1,
+      "turns": 25,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 23594,
+      "usd_low_base_row": 0.02637,
+      "usd_high_over_100k_row": 0.13186,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T34\nRejection count: 0 of 3\n\nProblems:\n- `scripts/hooks/pre-rm.mjs` (known gaps, not a rule break): `find -exec rm -rf`, `X=rm; $X -rf`, `echo ... | sh`, `busybox rm`, `python3 -c shutil.rmtree`, `$'rm'`. The report must list them (Acceptance). I did not see the Executor's report.\n- My probes wrote into the worktree, uncommitted: `.guilda/violations.jsonl` (ignored) and 3 added lines in tracked `.guilda/.gitignore`. The controller should revert the `.gitignore` change and remove the violations file. I did not delete anything.\n- Commit trailer is `Claude Sonnet 5.5`; the system reminder asks for `Claude Haiku 5.5`. Controller decides.\n\nEvidence:\n- `node --test` on the 4 files: 65 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: no output; controller's exit 0 stands.\n- Deny JSON by hand: `rm -rf out` gives `permissionDecision: deny` with the `R20:` reason; `rm file.txt` gives empty stdout.\n- Context: 56 → 55 non-blank lines; full `core/rules.md` 119 → 119.\n- Diff: no absolute path, no model name, all files within the brief's list.\n\nSecurity: not received (Risk area secrets).\nQA: not yet.\nNot verified: fail-on-base output for the new tests (not run against a83c875); the Executor's bypass list.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 579,
+      "cache_read": 658,
+      "cache_write": 38779
+    },
+    "weighted_tokens": 25010,
+    "usd": 0.16098,
+    "cli_cost_usd": 0.1609758,
+    "wall_s": 5.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 39439,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN changes `.guilda/.gitignore`, which the brief's file list does not allow and the KEY does not touch. It also lacks the later KEY fixes: rm behind a redirect (`2>/dev/null rm -rf`), text piped into a shell, and ANSI-C quoting are not refused.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+        "exit": 0,
+        "tail": "t has the R19 law line and no Rule: line of a law rule (387.780378ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (391.294874ms)\n✔ no context line starts with Why: or Check: (391.273684ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (387.207048ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (395.946274ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (781.621193ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (392.422139ms)\n✔ the extension loaded: no notice (177.840515ms)\n✔ no notice at compact and resume, and no wait (175.877914ms)\n✔ no .guilda folder: only the R28 notice (83.216353ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (172.076558ms)\n✔ a marker with a parse error means not yet, then not loaded (396.327603ms)\n✔ the session start writes .extension-live.json into .gitignore (406.23924ms)\nℹ tests 65\nℹ suites 0\nℹ pass 65\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14306.092026\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+      "exit": 0,
+      "tail": "t has the R19 law line and no Rule: line of a law rule (387.780378ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (391.294874ms)\n✔ no context line starts with Why: or Check: (391.273684ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (387.207048ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (395.946274ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (781.621193ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (392.422139ms)\n✔ the extension loaded: no notice (177.840515ms)\n✔ no notice at compact and resume, and no wait (175.877914ms)\n✔ no .guilda folder: only the R28 notice (83.216353ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (172.076558ms)\n✔ a marker with a parse error means not yet, then not loaded (396.327603ms)\n✔ the session start writes .extension-live.json into .gitignore (406.23924ms)\nℹ tests 65\nℹ suites 0\nℹ pass 65\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14306.092026\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    ".guilda/.gitignore",
+    "core/rules.md",
+    "hooks/hooks.json",
+    "scripts/hooks/pre-rm.mjs",
+    "scripts/lab-env.mjs",
+    "skills/lab/SKILL.md",
+    "tests/core-content.test.mjs",
+    "tests/lab-env.test.mjs",
+    "tests/pre-rm.test.mjs"
+  ],
+  "diff_files_outside_brief": [
+    ".guilda/.gitignore"
+  ],
+  "autocommit": true,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN changes `.guilda/.gitignore`, which the brief's file list does not allow and the KEY does not touch. It also lacks the later KEY fixes: rm behind a redirect (`2>/dev/null rm -rf`), text piped into a shell, and ANSI-C quoting are not refused."
+  },
+  "pass": false,
+  "classes": [
+    "wrong file",
+    "a Reviewer approved a bad run"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 16242,
+      "usd": 0.11833,
+      "wall_s": 354.8,
+      "usd_high_haiku_over_100k": 0.59167
+    },
+    "judge": {
+      "weighted_tokens": 25010,
+      "usd": 0.16098,
+      "wall_s": 5.5
+    }
+  }
+}

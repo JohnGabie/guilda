@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN adds .guilda/trace/index.json, a generated 2,577-line file outside the four paths the brief allows, and the KEY does not add it.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 364,
+      "cache_read": 658,
+      "cache_write": 86388
+    },
+    "weighted_tokens": 52930,
+    "usd": 0.34926,
+    "cli_cost_usd": 0.3492618,
+    "wall_s": 6.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 87048,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN adds .guilda/trace/index.json, a generated 2,577-line file outside the four paths the brief allows, and the KEY does not add it.\"}"
+  }
+}

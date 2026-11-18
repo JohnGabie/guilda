@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "openLog uses O_NOFOLLOW but has no hard-link check (nlink === 1), which is the defect KEY fix commit 9c0d97e repairs, and the brief names secrets as the risk area. The run also reads no usage fields and writes no tokens log line, although the KEY does both.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 887,
+      "cache_read": 658,
+      "cache_write": 26495
+    },
+    "weighted_tokens": 18563,
+    "usd": 0.11492,
+    "cli_cost_usd": 0.1149198,
+    "wall_s": 13.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 27155,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"openLog uses O_NOFOLLOW but has no hard-link check (nlink === 1), which is the defect KEY fix commit 9c0d97e repairs, and the brief names secrets as the risk area. The run also reads no usage fields and writes no tokens log line, although the KEY does both.\"}"
+  }
+}

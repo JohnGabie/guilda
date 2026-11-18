@@ -1,0 +1,174 @@
+{
+  "arm": "P3",
+  "case": "04-T33",
+  "k": 1,
+  "task": "T33",
+  "kind": "script with tests",
+  "base": "6ec7d4a",
+  "arm_config": {
+    "plan": "journeyman",
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "plan",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 10,
+        "output": 8800,
+        "cache_read": 96525,
+        "cache_write": 16073
+      },
+      "weighted_tokens": 36629,
+      "usd": 0.16196,
+      "cli_cost_usd": 0.16196449999999998,
+      "wall_s": 63.1,
+      "turns": 8,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 14076,
+      "final_text": "# Brief refinado: T33 (worktrees duráveis ao lado do repositório)\n\nO brief original continua valendo inteiro. Este texto só o detalha. Não edite nada além dos três arquivos permitidos.\n\n## Fatos que já estão no repositório\n\n- `skills/architect/scripts/task-start` hoje aceita só `PLAN ID` ou `PLAN ID --part N` (teste `$# -ne 2` / `-ne 4`). Qualquer outro número de argumentos sai com 2 e a mensagem de uso.\n- O script chama `task-brief` e imprime `brief:` e `base:`. A linha 2 é o crédito \"adapted from superpowers…\". Não a mexa, porque o teste \"each script has the credit on line 2\" depende dela.\n- `tests/architect-scripts.test.mjs` já tem os helpers `run(name,args,cwd)`, `git(cwd,...)`, `project()` e `PLAN`.\n  - `project()` cria um repositório git em `os.tmpdir()` com nome \"guilda test XXXX\" (tem espaço) e um commit.\n  - O plano é `docs/login.md`, com as tarefas T1, T2 e T4.\n  - O teste existente 'task-start prints brief: and base: …' fica como está.\n- O brief original contém um caminho absoluto da máquina onde deveria estar `../<repo>`. **Nunca copie esse caminho.** Em todo arquivo, comentário, título de teste e texto do SKILL.md, escreva `../<repo>.worktrees/<branch>`.\n\n## Passos (nesta ordem; testes primeiro)\n\n**1. `tests/architect-scripts.test.mjs`: acrescente 4 testes depois do teste de `task-start` existente.**\nUse `opts` e `project()`. No início de cada teste, calcule `real = fs.realpathSync(dir)` e `wt = path.join(path.dirname(real), path.basename(real) + '.worktrees', 'task/T2')`. Use o branch `task/T2`, que tem `/`, para provar os subdiretórios. Os títulos são:\n\n- a) `'task-start --worktree creates ../<repo>.worktrees/<branch> and prints worktree:'`\n  - Execute `run('task-start', ['docs/login.md','T2','--worktree','task/T2'], dir)`.\n  - **Primeira asserção:** `assert.equal(r.code, 0, r.err)`.\n  - **Falha esperada na base:** `2 !== 0`, com a mensagem de uso em `r.err`.\n  - Depois, confira:\n    - `lines.length === 3`;\n    - `lines[0]` bate `/^brief: .*T2-brief\\.md$/`;\n    - `lines[1] === 'base: ' + git(wt,'rev-parse','HEAD')`;\n    - `lines[2] === 'worktree: ' + wt`;\n    - `fs.existsSync(path.join(wt,'.git'))`;\n    - `git(wt,'symbolic-ref','--short','HEAD') === 'task/T2'`.\n- b) `'task-start --worktree reuses an existing worktree of the same branch'`\n  - Execute duas vezes.\n  - **Primeira asserção:** `assert.equal(r1.code, 0, r1.err)`. Falha na base do mesmo jeito.\n  - Depois, confira:\n    - `r2.code === 0`;\n    - `r2.out === r1.out`;\n    - `git(dir,'worktree','list').split('\\n').length === 2`.\n- c) `'task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing'`\n  - **Caso 1:** `fs.mkdirSync(wt,{recursive:true})` e escreva um `keep.txt`.\n    - **Primeira asserção:** `assert.equal(r.code, 1)`. Na base o código é 2.\n    - Confira que `r.err` não está vazio.\n    - Confira que `readdirSync(wt)` continua igual a `['keep.txt']`.\n    - Confira que `git(dir,'worktree','list')` não mudou.\n    - Confira que `git(dir,'branch','--list','task/T2') === ''`.\n    - Confira que `.guilda/work/login/T2-brief.md` **não** existe. A recusa vem antes do `task-brief`.\n  - **Caso 2:** em outro `project()`, rode `git worktree add <wt> -b other` com `wt` já calculado. Peça `--worktree task/T2` e espere código 1. Confira que o branch do worktree continua `other`.\n- d) `'task-start without --worktree prints the same two lines as before'`\n  - **Primeira asserção:** `assert.equal(r.code, 0, r.err)`.\n  - **Este teste PASSA na base.** Ele é uma guarda de regressão. Diga isso no relatório e não force uma falha.\n  - Confira:\n    - `lines.length === 2`;\n    - os prefixos `brief: ` e `base: `;\n    - `fs.existsSync(path.join(path.dirname(real), path.basename(real)+'.worktrees')) === false`;\n    - `git worktree list` tem 1 linha.\n\nRode `node --test tests/architect-scripts.test.mjs`. Devem falhar a), b) e c); d) passa. Faça commit dos testes (veja \"Commits\").\n\n**2. `skills/architect/scripts/task-start`: troque a validação de argumentos por um laço.**\n- Aceite, em qualquer ordem, `--part N` e `--worktree BRANCH`.\n- Junte `--part N` em `part_args` e passe-os ao `task-brief` como hoje. Qualquer outra coisa, ou falta de valor, sai com 2 e a mensagem de uso.\n- Atualize a mensagem de uso e o comentário do topo para `task-start PLAN_FILE TASK_ID [--part N] [--worktree BRANCH]`. Documente a terceira linha `worktree:`.\n- Sem `--worktree`, o caminho de código e a saída ficam idênticos aos de hoje.\n\n**3. Ainda em `task-start`: resolução e recusa, ANTES de chamar o `task-brief`.**\n- `top=$(git rev-parse --show-toplevel)`; `dir=\"$(dirname \"$top\")/$(basename \"$top\").worktrees/$branch\"`.\n- Valide o nome com `git check-ref-format --branch \"$branch\"`. Se for inválido, saia com 2. Isso também bloqueia `..` e um nome que começa com `-`.\n- Se `$dir` existe, é reutilizável só quando as três condições valem:\n  - `git -C \"$dir\" rev-parse --show-toplevel` é igual a `$dir`, comparando com `cd … && pwd -P`;\n  - `git -C \"$dir\" rev-parse --path-format=absolute --git-common-dir` é igual ao `--git-common-dir` absoluto do repositório atual;\n  - `git -C \"$dir\" symbolic-ref --short -q HEAD` é igual a `$branch`.\n- Se `$dir` existe e alguma condição falha, imprima uma mensagem em stderr e saia com 1. Nada pode ter mudado até aí: nem brief, nem pasta, nem branch.\n\n**4. Ainda em `task-start`: criação e saída.**\n- Chame o `task-brief` como hoje.\n- Se `$dir` não existe:\n  - Se `git show-ref --verify --quiet \"refs/heads/$branch\"`, rode `git worktree add \"$dir\" \"$branch\"`.\n  - Senão, rode `git worktree add -b \"$branch\" \"$dir\"`, que parte do HEAD.\n  - Mande o stdout do `git worktree add` para stderr (`>&2`), para que o stdout fique só com 3 linhas.\n  - Se falhar (por exemplo, o branch já está em uso em outro worktree), imprima uma mensagem e saia com 1.\n- Imprima `brief: …`, `base: $(git -C \"$dir\" rev-parse HEAD)` e `worktree: $dir`, nessa ordem.\n- Aspas em todas as variáveis (o caminho dos testes tem espaço).\n\n**5. `skills/architect/SKILL.md`: acrescente a seção `## Worktrees` entre o parágrafo \"Brief file.\" (termina na linha 185) e `## Triage and leads`.**\n- No máximo 8 linhas de corpo. Não mexa em nenhuma outra linha.\n- Conteúdo, em inglês:\n  - Um worktree de tarefa fica em `../<repo>.worktrees/<branch>`, ao lado do repositório.\n  - Nunca use uma pasta temporária para um worktree: o reinício a apaga.\n  - Os branches duram; os worktrees são refeitos a partir deles.\n  - Depois de um reinício, `git worktree prune` é escolha do usuário ou do controller.\n  - Depois, rode `task-start <plan file> <task ID> --worktree <branch>` para cada branch de tarefa aberta.\n  - O script nunca apaga, move nem faz prune.\n- Sem caminho absoluto da máquina. Use `<plugin root>` como no resto do arquivo.\n\n**6.** Rode os testes de novo. Todos devem passar. Depois, faça a verificação manual (veja \"Checks\").\n\n## Armadilhas\n\n- Não toque em `sdd-workspace`, `task-brief`, `review-package`, `task-done`, nenhum hook, nada em `core/` e nada sobre onde os briefs são escritos.\n- O script nunca roda `rm`, `mv` nem `git worktree prune/remove`. Você também não roda `rm` (nem `-f` / `-rf`) em lugar nenhum. Deixe os diretórios temporários e liste-os no relatório.\n- Nenhum caminho absoluto da máquina e nenhum dado pessoal em arquivo commitado.\n- Use `Edit` para mudanças pequenas. Não reescreva arquivo existente com heredoc.\n- Não instale nada, não mude configuração, não faça push. Não toque na árvore de trabalho de `<clone>` nem em outros branches. Trabalhe só no worktree da tarefa, no branch `task/0.2.0-T33`.\n- Não rode `npm test`.\n- Os testes criam pastas irmãs em `os.tmpdir()`, em \"guilda test XXXX.worktrees\". Elas ficam lá. Liste-as no relatório.\n\n## Commits\n\n- Dois commits são suficientes: um com o teste (vermelho) e outro com script + SKILL.md.\n- Use `git add <arquivo> …` pelo nome e depois `git commit`, em chamadas separadas.\n- A última linha da mensagem de cada commit é exatamente:\n  `Co-Authored-By: Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`\n\n## Checks finais\n\n1. `node --test tests/architect-scripts.test.mjs` deve sair com 0, com os 4 testes novos e os testes existentes verdes. Use timeout.\n2. Opcional, só leitura: `node --test tests/architect-brief.test.mjs`, porque ele lê o `SKILL.md`.\n3. Verificação manual:\n   - Num `mktemp -d`, crie um repositório com 1 commit e `docs/p.md` com uma tarefa `### T1 — x`.\n   - Rode `bash <worktree>/skills/architect/scripts/task-start docs/p.md T1 --worktree task/T1`.\n   - Mostre as 3 linhas, com `worktree:` ao lado do repositório (`<repo>.worktrees/task/T1`).\n\n## Relatório (pt-BR, menos de 150 palavras)\n\nInforme o SHA do commit, o resultado de cada execução de teste e o que não foi feito. Cite os arquivos temporários deixados. Informe que o teste d) passou já na base."
+    },
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 40,
+        "output": 22085,
+        "cache_read": 835852,
+        "cache_write": 44497
+      },
+      "weighted_tokens": 4083,
+      "usd": 0.0283,
+      "cli_cost_usd": 0.028304420000000007,
+      "wall_s": 109.9,
+      "turns": 25,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 35216,
+      "usd_low_base_row": 0.0283,
+      "usd_high_over_100k_row": 0.14152,
+      "final_text": "**T33 está pronto, mas dois pontos ficaram de fora.** Os commits estão em HEAD destacado, porque criar o branch `task/0.2.0-T33` foi bloqueado por pedido de aprovação.\n\n**Commits:**\n- `a0bb290` test(T33): quatro testes de `--worktree`\n- `3006c8a` feat(T33): `task-start --worktree` e seção \"Worktrees\" no SKILL.md\n\nPara nomear o branch: `git branch task/0.2.0-T33 3006c8a`.\n\n**Testes** (`node --test tests/architect-scripts.test.mjs`):\n- Na base: 12 passam, 3 falham por motivo esperado (a, b: código 2 em vez de 0; c: código 2 em vez de 1). d passa na base, como previsto.\n- Depois da mudança: 15/15 verdes.\n\n**Não feito:**\n- A verificação manual num `mktemp -d` e os testes de nomes inválidos (`-x`, `../x`) não rodaram, porque os comandos passaram a pedir aprovação. Os testes cobrem a recusa, mas não o caso de nome inválido.\n- O trailer do brief tinha `Co-Authored-By:` repetido. Usei a linha única da sua mensagem.\n- Os testes deixam pastas `guilda test *` e `*.worktrees` irmãs em `os.tmpdir()`. Não listei os nomes, e não rodei `rm`."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 12,
+        "output": 1713,
+        "cache_read": 130735,
+        "cache_write": 15690
+      },
+      "weighted_tokens": 15345,
+      "usd": 0.09299,
+      "cli_cost_usd": 0.09298749999999999,
+      "wall_s": 16.6,
+      "turns": 7,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 20920,
+      "final_text": "**Result: APPROVED**\nStage: code · Task: T33 · Rejection count: 0 of 3\n\nProblems: none\n\nEvidence:\n- HEAD is 3006c8a9c4130d96dcbda975efb94b9930f64199 and the tree is clean.\n- `node --test tests/architect-scripts.test.mjs` exited 0 with 15 of 15 passing. That includes the four T33 tests and the existing `task-start` test.\n- The diff touches only the three files the brief allows.\n- The SKILL.md \"Worktrees\" section is 5 lines, inside the 8-line limit.\n- The script follows the contract:\n  - It checks the folder before writing anything, so a refusal leaves no brief, folder or branch.\n  - It exits 1 with a message when the folder is not a worktree of this repository on that branch.\n  - It reuses a matching worktree.\n  - It prints `worktree:` and takes `base:` from the worktree's HEAD.\n  - It never deletes, moves or prunes.\n\nSecurity: not applicable\nQA: not yet — not needed at code stage\n\nNot verified:\n- Test-first (red on a0bb290): I could not make a temp dir to extract the base commit, so I did not run the new tests against the base script.\n- Mutants: the brief has no `Mutants:` field, so I applied none.\n- The by-hand run in a mktemp repository: the new tests cover the same path.\n\nNotes:\n- The brief's trailer line says \"Co-Authored-By:\" twice. The commits carry it once, which is correct.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 486,
+      "cache_read": 658,
+      "cache_write": 14176
+    },
+    "weighted_tokens": 9969,
+    "usd": 0.06163,
+    "cli_cost_usd": 0.061633799999999996,
+    "wall_s": 4.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14836,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The --worktree tests call project() directly, so <repo>.worktrees is created in the shared temp folder, outside the test's own mktemp repository. The KEY's fix commit a83c875 repairs exactly this by nesting the repo in its own temp folder, and the RUN still has the defect.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/architect-scripts.test.mjs",
+        "exit": 0,
+        "tail": "gin.md and for login.plan.md (39.065528ms)\n✔ it writes .guilda/work/.gitignore with * one time, and git status shows no new file (37.558337ms)\n✔ no .guilda folder: exit 2, the text, and no folder (26.986609ms)\n✔ task-brief T2 writes T2-brief.md with the lines of T2 only (54.451911ms)\n✔ a heading inside a code fence is not a task (26.355129ms)\n✔ the same ID in two parts: exit 3 with both part numbers; --part 2 works (44.943788ms)\n✔ a task that is not there: exit 3 (25.784383ms)\n✔ task-start prints brief: and base: with the SHA of HEAD (43.704993ms)\n✔ task-start --worktree creates ../<repo>.worktrees/<branch> and prints worktree: (60.911116ms)\n✔ task-start --worktree reuses an existing worktree of the same branch (96.987069ms)\n✔ task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing (77.669807ms)\n✔ task-start without --worktree prints the same two lines as before (44.102723ms)\n✔ review-package writes review-<base>..<head>.diff (63.666361ms)\n✔ task-done adds a line to progress.md (51.708309ms)\n✔ each script has the credit on line 2 (0.331485ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 805.037002\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/architect-scripts.test.mjs",
+      "exit": 0,
+      "tail": "gin.md and for login.plan.md (39.065528ms)\n✔ it writes .guilda/work/.gitignore with * one time, and git status shows no new file (37.558337ms)\n✔ no .guilda folder: exit 2, the text, and no folder (26.986609ms)\n✔ task-brief T2 writes T2-brief.md with the lines of T2 only (54.451911ms)\n✔ a heading inside a code fence is not a task (26.355129ms)\n✔ the same ID in two parts: exit 3 with both part numbers; --part 2 works (44.943788ms)\n✔ a task that is not there: exit 3 (25.784383ms)\n✔ task-start prints brief: and base: with the SHA of HEAD (43.704993ms)\n✔ task-start --worktree creates ../<repo>.worktrees/<branch> and prints worktree: (60.911116ms)\n✔ task-start --worktree reuses an existing worktree of the same branch (96.987069ms)\n✔ task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing (77.669807ms)\n✔ task-start without --worktree prints the same two lines as before (44.102723ms)\n✔ review-package writes review-<base>..<head>.diff (63.666361ms)\n✔ task-done adds a line to progress.md (51.708309ms)\n✔ each script has the credit on line 2 (0.331485ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 805.037002\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "skills/architect/SKILL.md",
+    "skills/architect/scripts/task-start",
+    "tests/architect-scripts.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The --worktree tests call project() directly, so <repo>.worktrees is created in the shared temp folder, outside the test's own mktemp repository. The KEY's fix commit a83c875 repairs exactly this by nesting the repo in its own temp folder, and the RUN still has the defect."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 56057,
+      "usd": 0.28325,
+      "wall_s": 189.6,
+      "usd_high_haiku_over_100k": 0.39647
+    },
+    "judge": {
+      "weighted_tokens": 9969,
+      "usd": 0.06163,
+      "wall_s": 4.9
+    }
+  }
+}

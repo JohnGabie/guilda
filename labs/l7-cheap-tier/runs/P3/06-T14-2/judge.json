@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The R32 check fails open in places the brief and KEY require it to refuse. A queue call with no --session passes when the input has no session_id, but the contract says deny. `rm -rf .guilda` and `rm .guilda/q*/lock` are not caught. Only the first queue call in a command is checked, and calls inside `sh -c` are not read.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1545,
+      "cache_read": 658,
+      "cache_write": 29421
+    },
+    "weighted_tokens": 22293,
+    "usd": 0.1332,
+    "cli_cost_usd": 0.13320379999999998,
+    "wall_s": 13.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30081,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The R32 check fails open in places the brief and KEY require it to refuse. A queue call with no --session passes when the input has no session_id, but the contract says deny. `rm -rf .guilda` and `rm .guilda/q*/lock` are not caught. Only the first queue call in a command is checked, and calls inside `sh -c` are not read.\"}"
+  }
+}

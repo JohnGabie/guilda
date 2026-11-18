@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN diff is empty, so none of the required changes exist: no AIG6 rule, no scripts/check-turn-budget.mjs, no tests, no README updates.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 74,
+      "cache_read": 658,
+      "cache_write": 8426
+    },
+    "weighted_tokens": 5283,
+    "usd": 0.03451,
+    "cli_cost_usd": 0.0345138,
+    "wall_s": 2.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 9086,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN diff is empty, so none of the required changes exist: no AIG6 rule, no scripts/check-turn-budget.mjs, no tests, no README updates.\"}"
+  }
+}

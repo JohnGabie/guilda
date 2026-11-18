@@ -1,0 +1,707 @@
+diff --git a/scripts/hooks/pre-tool-use.mjs b/scripts/hooks/pre-tool-use.mjs
+index 706810f..d0d78f0 100644
+--- a/scripts/hooks/pre-tool-use.mjs
++++ b/scripts/hooks/pre-tool-use.mjs
+@@ -3,13 +3,22 @@ import path from 'node:path';
+ import { spawnSync } from 'node:child_process';
+ import { projectState } from '../lib/project.mjs';
+ import { appendViolation } from '../lib/violations.mjs';
+-import { resolveProjectDir, runHookMain } from '../lib/hook-io.mjs';
++import { resolveProjectDir } from '../lib/hook-io.mjs';
+ import { scanText, globMatch } from '../lib/scan.mjs';
+ import { findGitCommits, parseAddedLines, resolveDir } from '../lib/git-command.mjs';
+ import { findCreatedFiles } from '../lib/shell-writes.mjs';
++import { queueFileWrites, queueScriptCall, queueFileMatches } from '../lib/queue-guard.mjs';
+ 
+ const PLANS_DIR = ['docs', 'superpowers', 'plans'];
+ const PLAN_SUFFIX = '.plan.md';
++// R32 (section 3a): the reason that the hook gives, and the action of the record. A record holds no command text.
++const R32 = {
++  file: { reason: 'R32: a queue file is changed only by the queue script, never by hand', action: 'queue file written by hand refused' },
++  agent: { reason: 'R32: a subagent cannot call the queue script; only the writer role can', action: 'queue script call from a subagent refused' },
++  noSession: { reason: 'R32: no --session', action: 'queue script call with no --session refused' },
++  session: { reason: 'R32: --session is not this session', action: 'queue script call with another session refused' },
++  input: { reason: 'R32: cannot read the hook input', action: 'hook input that cannot be read refused' },
++};
+ const R4_PROBLEMS = {
+   plans: {
+     action: 'new file refused in docs/superpowers/plans',
+@@ -146,19 +155,64 @@ function commandPlanProblem(projectDir, command, startCwd) {
+   return null;
+ }
+ 
+-await runHookMain(async (input) => {
+-  const projectDir = resolveProjectDir(input);
++/** The R32 refusal of a Bash command, or null. A write of a queue file comes first, then a queue script call. */
++function bashRefusal(input, projectDir, command, startCwd) {
++  if (queueFileWrites(command, startCwd, projectDir).length > 0) return R32.file;
++  const call = queueScriptCall(command, startCwd);
++  if (!call) return null;
++  if (input.agent_id !== undefined && input.agent_id !== null && input.agent_id !== '') return R32.agent;
++  // With no session_id the hook cannot compare, so it does not read --session (the fallback of section 3a).
++  if (typeof input.session_id !== 'string' || input.session_id === '') return null;
++  if (call.session === null) return R32.noSession;
++  if (call.session !== input.session_id) return R32.session;
++  return null;
++}
++
++/** The R32 refusal of a file that a Write or an Edit changes, or null. A relative path is read from the project and from the call cwd. */
++function fileRefusal(projectDir, input, filePath) {
++  if (typeof filePath !== 'string' || filePath === '') return null;
++  const cwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : projectDir;
++  const hit = [projectDir, cwd].some(
++    (base) => queueFileMatches(projectDir, path.resolve(base, filePath.replace(/\\/g, '/'))).length > 0,
++  );
++  return hit ? R32.file : null;
++}
++
++/** The hook input as an object, or null when the text is not a JSON object. X9: the R32 law then fails closed. */
++function parseInput(text) {
++  try {
++    const value = JSON.parse(text);
++    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
++  } catch {
++    return null;
++  }
++}
++
++/** The hook body. `input` is null when the hook input cannot be read. */
++async function check(input) {
++  const projectDir = resolveProjectDir(input ?? {});
+   // A broken project layer runs the laws with the safe defaults (D40). Only a project with no .guilda folder is skipped.
+   const project = projectState(projectDir);
+   if (project.state === 'none') return 0;
+ 
+-  const toolInput = input.tool_input || {};
+   const record = (rule, action) =>
+     appendViolation(projectDir, { rule, level: 'law', source: 'pre-tool-use', action });
++  if (input === null) {
++    record('R32', R32.input.action);
++    deny(R32.input.reason);
++    return 0;
++  }
++  const toolInput = input.tool_input || {};
+ 
+   if (input.tool_name === 'Bash') {
+     const command = typeof toolInput.command === 'string' ? toolInput.command : '';
+     const startCwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : projectDir;
++    const refusal = bashRefusal(input, projectDir, command, startCwd);
++    if (refusal) {
++      record('R32', refusal.action);
++      deny(refusal.reason);
++      return 0;
++    }
+     // R4 runs first: a command with no git commit returns early below.
+     const planProblem = commandPlanProblem(projectDir, command, startCwd);
+     if (planProblem) {
+@@ -187,6 +241,12 @@ await runHookMain(async (input) => {
+ 
+   if (input.tool_name === 'Write' || input.tool_name === 'Edit') {
+     const filePath = typeof toolInput.file_path === 'string' ? toolInput.file_path : '';
++    const refusal = fileRefusal(projectDir, input, filePath);
++    if (refusal) {
++      record('R32', refusal.action);
++      deny(refusal.reason);
++      return 0;
++    }
+     const problem = filePath ? planFileProblem(projectDir, path.resolve(projectDir, filePath.replace(/\\/g, '/'))) : null;
+     if (problem) {
+       record('R4', R4_PROBLEMS[problem].action);
+@@ -194,4 +254,16 @@ await runHookMain(async (input) => {
+     }
+   }
+   return 0;
+-});
++}
++
++// The same error handling as runHookMain (hook-io.mjs), but the raw text is parsed here: runHookMain turns an input
++// that is not JSON into {}, and R32 must refuse such an input (X9).
++try {
++  process.stdin.setEncoding('utf8');
++  let text = '';
++  for await (const chunk of process.stdin) text += chunk;
++  process.exitCode = await check(parseInput(text));
++} catch (err) {
++  process.stderr.write(`guilda: ${String((err && err.message) || 'hook failed').split('\n')[0]}\n`);
++  process.exitCode = 0;
++}
+diff --git a/scripts/lib/queue-guard.mjs b/scripts/lib/queue-guard.mjs
+new file mode 100644
+index 0000000..1447126
+--- /dev/null
++++ b/scripts/lib/queue-guard.mjs
+@@ -0,0 +1,281 @@
++// R32 (spec 0.3.0, section 3a): the queue files, and the calls of the queue script. This is a small reader of the common
++// forms, not a shell parser. A command that it cannot parse fails closed only when it names a queue file. A path from a
++// variable passes: that is the stated limit of the rule.
++import fs from 'node:fs';
++import path from 'node:path';
++import { splitCommands, stripPrefix, isVariable, resolveDir } from './git-command.mjs';
++import { findCreatedFiles } from './shell-writes.mjs';
++
++export const QUEUE_FILES = ['journal.jsonl', 'state.json', 'lock', 'writer.json'];
++// The options of scripts/queue.mjs that take a value. The reader reads the arguments in the same order as that script.
++const VALUE_FLAGS = ['--session', '--now', '--slots', '--part', '--title', '--deps', '--role', '--tool', '--tier', '--brief', '--base'];
++// The script path of a queue call, once it is resolved: its folder is scripts, and its name is queue.mjs.
++const QUEUE_SCRIPT = /(?:^|[\\/])scripts[\\/]queue\.mjs$/;
++const NODE = /^node(?:\.exe)?$/;
++// The programs that run another command: the verb of that command is read behind them.
++const WRAPPERS = new Set(['env', 'nohup', 'sudo', 'exec', 'nice', 'time', 'timeout', 'xargs', 'command']);
++// The programs that create or remove a file by their operands.
++const VERBS = new Set(['rm', 'unlink', 'mv', 'cp', 'tee', 'touch']);
++const FOLDER_NAMED = /\.guilda[\\/]queue/;
++const MAX_DEPTH = 8;
++
++const queueDirOf = (projectDir) => path.join(projectDir, '.guilda', 'queue');
++
++/** The operands of a command: the words that are not options. After `--`, each word counts. */
++function operands(args) {
++  const out = [];
++  let options = true;
++  for (const arg of args) {
++    if (options && arg === '--') options = false;
++    else if (!options || !arg.startsWith('-') || arg === '-') out.push(arg);
++  }
++  return out;
++}
++
++/** True when a quote is still open at the end of the text. Such text is not parsed. */
++function hasOpenQuote(command) {
++  let quote = null;
++  for (let i = 0; i < command.length; i += 1) {
++    const ch = command[i];
++    if (quote === "'") {
++      if (ch === "'") quote = null;
++    } else if (quote === '"') {
++      if (ch === '\\') i += 1;
++      else if (ch === '"') quote = null;
++    } else if (ch === '\\') {
++      i += 1;
++    } else if (ch === "'" || ch === '"') {
++      quote = ch;
++    }
++  }
++  return quote !== null;
++}
++
++/** The words that are not redirections: a redirection operator and its target are left out. */
++function plainWords(words) {
++  const out = [];
++  for (let i = 0; i < words.length; i += 1) {
++    const word = words[i];
++    if (!/[<>]/.test(word)) out.push(word);
++    else if (/^\d*[<>&]+$/.test(word)) i += 1;
++  }
++  return out;
++}
++
++/** The words from the verb on, when the command starts with a wrapper such as env, sudo or xargs. */
++function unwrap(words) {
++  if (!WRAPPERS.has(path.basename(words[0]))) return words;
++  const at = words.findIndex((w, i) => i > 0 && VERBS.has(path.basename(w)));
++  return at > 0 ? words.slice(at) : words;
++}
++
++/** True when the path is a folder. A missing path is not a folder. */
++function isFolder(cwd, target) {
++  try {
++    return fs.statSync(resolveDir(cwd, target)).isDirectory();
++  } catch {
++    return false;
++  }
++}
++
++/** The files that cp or mv creates: the last operand, or the folder plus the base name of each source. */
++function copyTargets(names, cwd) {
++  if (names.length < 2) return [];
++  const dest = names[names.length - 1];
++  if (!isFolder(cwd, dest)) return [dest];
++  return names.slice(0, -1).map((source) => path.join(dest, path.basename(source)));
++}
++
++/**
++ * The files that a command creates or removes behind a wrapper, or by a verb of its own: rm and unlink remove their
++ * operands, mv removes its sources and creates its target, and cp, tee and touch create their targets. A redirection
++ * is read by findCreatedFiles. Returns [{ path, cwd }].
++ */
++function verbFiles(command, startCwd) {
++  const found = [];
++  let cwd = startCwd;
++  for (const words of splitCommands(command)) {
++    const { rest } = stripPrefix(words);
++    if (rest.length === 0) continue;
++    const call = unwrap(rest);
++    const name = path.basename(call[0]);
++    if (name === 'cd' || name === 'pushd') {
++      const target = rest.slice(1).find((w) => !w.startsWith('-'));
++      if (target !== undefined && !isVariable(target)) cwd = resolveDir(cwd, target);
++      continue;
++    }
++    if (!VERBS.has(name)) continue;
++    const names = operands(plainWords(call.slice(1)));
++    let files = names;
++    if (name === 'mv') files = [...names.slice(0, -1), ...copyTargets(names, cwd)];
++    else if (name === 'cp') files = copyTargets(names, cwd);
++    for (const file of files) {
++      if (file !== '' && !isVariable(file)) found.push({ path: file, cwd });
++    }
++  }
++  return found;
++}
++
++/** The real path of a file, or of its folder plus its name when the file does not exist yet. */
++function realPath(file) {
++  try {
++    return fs.realpathSync(file);
++  } catch {
++    // The file does not exist yet.
++  }
++  try {
++    return path.join(fs.realpathSync(path.dirname(file)), path.basename(file));
++  } catch {
++    return file;
++  }
++}
++
++/** A regular expression for a path with the glob forms of bash: `*`, `?`, `[...]` and `{a,b}`. */
++function globRegExp(pattern) {
++  let re = '';
++  let braces = 0;
++  for (let i = 0; i < pattern.length; i += 1) {
++    const ch = pattern[i];
++    if (ch === '*') re += '[^/]*';
++    else if (ch === '?') re += '[^/]';
++    else if (ch === '[' && pattern.indexOf(']', i + 1) > i + 1) {
++      re += '[^/]';
++      i = pattern.indexOf(']', i + 1);
++    } else if (ch === '{') {
++      braces += 1;
++      re += '(?:';
++    } else if (ch === '}' && braces > 0) {
++      braces -= 1;
++      re += ')';
++    } else if (ch === ',' && braces > 0) re += '|';
++    else re += ch.replace(/[.+^$(){}|[\]\\]/g, '\\$&');
++  }
++  return new RegExp(`^${re}$`);
++}
++
++/**
++ * The queue files that an absolute path names: the path itself, a path that a symbolic link leads to, or each queue
++ * file that a glob or a brace matches. A path to the queue folder names all of them.
++ */
++export function queueFileMatches(projectDir, absPath) {
++  const dir = queueDirOf(projectDir);
++  const names = QUEUE_FILES.map((name) => path.join(dir, name));
++  if (absPath === dir) return names;
++  if (/[*?[{]/.test(absPath)) {
++    let re;
++    try {
++      re = globRegExp(absPath);
++    } catch {
++      return names;
++    }
++    return names.filter((file) => re.test(file));
++  }
++  const target = realPath(absPath);
++  return names.filter((file) => file === absPath || realPath(file) === target);
++}
++
++/**
++ * The queue files that an unparseable command names: each file name that it contains. When it names only the folder,
++ * all of them.
++ */
++function namedQueueFiles(command, projectDir) {
++  const dir = queueDirOf(projectDir);
++  const named = QUEUE_FILES.filter((name) => {
++    const escaped = name.replace('.', '\\.');
++    return new RegExp(`(?<![\\w.-])${escaped}(?![\\w.-])`).test(command);
++  });
++  if (named.length === 0 && FOLDER_NAMED.test(command)) named.push(...QUEUE_FILES);
++  return named.map((name) => path.join(dir, name));
++}
++
++/**
++ * The queue files that a Bash command writes or removes: a redirection, tee, cp, mv, touch, rm and unlink, and the
++ * sources of mv. `cwd` is the directory of the command. A command that cannot be parsed returns the queue files that
++ * it names, so it fails closed.
++ */
++export function queueFileWrites(command, cwd, projectDir, depth = 0) {
++  if (typeof command !== 'string' || command === '' || depth > MAX_DEPTH) return [];
++  if (hasOpenQuote(command)) return namedQueueFiles(command, projectDir);
++  const found = new Set();
++  for (const entry of [...findCreatedFiles(command, cwd), ...verbFiles(command, cwd)]) {
++    for (const file of queueFileMatches(projectDir, resolveDir(entry.cwd, entry.path))) found.add(file);
++  }
++  // A shell string, such as sh -c 'cat > .guilda/queue/lock', is read as a command of its own.
++  for (const words of splitCommands(command)) {
++    for (const word of words) {
++      if (!/\s|[;&|()<>]/.test(word) || !/journal\.jsonl|state\.json|writer\.json|lock|\.guilda[\\/]queue/.test(word)) continue;
++      for (const file of queueFileWrites(word, cwd, projectDir, depth + 1)) found.add(file);
++    }
++  }
++  return [...found];
++}
++
++/** The value of the last --session, read the way scripts/queue.mjs reads its arguments. Null when there is none. */
++function sessionArg(args) {
++  let session = null;
++  for (let i = 0; i < args.length; i += 1) {
++    if (args[i] === '--session') {
++      session = args[i + 1] ?? null;
++      i += 1;
++    } else if (VALUE_FLAGS.includes(args[i])) {
++      i += 1;
++    }
++  }
++  return session;
++}
++
++/**
++ * True when a word names the queue script from the folder `cwd`. The path is resolved, so a dot or a double slash
++ * does not hide it. A variable in the path, or an unknown folder (null), counts as the queue script: it fails closed.
++ */
++function isQueueScript(word, cwd) {
++  if (path.basename(word) !== 'queue.mjs') return false;
++  if (cwd === null || isVariable(word)) return true;
++  return QUEUE_SCRIPT.test(path.resolve(cwd, word));
++}
++
++/** The folder that a cd moves to, or null when the target cannot be read here (a variable, or no target). */
++function cdTarget(cwd, target) {
++  if (target === undefined || isVariable(target)) return null;
++  if (cwd === null && !path.isAbsolute(target) && !target.startsWith('~')) return null;
++  return resolveDir(cwd ?? path.sep, target);
++}
++
++/** The queue script call in one simple command: node, then the queue script run from `cwd`. */
++function callIn(words, cwd, depth) {
++  const { rest } = stripPrefix(words);
++  const node = rest.findIndex((w) => NODE.test(path.basename(w)));
++  if (node >= 0) {
++    const script = rest.findIndex((w, i) => i > node && isQueueScript(w, cwd));
++    if (script > node) return { session: sessionArg(rest.slice(script + 1)) };
++  }
++  // A shell string, such as sh -c "cd scripts && node queue.mjs ...", is read as a command of its own.
++  for (const word of rest) {
++    if (!/\s|[;&|()]/.test(word) || !/queue\.mjs/.test(word)) continue;
++    const inner = queueScriptCall(word, cwd, depth + 1);
++    if (inner) return inner;
++  }
++  return null;
++}
++
++/**
++ * The queue script call in a Bash command: { session } with the value of --session (null when there is none), or null
++ * when the command calls no queue script. `startCwd` is the folder of the command; a cd in the command moves it. A call
++ * of another script, such as scripts/signal.mjs, is not a queue call.
++ */
++export function queueScriptCall(command, startCwd = null, depth = 0) {
++  if (typeof command !== 'string' || depth > MAX_DEPTH) return null;
++  let cwd = startCwd ?? path.sep;
++  for (const words of splitCommands(command)) {
++    const { rest } = stripPrefix(words);
++    if (rest.length === 0) continue;
++    const name = path.basename(rest[0]);
++    if (name === 'cd' || name === 'pushd') {
++      cwd = cdTarget(cwd, rest.slice(1).find((w) => !w.startsWith('-')));
++      continue;
++    }
++    const call = callIn(rest, cwd, depth);
++    if (call) return call;
++  }
++  return null;
++}
+diff --git a/tests/pre-tool-use.test.mjs b/tests/pre-tool-use.test.mjs
+index 8f3c441..8e52da6 100644
+--- a/tests/pre-tool-use.test.mjs
++++ b/tests/pre-tool-use.test.mjs
+@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import { spawnSync } from 'node:child_process';
+-import { tempProject, runHook, MINIMAL_CONFIG } from './helpers.mjs';
++import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT } from './helpers.mjs';
+ 
+ const SCRIPT = 'scripts/hooks/pre-tool-use.mjs';
+ // Fake secrets are built in code so this file holds no literal token.
+@@ -638,3 +638,166 @@ test('S46: a quoted > in a commit message or an echo passes with no R4 record',
+   }
+   assert.equal(violations(dir).length, 0);
+ });
++
++// S16: R32 refuses a hand edit of the queue files and a queue script call from a subagent or with a wrong session.
++const SESSION_ID = 's1';
++const queueProject = (opts = {}) => {
++  const dir = tempProject({ config: MINIMAL_CONFIG, git: true, ...opts });
++  fs.mkdirSync(path.join(dir, '.guilda', 'queue'), { recursive: true });
++  return dir;
++};
++const sessionOf = { hook_event_name: 'PreToolUse', session_id: SESSION_ID };
++const writePayload = (dir, tool, file_path) => ({
++  hook_event_name: 'PreToolUse',
++  tool_name: tool,
++  tool_input: { file_path },
++  cwd: dir,
++});
++const bashPayload = (dir, command, extra = {}) => ({
++  hook_event_name: 'PreToolUse',
++  tool_name: 'Bash',
++  tool_input: { command },
++  cwd: dir,
++  ...extra,
++});
++const sendText = (dir, text) => {
++  const r = spawnSync(process.execPath, [path.join(REPO_ROOT, SCRIPT)], {
++    input: text,
++    encoding: 'utf8',
++    cwd: dir,
++    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: REPO_ROOT },
++  });
++  return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
++};
++const NO_SESSION = 'R32: no --session';
++const NOT_JSON = 'R32: cannot read the hook input';
++// Each case: [number, name, the hook input (or raw text), 'deny' | 'allow' | the exact deny text].
++const S16 = [
++  [1, 'Write of journal.jsonl with no agent_id', (d) => writePayload(d, 'Write', '.guilda/queue/journal.jsonl'), 'deny'],
++  [2, 'Edit of state.json', (d) => writePayload(d, 'Edit', '.guilda/queue/state.json'), 'deny'],
++  [3, 'echo >> journal.jsonl', (d) => bashPayload(d, 'echo x >> .guilda/queue/journal.jsonl'), 'deny'],
++  [4, 'rm lock', (d) => bashPayload(d, 'rm .guilda/queue/lock'), 'deny'],
++  [
++    5,
++    'queue sync from a subagent (agent_id a1)',
++    (d) => bashPayload(d, 'node scripts/queue.mjs . sync', { agent_id: 'a1' }),
++    'deny',
++  ],
++  [
++    6,
++    'queue sync --session s1 with session_id s1',
++    (d) => ({ ...bashPayload(d, 'node scripts/queue.mjs . sync --session s1'), ...sessionOf }),
++    'allow',
++  ],
++  [
++    7,
++    'signal started from a subagent',
++    (d) => bashPayload(d, 'node scripts/signal.mjs . started T1 1', { agent_id: 'a1' }),
++    'allow',
++  ],
++  [8, 'cat journal.jsonl', (d) => bashPayload(d, 'cat .guilda/queue/journal.jsonl'), 'allow'],
++  [
++    9,
++    'write through a variable',
++    (d) => bashPayload(d, 'P=.guilda/queue/journal.jsonl; echo x >> "$P"'),
++    'allow',
++  ],
++  [
++    10,
++    'queue sync --session s2 with session_id s1',
++    (d) => ({ ...bashPayload(d, 'node scripts/queue.mjs . sync --session s2'), ...sessionOf }),
++    'deny',
++  ],
++  [11, 'Write of writer.json', (d) => writePayload(d, 'Write', '.guilda/queue/writer.json'), 'deny'],
++  [12, 'a hook input that is not JSON', () => 'not json {', NOT_JSON],
++  [
++    13,
++    'queue sync with no --session, session_id s1',
++    (d) => ({ ...bashPayload(d, 'node scripts/queue.mjs . sync'), ...sessionOf }),
++    NO_SESSION,
++  ],
++];
++const s16Text = (input) => (typeof input === 'string' ? input : JSON.stringify(input));
++
++for (const [n, name, build, expected] of S16) {
++  test(`S16 case ${n}: ${name} -> ${expected === 'allow' ? 'passes' : expected === 'deny' ? 'refused with R32' : 'refused: ' + expected}`, () => {
++    const dir = queueProject();
++    const r = sendText(dir, s16Text(build(dir)));
++    assert.equal(r.code, 0);
++    if (expected === 'allow') {
++      assert.equal(r.stdout, '');
++      assert.equal(violations(dir).length, 0);
++      return;
++    }
++    const reason = assertDeny(r);
++    if (expected === 'deny') assert.match(reason, /^R32: /);
++    else assert.equal(reason, expected);
++  });
++}
++
++test('S16: each refusal adds one R32 record with no command text', () => {
++  const dir = queueProject();
++  let refused = 0;
++  for (const [, , build, expected] of S16) {
++    if (expected === 'allow') continue;
++    sendText(dir, s16Text(build(dir)));
++    refused += 1;
++    const v = violations(dir);
++    assert.equal(v.length, refused);
++    const last = v[v.length - 1];
++    assert.equal(last.rule, 'R32');
++    assert.equal(last.level, 'law');
++    assert.equal(last.source, 'pre-tool-use');
++    const line = JSON.stringify(last);
++    for (const word of ['sync', 'echo', 'rm ', 'journal', 'writer.json', 'state.json', '.guilda', 'scripts/', 'a1']) {
++      assert.equal(line.includes(word), false, `${word} in the record`);
++    }
++  }
++  assert.equal(refused, 9);
++});
++
++test('S16: no .guilda folder: nothing refused', () => {
++  const dir = tempProject({ git: true });
++  for (const [, , build] of S16) {
++    assertAllow(sendText(dir, s16Text(build(dir))));
++  }
++  assert.equal(fs.existsSync(path.join(dir, '.guilda')), false);
++});
++
++test('S16: the R4 and R19 checks still run in a project with a queue folder', () => {
++  const dir = queueProject();
++  assert.match(assertDeny(file(dir, 'Write', path.join(dir, 'docs', 'superpowers', 'plans', 'new.md'))), /^R4:/);
++  stage(dir, 'a.txt', GH);
++  assert.match(assertDeny(bash(dir, 'git commit -m x')), /^R19:/);
++  assert.deepEqual(
++    violations(dir).map((r) => r.rule),
++    ['R4', 'R19'],
++  );
++});
++
++// S16 wrappers and paths: the verb behind a wrapper, and a queue script path that a cd or a dot changes.
++const S16_MORE = [
++  ['env rm lock', 'env rm .guilda/queue/lock', 'deny'],
++  ['nohup rm lock', 'nohup rm .guilda/queue/lock', 'deny'],
++  ['sudo cp to lock', 'sudo cp x .guilda/queue/lock', 'deny'],
++  ['exec rm lock', 'exec rm .guilda/queue/lock', 'deny'],
++  ['xargs rm lock', 'xargs rm .guilda/queue/lock', 'deny'],
++  ['nice rm lock', 'nice -n 5 rm .guilda/queue/lock', 'deny'],
++  ['command rm lock', 'command rm .guilda/queue/lock', 'deny'],
++  ['time rm lock', 'time rm .guilda/queue/lock', 'deny'],
++  ['cd scripts, queue sync from a subagent', 'cd scripts && node queue.mjs . sync', 'deny', { agent_id: 'a1' }],
++  ['dot in the script path, from a subagent', 'node scripts/./queue.mjs . sync', 'deny', { agent_id: 'a1' }],
++  ['cd scripts, queue sync with the session', 'cd scripts && node queue.mjs . sync --session s1', 'allow'],
++];
++for (const [name, command, expected, extra] of S16_MORE) {
++  test(`S16 wrappers: ${name} -> ${expected === 'allow' ? 'passes' : 'refused with R32'}`, () => {
++    const dir = queueProject();
++    const r = sendText(dir, s16Text({ ...bashPayload(dir, command, extra), ...sessionOf }));
++    assert.equal(r.code, 0);
++    if (expected === 'allow') {
++      assert.equal(r.stdout, '');
++      return;
++    }
++    assert.match(assertDeny(r), /^R32: /);
++  });
++}
+diff --git a/tests/queue-guard.test.mjs b/tests/queue-guard.test.mjs
+new file mode 100644
+index 0000000..ff7ba20
+--- /dev/null
++++ b/tests/queue-guard.test.mjs
+@@ -0,0 +1,107 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { tempProject } from './helpers.mjs';
++import { queueFileWrites, queueScriptCall } from '../scripts/lib/queue-guard.mjs';
++
++/** A project with the queue folder of R32, in a mktemp directory only. */
++const queueProject = () => {
++  const dir = tempProject();
++  fs.mkdirSync(path.join(dir, '.guilda', 'queue', 'signals'), { recursive: true });
++  return dir;
++};
++const queued = (dir, name) => path.join(dir, '.guilda', 'queue', name);
++
++test('queueFileWrites finds each of the six forms', () => {
++  const d = queueProject();
++  const forms = [
++    ['a redirection', 'echo x > .guilda/queue/journal.jsonl', [queued(d, 'journal.jsonl')]],
++    ['tee', 'echo x | tee -a .guilda/queue/state.json', [queued(d, 'state.json')]],
++    ['cp', 'cp backup.json .guilda/queue/writer.json', [queued(d, 'writer.json')]],
++    ['mv', 'mv tmp.lock .guilda/queue/lock', [queued(d, 'lock')]],
++    ['touch', 'touch .guilda/queue/lock', [queued(d, 'lock')]],
++    ['rm', 'rm .guilda/queue/lock', [queued(d, 'lock')]],
++  ];
++  for (const [name, command, expected] of forms) {
++    assert.deepEqual(queueFileWrites(command, d, d), expected, name);
++  }
++});
++
++test('a read, a signal file and a path from a variable are not queue writes', () => {
++  const d = queueProject();
++  for (const command of [
++    'cat .guilda/queue/journal.jsonl',
++    'echo x > .guilda/queue/signals/agents/a1/dispatch.json',
++    'P=.guilda/queue/journal.jsonl; echo x >> "$P"',
++  ]) {
++    assert.deepEqual(queueFileWrites(command, d, d), [], command);
++  }
++});
++
++test('a command the reader cannot parse is a queue write only when it names a queue file', () => {
++  const d = queueProject();
++  assert.deepEqual(queueFileWrites('echo "open > .guilda/queue/journal.jsonl', d, d), [queued(d, 'journal.jsonl')]);
++  assert.deepEqual(queueFileWrites('echo "open > notes.txt', d, d), []);
++});
++
++test('a glob or a brace that names a queue file is a queue write', () => {
++  const d = queueProject();
++  assert.deepEqual(queueFileWrites('echo x > .guilda/queue/jour*', d, d), [queued(d, 'journal.jsonl')]);
++  assert.deepEqual(queueFileWrites('echo x > .guilda/queue/{journal,state}.jsonl', d, d), [
++    queued(d, 'journal.jsonl'),
++  ]);
++});
++
++test('queueScriptCall reads a quoted --session', () => {
++  assert.deepEqual(queueScriptCall('node scripts/queue.mjs . sync --session "s1"'), { session: 's1' });
++  assert.deepEqual(queueScriptCall("node scripts/queue.mjs . sync --session 's1'"), { session: 's1' });
++});
++
++test('queueScriptCall reports no --session as null', () => {
++  assert.deepEqual(queueScriptCall('node scripts/queue.mjs . sync'), { session: null });
++});
++
++test('a call of scripts/signal.mjs is not a queue call', () => {
++  assert.equal(queueScriptCall('node scripts/signal.mjs . started T1 1'), null);
++  assert.equal(queueScriptCall('echo scripts/queue.mjs'), null);
++  // A queue.mjs outside the scripts/ folder of the project is not the queue script (reaches the path check).
++  assert.equal(queueScriptCall('node scripts/sub/queue.mjs . sync --session s1'), null);
++});
++
++test('a queue call after another command is found', () => {
++  assert.deepEqual(queueScriptCall('cd sub && node scripts/queue.mjs . sync --session s1'), { session: 's1' });
++});
++
++test('queueFileWrites reads the verb behind each wrapper', () => {
++  const d = queueProject();
++  const lock = [queued(d, 'lock')];
++  for (const command of [
++    'env rm .guilda/queue/lock',
++    'nohup rm .guilda/queue/lock',
++    'sudo cp x .guilda/queue/lock',
++    'exec rm .guilda/queue/lock',
++    'xargs rm .guilda/queue/lock',
++    'nice -n 5 rm .guilda/queue/lock',
++    'sudo -u me rm .guilda/queue/lock',
++    'command rm .guilda/queue/lock',
++    'time rm .guilda/queue/lock',
++  ]) {
++    assert.deepEqual(queueFileWrites(command, d, d), lock, command);
++  }
++});
++
++test('queueScriptCall follows a cd and reads a dot or a double slash in the script path', () => {
++  assert.deepEqual(queueScriptCall('cd scripts && node queue.mjs . sync'), { session: null });
++  assert.deepEqual(queueScriptCall('cd scripts && node queue.mjs . sync --session s1'), { session: 's1' });
++  assert.deepEqual(queueScriptCall('node scripts/./queue.mjs . sync'), { session: null });
++  assert.deepEqual(queueScriptCall('node scripts//queue.mjs . sync'), { session: null });
++  assert.deepEqual(queueScriptCall('cd scripts/.. && node scripts/queue.mjs . sync'), { session: null });
++});
++
++test('a queue script call from an unknown folder is a queue call; a queue.mjs in another folder is not', () => {
++  assert.deepEqual(queueScriptCall('cd $ROOT && node queue.mjs . sync'), { session: null });
++  assert.deepEqual(queueScriptCall('node queue.mjs . sync'), null);
++  assert.deepEqual(queueScriptCall('cd lib && node queue.mjs . sync'), null);
++  assert.deepEqual(queueScriptCall('node queue.mjs . sync', '/proj/scripts'), { session: null });
++});

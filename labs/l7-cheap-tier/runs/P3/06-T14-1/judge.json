@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN commits files outside the allowed list (.guilda/npm-test-current.txt, .guilda/npm-test-final.txt, npm-test-T14-tmp.tap). Those logs also hold absolute machine paths (~/.cache/tmp...), which breaks the no-absolute-path rule.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 470,
+      "cache_read": 658,
+      "cache_write": 160304
+    },
+    "weighted_tokens": 97598,
+    "usd": 0.64599,
+    "cli_cost_usd": 0.6459858,
+    "wall_s": 4.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 160964,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN commits files outside the allowed list (.guilda/npm-test-current.txt, .guilda/npm-test-final.txt, npm-test-T14-tmp.tap). Those logs also hold absolute machine paths (~/.cache/tmp...), which breaks the no-absolute-path rule.\"}"
+  }
+}

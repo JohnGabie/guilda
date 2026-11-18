@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The audit line drops the '; files: none' part when no file was touched and always writes 'tool calls' and 'commits' (never singular). The KEY prints 'audit: 0 tool calls; files: none' and pluralises. The RUN also reads a cached .guilda/trace/index.json for the block hashes instead of computing them with buildIndex, so 'now' can be stale or 'unknown'.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1464,
+      "cache_read": 658,
+      "cache_write": 29787
+    },
+    "weighted_tokens": 22269,
+    "usd": 0.13386,
+    "cli_cost_usd": 0.1338578,
+    "wall_s": 12.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30447,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The audit line drops the '; files: none' part when no file was touched and always writes 'tool calls' and 'commits' (never singular). The KEY prints 'audit: 0 tool calls; files: none' and pluralises. The RUN also reads a cached .guilda/trace/index.json for the block hashes instead of computing them with buildIndex, so 'now' can be stale or 'unknown'.\"}"
+  }
+}

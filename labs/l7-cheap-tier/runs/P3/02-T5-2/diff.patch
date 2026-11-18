@@ -1,0 +1,1081 @@
+diff --git a/scripts/lib/trace.mjs b/scripts/lib/trace.mjs
+new file mode 100644
+index 0000000..6a53970
+--- /dev/null
++++ b/scripts/lib/trace.mjs
+@@ -0,0 +1,618 @@
++// The block index and the citations (D27, section 4d of the 0.3.0 spec), and the checks that trace.mjs prints.
++// Git is called with an argument list (no shell) and a timeout; a git error gives null, never a throw.
++import crypto from 'node:crypto';
++import fs from 'node:fs';
++import path from 'node:path';
++import { execFileSync } from 'node:child_process';
++import { readJournal, readState, GENERATOR } from './queue.mjs';
++import { compareSemver } from './version.mjs';
++
++export const SPEC_DIR = 'docs/superpowers/specs';
++export const TRACE_DIR = path.join('.guilda', 'trace');
++export const INSTALL_VERSION = '0.3.0';
++export const BLOCKING = Object.freeze(['SUSPECT', 'UNKNOWN', 'AMBIGUOUS', 'DUPLICATE', 'DUPLICATE-FILE', 'NO-USES']);
++
++const BLOCK = /^### ([A-Z][A-Z0-9-]*[0-9]+) — (.*)$/;
++const HEADING = /^(#{1,3}) /;
++const PART = /^## Plan: Part ([0-9]+)\b/;
++const FENCE = /^\s*(```|~~~)/;
++const TAGS = /`@(decided|proposed|open|replaced)`/g;
++const ITEM = /^(.+)@([0-9a-f]{8})$/;
++const TOKEN = /([A-Za-z0-9#._-]+)@([0-9a-f]{8})/g;
++const COMMIT = /^[0-9a-fA-F]{4,64}$/;
++const FULL_SHA = /^[0-9a-f]{40}$/;
++const NEEDLE = /^[A-Za-z0-9._#-]+@[0-9a-f]{8}$/;
++const GIT_TIMEOUT_MS = 10000;
++const TAIL = 'read the change; the task can still match';
++
++export class TraceError extends Error {
++  constructor(exitCode, message) {
++    super(message);
++    this.name = 'TraceError';
++    this.exitCode = exitCode;
++  }
++}
++
++function git(projectDir, args) {
++  try {
++    return execFileSync('git', args, {
++      cwd: projectDir,
++      timeout: GIT_TIMEOUT_MS,
++      encoding: 'utf8',
++      stdio: ['ignore', 'pipe', 'ignore'],
++    });
++  } catch {
++    return null;
++  }
++}
++
++/** SHA-256 of the title and the body, without the four status tags, with white space collapsed (section 4d). */
++export function blockHash(title, body) {
++  const text = `${title} ${body}`.replace(TAGS, '').replace(/\s+/g, ' ').trim();
++  return crypto.createHash('sha256').update(text).digest('hex').slice(0, 8);
++}
++
++/** The blocks of one file: [{ id, title, start, end, body, file, part }]. Lines are 1-based. */
++export function parseBlocks(text, file) {
++  const lines = text.split(/\r?\n/);
++  const heads = [];
++  let fence = false;
++  lines.forEach((line, idx) => {
++    if (FENCE.test(line)) {
++      fence = !fence;
++      return;
++    }
++    if (fence) return;
++    const m = HEADING.exec(line);
++    if (m) heads.push({ idx, level: m[1].length, text: line });
++  });
++  const blocks = [];
++  let part = null;
++  heads.forEach((h, k) => {
++    if (h.level <= 2) {
++      const p = PART.exec(h.text);
++      part = p ? Number(p[1]) : null;
++    }
++    const m = h.level === 3 ? BLOCK.exec(h.text) : null;
++    if (!m) return;
++    const next = heads[k + 1];
++    const start = h.idx + 1;
++    let end = next ? next.idx : lines.length;
++    while (end > start && lines[end - 1].trim() === '') end -= 1;
++    blocks.push({ id: m[1], title: m[2], start, end, body: lines.slice(start, end).join('\n'), file, part });
++  });
++  return blocks;
++}
++
++export const stemOf = (file) => path.basename(file).replace(/\.md$/, '');
++
++/** A plan task: a block of a *.plan.md file, or a block under a `## Plan: Part N` heading. */
++export const isPlanTask = (b) => b.part !== null || b.file.endsWith('.plan.md');
++
++/** The key of a block (section 4d). `index` is the list of the blocks that are kept. */
++export function keyOf(block, index) {
++  const stem = stemOf(block.file);
++  if (isPlanTask(block)) {
++    return block.part === null ? `${stem}#${block.id}` : `${stem}#Part${block.part}.${block.id}`;
++  }
++  const shared = index.some((b) => !isPlanTask(b) && b.id === block.id && b.file !== block.file);
++  return shared ? `${stem}#${block.id}` : block.id;
++}
++
++/** The ID of a key or of a `Covers:`/`Owns:` item: the text after the last `#`, without `Part<N>.` and `@hash`. */
++export function idOf(item) {
++  const s = item.split('@')[0];
++  return s.slice(s.lastIndexOf('#') + 1).replace(/^Part[0-9]+\./, '');
++}
++
++const listOf = (v) =>
++  v === null
++    ? []
++    : v
++        .split(/[,;]/)
++        .map((x) => x.trim())
++        .filter((x) => x !== '' && x.toLowerCase() !== 'none');
++
++/** The text of one error, as `check` and `index` print it. */
++export function errorText(e) {
++  if (e.kind === 'DUPLICATE-FILE') return `DUPLICATE-FILE ${e.stem}`;
++  const cut = e.where[0].lastIndexOf(':');
++  const file = e.where[0].slice(0, cut);
++  return `DUPLICATE ${e.id} ${file}:${e.where.map((w) => w.slice(w.lastIndexOf(':') + 1)).join(',')}`;
++}
++
++/** The spec files under SPEC_DIR, at any depth: regular .md files only (no symbolic link). Relative, sorted, with '/'. */
++function specFiles(root) {
++  const out = [];
++  const walk = (abs, rel) => {
++    let entries;
++    try {
++      entries = fs.readdirSync(abs, { withFileTypes: true });
++    } catch (err) {
++      if (err.code === 'ENOENT') return;
++      throw err;
++    }
++    for (const e of entries) {
++      const r = rel === '' ? e.name : `${rel}/${e.name}`;
++      if (e.isDirectory()) walk(path.join(abs, e.name), r);
++      else if (e.isFile() && e.name.endsWith('.md')) out.push(r);
++    }
++  };
++  walk(path.join(root, SPEC_DIR), '');
++  return out.sort().map((r) => `${SPEC_DIR}/${r}`);
++}
++
++/** For each line: true when the line is outside a code fence (a fence line itself is false). */
++function plainMask(lines) {
++  let fence = false;
++  return lines.map((line) => {
++    if (FENCE.test(line)) {
++      fence = !fence;
++      return false;
++    }
++    return !fence;
++  });
++}
++
++/** The first `<name>:` line in lines[from, to) outside a fence: { index, value } or null. */
++function fieldAt(lines, mask, from, to, name) {
++  const re = new RegExp(`^\\s*(?:[-*]\\s+)?${name}:\\s*(.*)$`);
++  for (let i = from; i < to; i++) {
++    if (!mask[i]) continue;
++    const m = re.exec(lines[i]);
++    if (m) return { index: i, value: m[1] };
++  }
++  return null;
++}
++
++function newCache() {
++  return { show: new Map(), log: new Map(), history: new Map(), install: undefined };
++}
++
++/** Read the blocks, the keys, the plan tasks, the Covers lines and the journal citers. No git call here. */
++function scan(root) {
++  const files = specFiles(root);
++  const fileLines = new Map();
++  const all = [];
++  for (const f of files) {
++    const text = fs.readFileSync(path.join(root, f), 'utf8');
++    fileLines.set(f, text.split(/\r?\n/));
++    all.push(...parseBlocks(text, f));
++  }
++
++  const errors = [];
++  const byStem = new Map();
++  for (const f of files) byStem.set(stemOf(f), [...(byStem.get(stemOf(f)) ?? []), f]);
++  const badFiles = new Set();
++  for (const [stem, list] of byStem) {
++    if (list.length < 2) continue;
++    list.forEach((f) => badFiles.add(f));
++    errors.push({ kind: 'DUPLICATE-FILE', stem, where: list });
++  }
++
++  const candidates = all.filter((b) => !badFiles.has(b.file));
++  const groups = new Map();
++  for (const b of candidates) {
++    const k = `${b.file}\0${b.part}\0${b.id}`;
++    groups.set(k, [...(groups.get(k) ?? []), b]);
++  }
++  const dup = new Set();
++  for (const list of groups.values()) {
++    if (list.length < 2) continue;
++    list.forEach((b) => dup.add(b));
++    errors.push({ kind: 'DUPLICATE', id: list[0].id, where: list.map((b) => `${b.file}:${b.start}`) });
++  }
++
++  const valid = candidates.filter((b) => !dup.has(b));
++  const blocks = valid.map((b) => ({
++    ...b,
++    key: keyOf(b, valid),
++    hash: blockHash(b.title, b.body),
++  }));
++  const byKey = new Map(blocks.map((b) => [b.key, b]));
++  const byId = new Map();
++  for (const b of blocks) {
++    if (isPlanTask(b)) continue;
++    byId.set(b.id, [...(byId.get(b.id) ?? []), b]);
++  }
++  const model = { files, lines: fileLines, errors, blocks, byKey, byId, planTasks: [], covers: [], journal: [], owners: new Map() };
++
++  for (const b of blocks) {
++    if (!isPlanTask(b)) continue;
++    const lines = fileLines.get(b.file);
++    const mask = plainMask(lines);
++    const uses = fieldAt(lines, mask, b.start, b.end, 'Uses');
++    const owns = fieldAt(lines, mask, b.start, b.end, 'Owns');
++    model.planTasks.push({
++      ...b,
++      uses: uses ? listOf(uses.value) : null,
++      usesIndex: uses ? uses.index : -1,
++      owns: owns ? listOf(owns.value) : [],
++    });
++  }
++
++  for (const f of files) {
++    const lines = fileLines.get(f);
++    const mask = plainMask(lines);
++    let last = null;
++    let seenDeep = false;
++    lines.forEach((line, i) => {
++      if (!mask[i]) return;
++      const h = HEADING.exec(line);
++      if (h) {
++        const level = h[1].length;
++        last = { level, text: line };
++        if (level >= 2) seenDeep = true;
++        return;
++      }
++      const m = /^\s*(?:[-*]\s+)?Covers:\s*(.*)$/.exec(line);
++      if (!m) return;
++      const p = last && last.level === 2 ? PART.exec(last.text) : null;
++      if (p) {
++        model.covers.push({ file: f, fileScope: false, part: Number(p[1]), plan: `${stemOf(f)}#Part${Number(p[1])}`, ids: listOf(m[1]).map(idOf) });
++      } else if (f.endsWith('.plan.md') && !seenDeep) {
++        model.covers.push({ file: f, fileScope: true, part: null, plan: stemOf(f), ids: listOf(m[1]).map(idOf) });
++      }
++    });
++  }
++
++  for (const t of model.planTasks) {
++    for (const raw of t.owns) {
++      const r = resolveWritten(raw.split('@')[0], model);
++      if (!r.key) continue;
++      const list = model.owners.get(r.key) ?? [];
++      if (!list.includes(t.key)) list.push(t.key);
++      model.owners.set(r.key, list);
++    }
++  }
++
++  const { events } = readJournal(root);
++  const state = readState(root);
++  for (const [id, t] of Object.entries(state.tasks ?? {})) {
++    if (t.state === 'done' || t.state === 'dead') continue;
++    let last = null;
++    for (const e of events) if (e && e.type === 'dispatch' && e.task === id && e.check !== true) last = e;
++    if (!last || typeof last.address !== 'string') continue;
++    model.journal.push({
++      citer: `journal#${last.address}`,
++      items: Array.isArray(last.uses) ? last.uses.filter((x) => typeof x === 'string') : [],
++      baseCommit: last.baseCommit ?? null,
++    });
++  }
++  return model;
++}
++
++/** A written key to its key in the index: { key } or { error: 'UNKNOWN' | 'AMBIGUOUS' }. */
++function resolveWritten(written, model) {
++  if (written.includes('#')) return model.byKey.has(written) ? { key: written } : { error: 'UNKNOWN' };
++  const cands = model.byId.get(written) ?? [];
++  if (cands.length === 1) return { key: cands[0].key };
++  return { error: cands.length > 1 ? 'AMBIGUOUS' : 'UNKNOWN' };
++}
++
++function resolveItem(raw, model) {
++  const item = { raw, written: raw, hash: null, key: null, error: null, suspect: false, readCommit: null };
++  const m = ITEM.exec(raw);
++  if (!m) {
++    item.error = 'UNKNOWN';
++    return item;
++  }
++  item.written = m[1];
++  item.hash = m[2];
++  const r = resolveWritten(m[1], model);
++  if (r.error) {
++    item.error = r.error;
++    return item;
++  }
++  item.key = r.key;
++  item.suspect = model.byKey.get(r.key).hash !== m[2];
++  return item;
++}
++
++function inHistory(root, cache, commit) {
++  if (!cache.history.has(commit)) {
++    cache.history.set(commit, git(root, ['merge-base', '--is-ancestor', commit, 'HEAD']) !== null);
++  }
++  return cache.history.get(commit);
++}
++
++/**
++ * The oldest commit, in any ref, that added `<written>@<hash>` to the plan file. The result is null
++ * when that commit is not in the history of HEAD (a lost or rebased read commit, section 4d).
++ * Ties in the committer time go to the commit that is not in the history: a copy made by a rebase
++ * then never stands in for the commit that first wrote the citation.
++ */
++function planReadCommit(root, cache, file, written, hash) {
++  const needle = `${written}@${hash}`;
++  if (!NEEDLE.test(needle)) return null;
++  const k = `${file}\0${needle}`;
++  if (!cache.log.has(k)) {
++    const out = git(root, ['log', '--all', '--format=%H %ct', `-S${needle}`, '--', file]);
++    const found = [];
++    for (const line of (out ?? '').split('\n')) {
++      const [sha, ct] = line.trim().split(' ');
++      if (COMMIT.test(sha) && /^\d+$/.test(ct ?? '')) found.push({ sha, ct: Number(ct) });
++    }
++    found.sort((a, b) => a.ct - b.ct);
++    let pick = null;
++    if (found.length > 0) {
++      const oldest = found[0].ct;
++      const ties = found.filter((c) => c.ct === oldest);
++      const notInHistory = ties.find((c) => !inHistory(root, cache, c.sha));
++      pick = (notInHistory ?? ties[0]).sha;
++      if (!inHistory(root, cache, pick)) pick = null;
++    }
++    cache.log.set(k, pick);
++  }
++  return cache.log.get(k);
++}
++
++function journalReadCommit(root, cache, base) {
++  return typeof base === 'string' && COMMIT.test(base) && inHistory(root, cache, base) ? base : null;
++}
++
++/** The text of a file at a commit, as lines, or null. */
++function fileAt(root, cache, commit, file) {
++  const k = `${commit}\0${file}`;
++  if (!cache.show.has(k)) {
++    const text = COMMIT.test(commit) ? git(root, ['show', `${commit}:./${file}`]) : null;
++    cache.show.set(k, text);
++  }
++  return cache.show.get(k);
++}
++
++/** The lines of the block (same ID and Part) in its file at a commit, or null. */
++function blockAtCommit(root, cache, commit, block) {
++  const text = fileAt(root, cache, commit, block.file);
++  if (text === null) return null;
++  const found = parseBlocks(text, block.file).find((b) => b.id === block.id && b.part === block.part);
++  return found ? text.split(/\r?\n/).slice(found.start - 1, found.end) : null;
++}
++
++/** The first commit of .guilda/config.json with a guildaVersion of 0.3.0 or higher, or null (section 3a). */
++function installCommit(root, cache) {
++  if (cache.install === undefined) {
++    cache.install = null;
++    const log = git(root, ['log', '--reverse', '--format=%H', '--', '.guilda/config.json']) ?? '';
++    for (const c of log.split('\n').map((s) => s.trim())) {
++      if (!COMMIT.test(c)) continue;
++      const text = git(root, ['show', `${c}:./.guilda/config.json`]);
++      if (text === null) continue;
++      let version;
++      try {
++        version = JSON.parse(text).guildaVersion;
++      } catch {
++        continue;
++      }
++      if (typeof version === 'string' && compareSemver(version, INSTALL_VERSION) >= 0) {
++        cache.install = c;
++        break;
++      }
++    }
++  }
++  return cache.install;
++}
++
++/** True only when the heading line comes from a commit before the install commit (fails closed, section 3a). */
++function isLegacy(root, cache, task) {
++  const install = installCommit(root, cache);
++  if (install === null) return false;
++  const out = git(root, ['blame', '--porcelain', '-L', `${task.start},${task.start}`, '--', task.file]);
++  if (out === null) return false;
++  const sha = out.split('\n')[0].split(' ')[0];
++  if (!FULL_SHA.test(sha) || /^0+$/.test(sha) || sha === install) return false;
++  return git(root, ['merge-base', '--is-ancestor', sha, install]) !== null;
++}
++
++/** The scan with the citers resolved: each citer has its items, with key, error, suspect and readCommit. */
++function analyze(projectDir) {
++  const root = path.resolve(projectDir);
++  const cache = newCache();
++  const model = scan(root);
++  const citers = [];
++  for (const t of model.planTasks) {
++    citers.push({ citer: t.key, task: t, file: t.file, raw: t.uses ?? [], journalBase: null });
++  }
++  for (const j of model.journal) {
++    citers.push({ citer: j.citer, task: null, file: null, raw: j.items, journalBase: j.baseCommit });
++  }
++  for (const c of citers) {
++    c.items = c.raw.map((raw) => resolveItem(raw, model));
++    for (const item of c.items) {
++      if (!item.key) continue;
++      item.readCommit = c.task
++        ? planReadCommit(root, cache, c.file, item.written, item.hash)
++        : journalReadCommit(root, cache, c.journalBase);
++    }
++    c.noUses = c.task !== null && c.task.uses === null;
++    c.legacy = c.noUses && isLegacy(root, cache, c.task);
++  }
++  return { root, model, citers, cache };
++}
++
++function suspectText(root, c, item, model, cache, short) {
++  const block = model.byKey.get(item.key);
++  const now = model.lines.get(block.file).slice(block.start - 1, block.end);
++  const head = `SUSPECT ${c.citer} ${item.key} ${item.hash} → ${block.hash}`;
++  const k = item.key;
++  if (item.readCommit === null) {
++    return [head, 'the read commit is not in the history', `--- ${k} now`, ...now, TAIL].join('\n');
++  }
++  const before = blockAtCommit(root, cache, item.readCommit, block);
++  const r8 = item.readCommit.slice(0, 8);
++  if (before === null) {
++    return [head, 'the block is not at the read commit', `--- ${k} now`, ...now, TAIL].join('\n');
++  }
++  if (!short) {
++    return [head, `--- ${k} at ${r8}`, ...before, `--- ${k} now`, ...now, TAIL].join('\n');
++  }
++  const b = new Set(before);
++  const n = new Set(now);
++  const minus = before.filter((l) => !n.has(l)).map((l) => `- ${l}`);
++  const plus = now.filter((l) => !b.has(l)).map((l) => `+ ${l}`);
++  return [head, `--- ${k} at ${r8}`, ...minus, `--- ${k} now`, ...plus, TAIL].join('\n');
++}
++
++/** The findings of `check`: [{ kind, text }], in the order of section 4d. */
++export function check(projectDir, { short = false } = {}) {
++  const a = analyze(projectDir);
++  const { model } = a;
++  const out = model.errors.map((e) => ({ kind: e.kind, text: errorText(e) }));
++  for (const c of a.citers) {
++    for (const item of c.items) {
++      if (item.error === 'UNKNOWN') out.push({ kind: 'UNKNOWN', text: `UNKNOWN ${c.citer} ${item.written}` });
++      else if (item.error === 'AMBIGUOUS') out.push({ kind: 'AMBIGUOUS', text: `AMBIGUOUS ${c.citer} ${item.written}` });
++      else if (item.suspect) {
++        out.push({ kind: 'SUSPECT', text: suspectText(a.root, c, item, model, a.cache, short) });
++      }
++    }
++    if (c.noUses) {
++      const kind = c.legacy ? 'LEGACY' : 'NO-USES';
++      out.push({ kind, text: `${kind} ${c.citer}` });
++    }
++  }
++  for (const cov of model.covers) {
++    const scope = model.planTasks.filter((t) => t.file === cov.file && (cov.fileScope || t.part === cov.part));
++    const owned = new Set(scope.flatMap((t) => t.owns.map(idOf)));
++    for (const id of cov.ids) {
++      if (!owned.has(id)) out.push({ kind: 'NO-OWNER', text: `NO-OWNER ${cov.plan} ${id}` });
++    }
++  }
++  return out;
++}
++
++/** The index object of section 4d. It is returned, not written. */
++export function buildIndex(projectDir) {
++  const root = path.resolve(projectDir);
++  const a = analyze(root);
++  const { model } = a;
++  const blocks = {};
++  for (const b of model.blocks) {
++    blocks[b.key] = {
++      file: b.file,
++      start: b.start,
++      end: b.end,
++      title: b.title.replace(TAGS, '').trim(),
++      hash: b.hash,
++      owners: model.owners.get(b.key) ?? [],
++      citers: [],
++    };
++  }
++  for (const c of a.citers) {
++    for (const item of c.items) {
++      if (item.key) blocks[item.key].citers.push({ citer: c.citer, hash: item.hash, readCommit: item.readCommit });
++    }
++  }
++  const head = git(root, ['rev-parse', 'HEAD'])?.trim() ?? '';
++  return {
++    generator: GENERATOR,
++    builtAt: new Date().toISOString(),
++    head: COMMIT.test(head) ? head : null,
++    files: model.files,
++    blocks,
++    errors: model.errors,
++  };
++}
++
++/** The counts that `index` prints: the blocks and the resolved citations. */
++export function indexSummary(index) {
++  const values = Object.values(index.blocks);
++  return { blocks: values.length, citations: values.reduce((n, b) => n + b.citers.length, 0) };
++}
++
++function lstatOrNull(file) {
++  try {
++    return fs.lstatSync(file);
++  } catch (err) {
++    if (err.code === 'ENOENT') return null;
++    throw err;
++  }
++}
++
++/** Write `text` to `file` through a temporary file in the same folder, then rename it. */
++function writeAtomic(file, text) {
++  const tmp = path.join(path.dirname(file), `.trace-${crypto.randomBytes(6).toString('hex')}.tmp`);
++  let created = false;
++  try {
++    fs.writeFileSync(tmp, text, { flag: 'wx' });
++    created = true;
++    fs.renameSync(tmp, file);
++  } catch (err) {
++    if (created) fs.rmSync(tmp, { force: true });
++    throw err;
++  }
++}
++
++/** Write .guilda/trace/index.json. A `.guilda/trace` that is not a real folder is refused. */
++export function writeIndex(projectDir, index) {
++  const dir = path.join(path.resolve(projectDir), TRACE_DIR);
++  const st = lstatOrNull(dir);
++  if (st && !st.isDirectory()) throw new TraceError(1, 'trace: .guilda/trace is not a folder');
++  fs.mkdirSync(dir, { recursive: true });
++  writeAtomic(path.join(dir, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
++}
++
++/** The key argument of `show`: { block } or a TraceError (section 3, show). */
++function resolveKeyArg(model, key) {
++  const r = resolveWritten(key, model);
++  if (r.error === 'AMBIGUOUS') throw new TraceError(1, `trace: ambiguous key ${key}`);
++  if (r.error) throw new TraceError(1, `trace: unknown key ${key}`);
++  return model.byKey.get(r.key);
++}
++
++/** The text of `show`: the lines of one block; with `at`, its lines at that commit only. */
++export function showBlock(projectDir, key, { at = null } = {}) {
++  const a = analyze(projectDir);
++  const { model } = a;
++  const block = resolveKeyArg(model, key);
++  if (at !== null) {
++    const lines = COMMIT.test(at) ? blockAtCommit(a.root, a.cache, at, block) : null;
++    if (lines === null) throw new TraceError(1, `trace: cannot read ${block.file} at ${at}`);
++    return lines.join('\n');
++  }
++  const owners = model.owners.get(block.key) ?? [];
++  const citers = [];
++  for (const c of a.citers) {
++    for (const item of c.items) if (item.key === block.key) citers.push(`${c.citer}@${item.hash}`);
++  }
++  const lines = model.lines.get(block.file).slice(block.start - 1, block.end);
++  return [
++    ...lines,
++    '',
++    `owners: ${owners.length ? owners.join(', ') : 'none'}`,
++    `citers: ${citers.length ? citers.join(', ') : 'none'}`,
++  ].join('\n');
++}
++
++/** `ack <citer> <key>`: write the hash now into the Uses line of the plan task, then build the index again. */
++export function ack(projectDir, citer, key) {
++  const a = analyze(projectDir);
++  const { root, model } = a;
++  const block = model.byKey.get(key);
++  if (!block) throw new TraceError(1, `trace: unknown key ${key}`);
++  if (citer.startsWith('journal#') || citer.includes('/') || citer.endsWith('.md')) {
++    throw new TraceError(1, 'trace: not a plan task');
++  }
++  const task = model.planTasks.find((t) => t.key === citer);
++  if (!task) throw new TraceError(1, `trace: unknown citer ${citer}`);
++  const cites = (task.uses ?? []).some((raw) => {
++    const m = ITEM.exec(raw);
++    return m !== null && (m[1] === key || resolveWritten(m[1], model).key === key);
++  });
++  if (!cites) throw new TraceError(1, `trace: ${citer} does not cite ${key}`);
++
++  const file = path.join(root, task.file);
++  const lines = fs.readFileSync(file, 'utf8').split('\n');
++  let old = null;
++  lines[task.usesIndex] = lines[task.usesIndex].replace(TOKEN, (whole, written, hash) => {
++    if (old !== null) return whole;
++    if (written !== key && resolveWritten(written, model).key !== key) return whole;
++    old = hash;
++    return `${written}@${block.hash}`;
++  });
++  if (old === null) throw new TraceError(1, `trace: ${citer} does not cite ${key}`);
++  writeAtomic(file, lines.join('\n'));
++
++  writeIndex(root, buildIndex(root));
++  return `ack: ${citer} ${key} ${old} → ${block.hash}`;
++}
+diff --git a/scripts/trace.mjs b/scripts/trace.mjs
+new file mode 100644
+index 0000000..c13c389
+--- /dev/null
++++ b/scripts/trace.mjs
+@@ -0,0 +1,76 @@
++#!/usr/bin/env node
++// The trace script (D27, section 4d): the block index, the check, show and ack.
++// Usage: node scripts/trace.mjs <projectDir> <index|check|show|ack> [args] [--short] [--at <commit>]
++import path from 'node:path';
++import { pathToFileURL } from 'node:url';
++import { projectState, SETUP_NOTICE } from './lib/project.mjs';
++import {
++  TraceError,
++  BLOCKING,
++  buildIndex,
++  writeIndex,
++  indexSummary,
++  errorText,
++  check,
++  showBlock,
++  ack,
++} from './lib/trace.mjs';
++
++const USAGE = 'usage: node scripts/trace.mjs <projectDir> <index|check|show|ack> [args] [--short] [--at <commit>]';
++const ARG_COUNT = { index: 0, check: 0, show: 1, ack: 2 };
++
++const usage = () => new TraceError(1, USAGE);
++
++function parseArgs(argv) {
++  const positional = [];
++  const flags = {};
++  for (let i = 0; i < argv.length; i++) {
++    const a = argv[i];
++    if (a === '--short') flags.short = true;
++    else if (a === '--at') {
++      if (i + 1 >= argv.length) throw usage();
++      flags.at = argv[++i];
++    } else if (a.startsWith('--')) throw usage();
++    else positional.push(a);
++  }
++  if (positional.length < 2) throw usage();
++  const [projectDir, command, ...args] = positional;
++  if (!Object.hasOwn(ARG_COUNT, command) || args.length !== ARG_COUNT[command]) throw usage();
++  if (flags.short && command !== 'check') throw usage();
++  if (flags.at !== undefined && command !== 'show') throw usage();
++  return { projectDir, command, args, flags };
++}
++
++/** Run the script; return { code, lines }. It never calls process.exit. */
++export function main(argv) {
++  try {
++    const { projectDir, command, args, flags } = parseArgs(argv);
++    const root = path.resolve(projectDir);
++    if (projectState(root).state === 'none') return { code: 1, lines: ['refused: guilda is not set up', SETUP_NOTICE] };
++    if (command === 'index') {
++      const index = buildIndex(root);
++      writeIndex(root, index);
++      const { blocks, citations } = indexSummary(index);
++      const errors = index.errors.map(errorText);
++      return { code: errors.length > 0 ? 1 : 0, lines: [`trace: ${blocks} blocks, ${citations} citations`, ...errors] };
++    }
++    if (command === 'check') {
++      const found = check(root, { short: flags.short === true });
++      return {
++        code: found.some((f) => BLOCKING.includes(f.kind)) ? 1 : 0,
++        lines: found.map((f) => f.text),
++      };
++    }
++    if (command === 'show') return { code: 0, lines: [showBlock(root, args[0], { at: flags.at ?? null })] };
++    return { code: 0, lines: [ack(root, args[0], args[1])] };
++  } catch (err) {
++    if (err instanceof TraceError) return { code: err.exitCode, lines: [err.message] };
++    return { code: 2, lines: [`io-error: ${String(err && err.message).split('\n')[0]}`] };
++  }
++}
++
++if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
++  const { code, lines } = main(process.argv.slice(2));
++  if (lines.length) process.stdout.write(`${lines.join('\n')}\n`);
++  process.exitCode = code;
++}
+diff --git a/tests/fixtures/trace/a.md b/tests/fixtures/trace/a.md
+new file mode 100644
+index 0000000..53c7444
+--- /dev/null
++++ b/tests/fixtures/trace/a.md
+@@ -0,0 +1,18 @@
++# Decisions
++
++### D1 — One
++
++Body of One.
++
++### D2 — Two `@decided`
++
++Body of Two.
++It has a line.
++
++```
++### D3 — Three
++```
++
++## Section
++
++Closing text.
+diff --git a/tests/fixtures/trace/b.md b/tests/fixtures/trace/b.md
+new file mode 100644
+index 0000000..64be8a9
+--- /dev/null
++++ b/tests/fixtures/trace/b.md
+@@ -0,0 +1,5 @@
++# Scenarios
++
++### S1 — Scenario one
++
++Body of the scenario in b.
+diff --git a/tests/trace.test.mjs b/tests/trace.test.mjs
+new file mode 100644
+index 0000000..20358a6
+--- /dev/null
++++ b/tests/trace.test.mjs
+@@ -0,0 +1,334 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { spawnSync, execFileSync } from 'node:child_process';
++import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
++import { buildIndex } from '../scripts/lib/trace.mjs';
++
++const SCRIPT = path.join(REPO_ROOT, 'scripts', 'trace.mjs');
++const FIXTURES = path.join(REPO_ROOT, 'tests', 'fixtures', 'trace');
++const SPECS = 'docs/superpowers/specs';
++const SPEC = (f) => `${SPECS}/${f}`;
++
++/** A git project with a .guilda folder, and the named fixtures copied into the specs folder. */
++function project(fixtures = ['a.md']) {
++  const dir = tempProject({ config: MINIMAL_CONFIG, git: true });
++  fs.mkdirSync(path.join(dir, SPECS), { recursive: true });
++  for (const f of fixtures) fs.copyFileSync(path.join(FIXTURES, f), path.join(dir, SPEC(f)));
++  write(dir, '.guilda/.gitignore', 'trace/\nqueue/\n');
++  return dir;
++}
++
++function write(dir, rel, text) {
++  const file = path.join(dir, rel);
++  fs.mkdirSync(path.dirname(file), { recursive: true });
++  fs.writeFileSync(file, text);
++}
++
++const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), 'utf8');
++
++/** Run the trace script; the output is stdout, where the script prints its lines. */
++function trace(dir, ...args) {
++  const r = spawnSync(process.execPath, [SCRIPT, dir, ...args], { encoding: 'utf8' });
++  return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
++}
++
++/** Run `trace index` and read the index it wrote. */
++function index(dir) {
++  const r = trace(dir, 'index');
++  assert.ok(r.code === 0 || r.code === 1, r.out + r.err);
++  return JSON.parse(read(dir, '.guilda/trace/index.json'));
++}
++
++function git(dir, ...args) {
++  return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
++}
++
++/** Stage everything and commit with no signing; return the full SHA. */
++function commit(dir, msg) {
++  git(dir, 'add', '-A');
++  git(dir, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', msg);
++  return git(dir, 'rev-parse', 'HEAD');
++}
++
++/** Write the journal lines of a queue (the events of section 4a that the trace reads). */
++function journal(dir, events) {
++  write(dir, '.guilda/queue/journal.jsonl', `${events.map((e) => JSON.stringify(e)).join('\n')}\n`);
++}
++
++/** The events of one open task T2 with its first dispatch, which cites D2 at `hash`. */
++function openTask(hash) {
++  return [
++    { seq: 1, type: 'plan', plan: 'a.plan.md', part: null, work: 'w-00000001', slots: 1, t: '2026-11-17T10:00:00.000Z' },
++    { seq: 2, type: 'task', task: 'T2', work: 'w-00000001', key: 'a.plan#T2', title: 'Two', deps: [], uses: [], owns: [] },
++    {
++      seq: 3, type: 'dispatch', task: 'T2', attempt: 1, address: 'T2-exe-7f2a', role: 'exe', tool: 'claude',
++      inSession: true, check: false, tier: 'journeyman', session: null, baseCommit: null, uses: [`D2@${hash}`],
++    },
++    { seq: 4, type: 'state', task: 'T2', from: 'ready', to: 'dispatched', cause: 'dispatch' },
++  ];
++}
++
++test('index skips a heading in a code fence', () => {
++  const dir = project(['a.md']);
++  const r = trace(dir, 'index');
++  assert.equal(r.out.trim(), 'trace: 2 blocks, 0 citations');
++  assert.equal(r.code, 0);
++  const idx = JSON.parse(read(dir, '.guilda/trace/index.json'));
++  assert.deepEqual(Object.keys(idx.blocks).sort(), ['D1', 'D2']);
++  assert.match(idx.generator, /^guilda \d+\.\d+\.\d+/);
++  const lines = read(dir, SPEC('a.md')).split('\n');
++  for (const id of ['D1', 'D2']) {
++    const b = idx.blocks[id];
++    assert.equal(b.file, SPEC('a.md'));
++    assert.equal(b.start, lines.findIndex((l) => l.startsWith(`### ${id} — `)) + 1);
++    assert.ok(b.end >= b.start);
++    assert.match(b.hash, /^[0-9a-f]{8}$/);
++  }
++});
++
++test('hash ignores tags and white space', () => {
++  const dir = project(['a.md']);
++  const original = read(dir, SPEC('a.md'));
++  const hashD2 = () => index(dir).blocks.D2.hash;
++  const h0 = hashD2();
++  assert.match(h0, /^[0-9a-f]{8}$/);
++  write(dir, SPEC('a.md'), original.replace('`@decided`', '`@proposed`'));
++  const h1 = hashD2();
++  write(dir, SPEC('a.md'), original.replace('Body of Two.\nIt has a line.', 'Body  of Two. It has\na line.'));
++  const h2 = hashD2();
++  write(dir, SPEC('a.md'), original.replace('Body of Two.', 'Body of Three.'));
++  const h3 = hashD2();
++  assert.equal(h1, h0);
++  assert.equal(h2, h0);
++  assert.notEqual(h3, h0);
++});
++
++test('suspect link, then ack', () => {
++  const dir = project(['a.md']);
++  const hashA = index(dir).blocks.D2.hash;
++  write(dir, SPEC('a.plan.md'), `# Plan\n\n### T1 — Build\n\nUses: D2@${hashA}\n`);
++  const commitA = commit(dir, 'A');
++  const original = read(dir, SPEC('a.md'));
++  write(dir, SPEC('a.md'), original.replace('Body of Two.', 'Body of Three.'));
++  commit(dir, 'B');
++  const hashB = index(dir).blocks.D2.hash;
++
++  const c1 = trace(dir, 'check');
++  assert.match(c1.out, /^SUSPECT a\.plan#T1 D2 [0-9a-f]{8} → [0-9a-f]{8}$/m);
++  assert.match(c1.out, new RegExp(`^--- D2 at ${commitA.slice(0, 8)}$`, 'm'));
++  assert.match(c1.out, /^--- D2 now$/m);
++  assert.match(c1.out, /^read the change; the task can still match$/m);
++  assert.equal(c1.code, 1);
++
++  const ack = trace(dir, 'ack', 'a.plan#T1', 'D2');
++  assert.equal(ack.code, 0, ack.out + ack.err);
++  assert.match(read(dir, SPEC('a.plan.md')), new RegExp(`Uses: D2@${hashB}`));
++
++  const c2 = trace(dir, 'check');
++  assert.equal(c2.code, 0, c2.out + c2.err);
++  assert.doesNotMatch(c2.out, /SUSPECT/);
++});
++
++test('unknown, ambiguous and qualified keys', () => {
++  const dir = project([]);
++  write(dir, SPEC('a.md'), '# A\n\n### S1 — One\n\nBody one.\n\n### D1 — Dee\n\nBody dee.\n');
++  write(dir, SPEC('b.md'), '# B\n\n### S1 — Scenario\n\nBody two.\n');
++  const idx = index(dir);
++  const hS1a = idx.blocks['a#S1'].hash;
++  const hS1b = idx.blocks['b#S1'].hash;
++  const hD1 = idx.blocks.D1.hash;
++  write(
++    dir,
++    SPEC('a.plan.md'),
++    `# Plan\n\n### T1 — Build\n\nUses: D99@1a2b3c4d, S1@${hS1a}, b#S1@${hS1b}, D1@${hD1}\n`,
++  );
++  const r = trace(dir, 'check');
++  assert.match(r.out, /^UNKNOWN a\.plan#T1 D99$/m);
++  assert.match(r.out, /^AMBIGUOUS a\.plan#T1 S1$/m);
++  assert.doesNotMatch(r.out, /b#S1/);
++  assert.doesNotMatch(r.out, /\bD1\b/);
++  assert.equal(r.code, 1);
++});
++
++test('moved ID and plan parts', () => {
++  const dir = project([]);
++  const section = '### D7 — Moved\n\nBody seven.\n';
++  write(dir, SPEC('a.md'), `# A\n\n${section}`);
++  const hD7 = index(dir).blocks.D7.hash;
++  write(
++    dir,
++    SPEC('p.plan.md'),
++    `# P\n\n## Plan: Part 1\n\n### T1 — One\n\nUses: D7@${hD7}\n\n## Plan: Part 2\n\n### T1 — Two\n\nUses: D7@${hD7}\n`,
++  );
++  commit(dir, 'A');
++  write(dir, SPEC('a.md'), '# A\n');
++  write(dir, SPEC('b.md'), `# B\n\n${section}`);
++  commit(dir, 'B');
++
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 0, r.out + r.err);
++  assert.doesNotMatch(r.out, /D7/);
++  assert.doesNotMatch(r.out, /DUPLICATE/);
++  const idx = index(dir);
++  assert.equal(idx.blocks.D7.file, SPEC('b.md'));
++  assert.ok(idx.blocks['p.plan#Part1.T1']);
++  assert.ok(idx.blocks['p.plan#Part2.T1']);
++});
++
++test('no-owner only for covered IDs', () => {
++  const dir = project([]);
++  write(dir, SPEC('a.md'), '# A\n\n### D1 — One\n\nBody one.\n\n### D2 — Two\n\nBody two.\n\n### D3 — Three\n\nBody three.\n');
++  const idx = index(dir);
++  write(
++    dir,
++    SPEC('a.plan.md'),
++    `# Plan\n\nCovers: D1, D2\n\n### T1 — Build\n\nOwns: D1\nUses: D1@${idx.blocks.D1.hash}, D3@${idx.blocks.D3.hash}\n`,
++  );
++  const r = trace(dir, 'check');
++  assert.equal(r.out.trim(), 'NO-OWNER a.plan D2');
++  assert.equal(r.code, 0);
++});
++
++test('show by ID and lost read commit', () => {
++  const dir = project(['a.md']);
++  const hashA = index(dir).blocks.D2.hash;
++  write(dir, SPEC('a.plan.md'), `# Plan\n\n### T1 — Build\n\nUses: D2@${hashA}\n`);
++  commit(dir, 'A');
++  const original = read(dir, SPEC('a.md'));
++  write(dir, SPEC('a.md'), original.replace('Body of Two.', 'Body of Three.'));
++  const commitB = commit(dir, 'B');
++  // A rebase: the same tree under a new root commit, so commit A is no longer in the history.
++  git(dir, 'checkout', '-q', '--orphan', 'rebased');
++  git(dir, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'B rebased');
++
++  const shown = trace(dir, 'show', 'D2');
++  assert.equal(shown.code, 0, shown.out + shown.err);
++  const blockOnly = shown.out.slice(0, shown.out.indexOf('\n\nowners:'));
++  assert.match(shown.out, /\nowners: none\nciters: a\.plan#T1@[0-9a-f]{8}\n?$/);
++  const at = trace(dir, 'show', 'D2', '--at', commitB);
++  assert.equal(at.code, 0, at.out + at.err);
++  assert.equal(at.out.trimEnd(), blockOnly.trimEnd());
++
++  const c = trace(dir, 'check');
++  assert.equal(c.code, 1, c.out + c.err);
++  assert.match(c.out, /^SUSPECT a\.plan#T1 D2 [0-9a-f]{8} → [0-9a-f]{8}$/m);
++  assert.match(c.out, /^the read commit is not in the history$/m);
++  assert.match(c.out, /^--- D2 now$/m);
++});
++
++test('only the last attempt of an open task cites', () => {
++  const dir = project(['a.md']);
++  const hashA = index(dir).blocks.D2.hash;
++  journal(dir, openTask(hashA));
++  commit(dir, 'A');
++  write(dir, SPEC('a.md'), read(dir, SPEC('a.md')).replace('Body of Two.', 'Body of Three.'));
++  commit(dir, 'B');
++  const hashB = index(dir).blocks.D2.hash;
++
++  const first = trace(dir, 'check');
++  assert.match(first.out, /^SUSPECT journal#T2-exe-7f2a D2 [0-9a-f]{8} → [0-9a-f]{8}$/m);
++  assert.equal(first.code, 1);
++
++  // Attempt 2 cites the hash now. Attempt 1 is not a citer any more.
++  journal(dir, [
++    ...openTask(hashA),
++    { seq: 5, type: 'state', task: 'T2', from: 'dispatched', to: 'ready', cause: 'reject' },
++    {
++      seq: 6, type: 'dispatch', task: 'T2', attempt: 2, address: 'T2-exe-9b1c', role: 'exe', tool: 'claude',
++      inSession: true, check: false, tier: 'journeyman', session: null, baseCommit: null, uses: [`D2@${hashB}`],
++    },
++    { seq: 7, type: 'state', task: 'T2', from: 'ready', to: 'dispatched', cause: 'dispatch' },
++  ]);
++  const second = trace(dir, 'check');
++  assert.equal(second.code, 0, second.out + second.err);
++  assert.doesNotMatch(second.out, /journal#/);
++
++  // A task that is done has no citer in the journal.
++  journal(dir, [...openTask(hashA), { seq: 5, type: 'state', task: 'T2', from: 'dispatched', to: 'done', cause: 'approve' }]);
++  const done = trace(dir, 'check');
++  assert.equal(done.code, 0, done.out + done.err);
++  assert.doesNotMatch(done.out, /journal#/);
++});
++
++test('legacy only before the install commit', () => {
++  const cfg = (v) => JSON.stringify({ ...MINIMAL_CONFIG, guildaVersion: v }, null, 2);
++  const dir = project([]);
++  write(dir, '.guilda/config.json', cfg('0.1.0'));
++  write(dir, SPEC('old.plan.md'), '# Old\n\n### T1 — Old\n\nBody.\n');
++  commit(dir, 'one');
++  write(dir, '.guilda/config.json', cfg('0.3.0'));
++  commit(dir, 'two');
++  write(dir, SPEC('old.plan.md'), '# Old\n\n### T1 — Old\n\nBody.\n\n### T2 — New\n\nBody.\n');
++  commit(dir, 'three');
++  write(dir, SPEC('pending.plan.md'), '# Pending\n\n### T1 — Pending\n\nBody.\n');
++
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 1, r.out + r.err);
++  assert.match(r.out, /^LEGACY old\.plan#T1$/m);
++  assert.match(r.out, /^NO-USES old\.plan#T2$/m);
++  assert.match(r.out, /^NO-USES pending\.plan#T1$/m);
++
++  // No install commit: every plan task without a Uses line is a NO-USES.
++  const other = project([]);
++  write(other, '.guilda/config.json', cfg('0.1.0'));
++  write(other, SPEC('old.plan.md'), '# Old\n\n### T1 — Old\n\nBody.\n');
++  commit(other, 'one');
++  const r2 = trace(other, 'check');
++  assert.equal(r2.code, 1, r2.out + r2.err);
++  assert.equal(r2.out.trim(), 'NO-USES old.plan#T1');
++});
++
++test('a file with \\r\\n has the hash of the same file with \\n', () => {
++  const dir = project(['a.md']);
++  const lf = read(dir, SPEC('a.md'));
++  const h1 = index(dir).blocks.D2.hash;
++  write(dir, SPEC('a.md'), lf.replace(/\n/g, '\r\n'));
++  const idx = index(dir);
++  assert.equal(idx.blocks.D2.hash, h1);
++  assert.equal(Object.keys(idx.blocks).length, 2);
++});
++
++test('two files with one stem give DUPLICATE-FILE', () => {
++  const dir = project(['a.md']);
++  write(dir, `${SPECS}/sub/a.md`, '# Other\n\n### D9 — Nine\n\nBody nine.\n');
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 1, r.out + r.err);
++  assert.match(r.out, /^DUPLICATE-FILE a$/m);
++  const i = trace(dir, 'index');
++  assert.equal(i.code, 1, i.out + i.err);
++  assert.match(i.out, /^DUPLICATE-FILE a$/m);
++});
++
++test('ack refuses a journal citer with not a plan task', () => {
++  const dir = project(['a.md']);
++  const hashA = index(dir).blocks.D2.hash;
++  journal(dir, openTask(hashA));
++  const r = trace(dir, 'ack', 'journal#T2-exe-7f2a', 'D2');
++  assert.equal(r.code, 1, r.out + r.err);
++  assert.equal(r.out.trim(), 'trace: not a plan task');
++});
++
++test('the register of 1,400 lines is indexed in under 1 s', () => {
++  const dir = project([]);
++  const lines = ['# Register', ''];
++  for (let i = 1; i <= 140; i++) {
++    lines.push(`### D${i} — Entry ${i}`, '', 'Status: `@decided`', 'Line a.', 'Line b.', 'Line c.', 'Line d.', 'Line e.', 'Line f.', '');
++  }
++  write(dir, SPEC('register.md'), `${lines.join('\n')}\n`);
++  assert.equal(lines.length, 1402);
++  const t0 = performance.now();
++  const idx = buildIndex(dir);
++  const ms = performance.now() - t0;
++  assert.equal(Object.keys(idx.blocks).length, 140);
++  assert.ok(ms < 1000, `indexed in ${ms.toFixed(0)} ms`);
++});
++
++test('refuses with no .guilda folder and creates nothing', () => {
++  const dir = tempProject();
++  const r = trace(dir, 'index');
++  assert.equal(r.code, 1);
++  assert.equal(r.out.split('\n')[0], 'refused: guilda is not set up');
++  assert.equal(fs.existsSync(path.join(dir, '.guilda')), false);
++});

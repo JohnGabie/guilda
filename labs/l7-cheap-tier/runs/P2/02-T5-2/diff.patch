@@ -1,0 +1,4180 @@
+diff --git a/.guilda/trace/index.json b/.guilda/trace/index.json
+new file mode 100644
+index 0000000..0a7cad9
+--- /dev/null
++++ b/.guilda/trace/index.json
+@@ -0,0 +1,2955 @@
++{
++  "generator": "guilda 0.1.1",
++  "builtAt": "2026-11-18T08:06:10.475Z",
++  "head": "b3b462a5ab73d772c55e5d6e8ddcb3067b96632f",
++  "files": [
++    "docs/superpowers/specs/2026-11-01-guilda-design.md",
++    "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++    "docs/superpowers/specs/2026-11-09-guilda-0.2-design.md",
++    "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++    "docs/superpowers/specs/2026-11-09-guilda-backlog.md",
++    "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++    "docs/superpowers/specs/2026-11-09-guilda-pending-decisions.md",
++    "docs/superpowers/specs/2026-11-09-orchestrator-scenarios.md",
++    "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++    "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++    "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md"
++  ],
++  "blocks": {
++    "2026-11-09-guilda-0.1.1#S1": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 73,
++      "end": 86,
++      "title": "A scenario line with a colon stays in the section (D4) `@decided`",
++      "hash": "6c783e4d",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S2": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 88,
++      "end": 96,
++      "title": "An unindented continuation line stays in its scenario (D4) `@decided`",
++      "hash": "cb545dce",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S3": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 98,
++      "end": 106,
++      "title": "A real section heading still ends the section (D4) `@decided`",
++      "hash": "19581568",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S4": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 108,
++      "end": 118,
++      "title": "`lint-rules` accepts blank lines from a formatter (D11) `@decided`",
++      "hash": "a2f9979d",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S5": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 120,
++      "end": 126,
++      "title": "`lint-rules` still rejects a missing line (D11) `@decided`",
++      "hash": "e650e4f2",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S6": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 128,
++      "end": 136,
++      "title": "The README states when a project-scope install loads (D2) `@decided`",
++      "hash": "23198123",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S7": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 138,
++      "end": 144,
++      "title": "The parser reads both heading forms `@decided`",
++      "hash": "11203518",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S8": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 146,
++      "end": 155,
++      "title": "A 0.1.0 install reads the 0.1.1 entry `@decided`",
++      "hash": "e1926872",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S9": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 157,
++      "end": 165,
++      "title": "R19 runs with a missing or invalid config (D40) `@decided`",
++      "hash": "bbf3ef9e",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S10": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 167,
++      "end": 173,
++      "title": "R4 runs with an invalid config (D40) `@decided`",
++      "hash": "52e3456c",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S11": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 175,
++      "end": 182,
++      "title": "R18 runs with an invalid config (D40) `@decided`",
++      "hash": "f95ea74a",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S12": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 184,
++      "end": 191,
++      "title": "ARC6 runs with an invalid config (D40) `@decided`",
++      "hash": "10c9aedc",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S13": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 193,
++      "end": 202,
++      "title": "The laws do not run with no `.guilda/` folder (D40) `@decided`",
++      "hash": "dba18423",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S14": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 204,
++      "end": 211,
++      "title": "A violation record creates no `.guilda/` folder (D40) `@decided`",
++      "hash": "217012d8",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#S15": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 213,
++      "end": 224,
++      "title": "The session start notice shows once per session (D40) `@decided`",
++      "hash": "53c855f0",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#T1": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 377,
++      "end": 418,
++      "title": "QA report parser keeps colon lines (D4)",
++      "hash": "d2e740ff",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#T2": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 420,
++      "end": 463,
++      "title": "`lint-rules` accepts blank lines from a formatter (D11)",
++      "hash": "cfdd4522",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#T3": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 465,
++      "end": 494,
++      "title": "The CHANGELOG parser reads both heading forms",
++      "hash": "ffb31fb5",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#T4": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 496,
++      "end": 538,
++      "title": "Project layer state and the violation record (D40 foundation)",
++      "hash": "2327f85c",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#T5": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 540,
++      "end": 575,
++      "title": "R4 and R19 run in a broken project layer (D40)",
++      "hash": "1bd8fbcb",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#T6": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 577,
++      "end": 607,
++      "title": "R18 runs in a broken project layer (D40)",
++      "hash": "f784abd6",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#T7": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 609,
++      "end": 635,
++      "title": "ARC6 runs in a broken project layer (D40)",
++      "hash": "734b434f",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#T8": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 637,
++      "end": 668,
++      "title": "The session start notice of a broken project layer (D40)",
++      "hash": "74c0831e",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#T9": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 670,
++      "end": 717,
++      "title": "Version 0.1.1, CHANGELOG entry and README note",
++      "hash": "e19bcf13",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.1.1#M1": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.1.1.md",
++      "start": 746,
++      "end": 761,
++      "title": "Merge back to `feat/0.2` (after the user merges and tags)",
++      "hash": "3f60ec93",
++      "owners": [],
++      "citers": []
++    },
++    "R24": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 104,
++      "end": 116,
++      "title": "Review cycle by process level (D1)",
++      "hash": "35c85485",
++      "owners": [],
++      "citers": []
++    },
++    "R11": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 118,
++      "end": 127,
++      "title": "Rejections counted for each review unit (D1, D8)",
++      "hash": "eb14bf1d",
++      "owners": [],
++      "citers": []
++    },
++    "R22": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 129,
++      "end": 132,
++      "title": "no change",
++      "hash": "152bd5ee",
++      "owners": [],
++      "citers": []
++    },
++    "R13": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 134,
++      "end": 144,
++      "title": "Questions through the question tool (D23)",
++      "hash": "0edfcad8",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#ARC1": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 146,
++      "end": 155,
++      "title": "One decision at a time in the question tool (D23)",
++      "hash": "d02c21b0",
++      "owners": [],
++      "citers": []
++    },
++    "EXE2": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 157,
++      "end": 166,
++      "title": "The new test fails against the old code (D10)",
++      "hash": "fbd41896",
++      "owners": [],
++      "citers": []
++    },
++    "R4": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 168,
++      "end": 200,
++      "title": "A plan section or a plan file (D27)",
++      "hash": "da3dd96f",
++      "owners": [],
++      "citers": []
++    },
++    "R26": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 208,
++      "end": 219,
++      "title": "Labs run in a dispatched agent (D19)",
++      "hash": "ea1f71aa",
++      "owners": [],
++      "citers": []
++    },
++    "R27": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 221,
++      "end": 231,
++      "title": "Truth first; only the leads disagree (D46)",
++      "hash": "a4a34e0e",
++      "owners": [],
++      "citers": []
++    },
++    "R28": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 233,
++      "end": 265,
++      "title": "Tell the user when guilda is not set up (D40)",
++      "hash": "eee9b8fb",
++      "owners": [],
++      "citers": []
++    },
++    "R29": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 267,
++      "end": 295,
++      "title": "Production commands need the user's approval (D42)",
++      "hash": "fd91fb10",
++      "owners": [],
++      "citers": []
++    },
++    "R30": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 297,
++      "end": 321,
++      "title": "Skills by role group (D43)",
++      "hash": "b19886a2",
++      "owners": [],
++      "citers": []
++    },
++    "ARC9": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 344,
++      "end": 354,
++      "title": "A mutant for each new test (D7, issue #5)",
++      "hash": "494eb3b7",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S1": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1236,
++      "end": 1245,
++      "title": "`guilda:init` asks for the level (D1)",
++      "hash": "04250eae",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S2": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1247,
++      "end": 1253,
++      "title": "Laws run at `light` (D1)",
++      "hash": "c9c1d489",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S3": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1255,
++      "end": 1261,
++      "title": "A security zone gets a review at `light` (D1)",
++      "hash": "900ad497",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S4": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1263,
++      "end": 1269,
++      "title": "A field report with a secret is not sent (D3)",
++      "hash": "a9b5ffb3",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S5": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1271,
++      "end": 1280,
++      "title": "A field report without `gh` stays local (D3)",
++      "hash": "c2cddcd6",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S6": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1282,
++      "end": 1297,
++      "title": "The report type sets the label (D3)",
++      "hash": "30d962a1",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S7": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1299,
++      "end": 1305,
++      "title": "Mutant classification (D7)",
++      "hash": "1bb17a1f",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S8": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1307,
++      "end": 1321,
++      "title": "Small re-review at the journeyman tier (D8)",
++      "hash": "af672124",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S9": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1323,
++      "end": 1330,
++      "title": "A decision goes through the question tool (D23)",
++      "hash": "4a574a23",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S10": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1332,
++      "end": 1338,
++      "title": "`ios-on-linux` is offered only for a mobile project (D26)",
++      "hash": "55cdd6b4",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S11": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1340,
++      "end": 1348,
++      "title": "The R4 hook accepts a plan file next to its spec (D27)",
++      "hash": "4ad5edfe",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S12": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1350,
++      "end": 1356,
++      "title": "The brief names the domain skills (D28)",
++      "hash": "11d21ab1",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S13": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1358,
++      "end": 1384,
++      "title": "guilda without the official marketplace (D28, D2)",
++      "hash": "1a376932",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S14": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1386,
++      "end": 1392,
++      "title": "The AI artifact gate (D29)",
++      "hash": "7c51e2ec",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S15": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1394,
++      "end": 1416,
++      "title": "The core Architect file is small (D30)",
++      "hash": "de68239e",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S16": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1418,
++      "end": 1428,
++      "title": "A broken project layer gets the safe defaults (D40)",
++      "hash": "1e4fa105",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S17": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1430,
++      "end": 1441,
++      "title": "The core plugin has no dependency (D40, U2)",
++      "hash": "faeb7ffe",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S18": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1443,
++      "end": 1456,
++      "title": "A 0.1.x project layer migrates at session start (D2, U3, D40)",
++      "hash": "5a7f15c9",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S19": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1458,
++      "end": 1465,
++      "title": "Readers accept each published format (D40)",
++      "hash": "31b726e3",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S20": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1467,
++      "end": 1475,
++      "title": "`guilda:init` writes the `CLAUDE.md` block (D2)",
++      "hash": "5672ae29",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S21": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1477,
++      "end": 1495,
++      "title": "`doctor` reports each check with its evidence (D2)",
++      "hash": "7f8cf62f",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S22": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1497,
++      "end": 1509,
++      "title": "A brief file without `Base commit:` is refused (D5, U6)",
++      "hash": "ff518a74",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S23": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1511,
++      "end": 1518,
++      "title": "A builder check runs before approval (D6)",
++      "hash": "8c166e94",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S24": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1520,
++      "end": 1526,
++      "title": "`guilda:init` writes the `GLOSSARY.md` skeleton (D6)",
++      "hash": "9645318e",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S25": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1528,
++      "end": 1535,
++      "title": "A spec review verdict does not count as a rejection (D8)",
++      "hash": "597a489b",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S26": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1537,
++      "end": 1544,
++      "title": "The plan has a producer/consumer table (D9)",
++      "hash": "09e65871",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S27": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1546,
++      "end": 1553,
++      "title": "Each dispatch states the reply language, and ARC4 falls back one tier (D10)",
++      "hash": "e569f036",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S28": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1555,
++      "end": 1561,
++      "title": "`guilda:init` detects a formatter (D11)",
++      "hash": "c230ba1d",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S29": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1563,
++      "end": 1569,
++      "title": "A lab report without an agent ID is rejected (D19, D34)",
++      "hash": "4da98aa8",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S30": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1571,
++      "end": 1580,
++      "title": "`guilda:init` asks for the `explain` setting (D23)",
++      "hash": "70e9d438",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S31": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1582,
++      "end": 1589,
++      "title": "Only four skills are user commands (D24)",
++      "hash": "f85d05b3",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S32": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1591,
++      "end": 1598,
++      "title": "Triage sends each item to its group (D25)",
++      "hash": "6c41026f",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S33": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1600,
++      "end": 1607,
++      "title": "The agent creator measures a new agent before use (D41)",
++      "hash": "28e0986d",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S34": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1609,
++      "end": 1620,
++      "title": "A production action needs the user's approval (D42)",
++      "hash": "0e8c26ca",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S35": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1622,
++      "end": 1640,
++      "title": "An agent loads only the skills of its group (D43)",
++      "hash": "986d4b71",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S36": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1642,
++      "end": 1648,
++      "title": "Each skill use in a plan has its plan line (D44)",
++      "hash": "4a8e98ec",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S37": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1650,
++      "end": 1662,
++      "title": "The AI group and the DevOps advisor are agents with a group (D42, D45)",
++      "hash": "754515db",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S38": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1664,
++      "end": 1672,
++      "title": "R27 is a core rule (D46)",
++      "hash": "1112e6ba",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S39": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1674,
++      "end": 1680,
++      "title": "A field report is sent only after each field is approved (D3)",
++      "hash": "d42586e3",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S40": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1682,
++      "end": 1689,
++      "title": "The domain skills come from an approved curation (D28, D29, D36, D42, D45)",
++      "hash": "5a2e4d1f",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S41": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1691,
++      "end": 1702,
++      "title": "R28 tells the user that guilda is not set up (D40)",
++      "hash": "07bfc04d",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S42": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1704,
++      "end": 1712,
++      "title": "The version notice sends the user to `guilda:update` (D40)",
++      "hash": "efb0537e",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S43": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1714,
++      "end": 1726,
++      "title": "`guilda:update` saves the migrated config after a yes (D40, U3)",
++      "hash": "561bccee",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#S44": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1728,
++      "end": 1736,
++      "title": "Each copy from `superpowers` has the MIT notice (D51)",
++      "hash": "876b9d0a",
++      "owners": [],
++      "citers": []
++    },
++    "S45": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1738,
++      "end": 1754,
++      "title": "One version in the three plugin manifests (O9, D51)",
++      "hash": "ff5a6103",
++      "owners": [],
++      "citers": []
++    },
++    "S46": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1756,
++      "end": 1778,
++      "title": "The R4 hook refuses a plan file made through Bash (D27)",
++      "hash": "9dcf9897",
++      "owners": [],
++      "citers": []
++    },
++    "S47": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 1780,
++      "end": 1792,
++      "title": "The always-on context has the short form of each rule (section 3h)",
++      "hash": "1673b6f9",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T1": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 2449,
++      "end": 2531,
++      "title": "Project layer state of 0.2.0 (D40 foundation)",
++      "hash": "5bdfbd6e",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T2": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 2533,
++      "end": 2595,
++      "title": "The brief check reads brief files and needs `Base commit:` (D5, U6, S25)",
++      "hash": "032456cb",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T3": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 2597,
++      "end": 2655,
++      "title": "R4: a plan file next to its spec, and plan files made through Bash (D27)",
++      "hash": "3d6b3e75",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T4": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 2657,
++      "end": 2705,
++      "title": "The version bump script (D51, O9)",
++      "hash": "4febf904",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T5": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 2707,
++      "end": 2789,
++      "title": "The core rule texts and the glossary (D1, D8, D10, D19, D23, D27, D46)",
++      "hash": "7d17762c",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T6": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 2791,
++      "end": 2841,
++      "title": "The five script copies of the Architect (D51, D5)",
++      "hash": "29cfa291",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T7": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 2843,
++      "end": 2898,
++      "title": "The config scripts: strict values, `schemaVersion` and `--migrate` (D1, D23, D40)",
++      "hash": "21f0b9d2",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T8": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 2900,
++      "end": 2973,
++      "title": "The session start and the subagent start of 0.2.0 (D1, D2, D40)",
++      "hash": "452322b6",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T9": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 2975,
++      "end": 3031,
++      "title": "`report-send` and the four issue templates (D3)",
++      "hash": "2cd404b5",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T10": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3033,
++      "end": 3077,
++      "title": "`doctor` (D2)",
++      "hash": "857ef3a5",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T11": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3079,
++      "end": 3131,
++      "title": "Three plugins, one marketplace (D40, D26, U2)",
++      "hash": "b00a01d5",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T12": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3133,
++      "end": 3170,
++      "title": "The `ios-on-linux` skill copy (D26)",
++      "hash": "43e1a201",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T17": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3172,
++      "end": 3223,
++      "title": "R28: tell the user when guilda is not set up (D40)",
++      "hash": "754ccd7b",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T26": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3225,
++      "end": 3284,
++      "title": "R29: the production lock (D42)",
++      "hash": "dda0d50a",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T27": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3286,
++      "end": 3327,
++      "title": "The core tells the user that the extension did not load (D2, D40, O1)",
++      "hash": "340c1184",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T30": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3329,
++      "end": 3403,
++      "title": "R30: skills by role group, and the `Skill` part of R28 (D43)",
++      "hash": "97ee9d03",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T13": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3420,
++      "end": 3478,
++      "title": "The Architect file: the rule blocks, the procedure steps and the split (D30, D6, D7, D23)",
++      "hash": "5061fe51",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T14": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3480,
++      "end": 3540,
++      "title": "The Reviewer of 0.2.0 (D8, D7, D19, D44)",
++      "hash": "4a3dc0d1",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T15": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3542,
++      "end": 3581,
++      "title": "The role fixes of the Executor, QA and Version Control (D10, D28)",
++      "hash": "9a7bb402",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T16": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3583,
++      "end": 3656,
++      "title": "`guilda:lab`, the lab report template and the three lab roles (D19, D25, D34)",
++      "hash": "feba62e0",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T18": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3658,
++      "end": 3703,
++      "title": "Reference `spec.md`: zones, concrete scenarios, the builder check and the skill lines (D1, D6, D44)",
++      "hash": "5d731e1c",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T19": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3705,
++      "end": 3745,
++      "title": "Reference `brief.md`: the brief fields of 0.2.0 (D5, D9, D10, D28)",
++      "hash": "54a45f9e",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T20": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3747,
++      "end": 3784,
++      "title": "Reference `waves.md`: parallel waves (D9)",
++      "hash": "b9fd2ffd",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T21": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3786,
++      "end": 3854,
++      "title": "The Architect core: triage, levels, `doctor`, tiers and questions (D25, D2, D8, D10, D23, D44)",
++      "hash": "89f46c30",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T22": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3856,
++      "end": 3900,
++      "title": "The AI artifact gate (D29)",
++      "hash": "cd9f581c",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T23": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3902,
++      "end": 3967,
++      "title": "`guilda:init` of 0.2.0 (D1, D2, D6, D11, D23, D25, D26)",
++      "hash": "a0217b7e",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T24": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 3969,
++      "end": 4010,
++      "title": "`guilda:update` saves the migrated config (D40, U3)",
++      "hash": "16127430",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T25": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 4012,
++      "end": 4077,
++      "title": "`guilda:report` (D3, D51)",
++      "hash": "f3224d04",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T28": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 4079,
++      "end": 4139,
++      "title": "Four new agent definitions (D42, D43, D45)",
++      "hash": "a553b207",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T29": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 4141,
++      "end": 4194,
++      "title": "Role groups in each agent and each core skill (D43, S37)",
++      "hash": "0d5f228f",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T31": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 4270,
++      "end": 4313,
++      "title": "The MIT notice of the copies, and the list of user skills (D51, D24)",
++      "hash": "ebaa18c1",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-09-guilda-0.2.0#T32": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-0.2.0.md",
++      "start": 4315,
++      "end": 4369,
++      "title": "Version 0.2.0, the CHANGELOG entry, the README and the ROADMAP",
++      "hash": "21e85908",
++      "owners": [],
++      "citers": []
++    },
++    "D1": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 107,
++      "end": 153,
++      "title": "Process levels",
++      "hash": "ea3d4700",
++      "owners": [],
++      "citers": []
++    },
++    "D2": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 155,
++      "end": 188,
++      "title": "Activation check",
++      "hash": "55e60154",
++      "owners": [],
++      "citers": []
++    },
++    "D3": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 190,
++      "end": 228,
++      "title": "Field report skill `guilda:report`",
++      "hash": "d967a996",
++      "owners": [],
++      "citers": []
++    },
++    "D4": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 230,
++      "end": 236,
++      "title": "QA report parser",
++      "hash": "0655c34f",
++      "owners": [],
++      "citers": []
++    },
++    "D5": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 238,
++      "end": 259,
++      "title": "Brief check and brief fields",
++      "hash": "1b14259d",
++      "owners": [],
++      "citers": []
++    },
++    "D6": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 261,
++      "end": 273,
++      "title": "Concrete specs",
++      "hash": "3036f435",
++      "owners": [],
++      "citers": []
++    },
++    "D7": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 275,
++      "end": 283,
++      "title": "Mutants",
++      "hash": "7b58f07e",
++      "owners": [],
++      "citers": []
++    },
++    "D8": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 285,
++      "end": 302,
++      "title": "Reviewer",
++      "hash": "981d5f3d",
++      "owners": [],
++      "citers": []
++    },
++    "D9": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 304,
++      "end": 318,
++      "title": "Parallel waves",
++      "hash": "ca58c6b7",
++      "owners": [],
++      "citers": []
++    },
++    "D10": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 320,
++      "end": 331,
++      "title": "Role fixes",
++      "hash": "a6855b31",
++      "owners": [],
++      "citers": []
++    },
++    "D11": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 333,
++      "end": 339,
++      "title": "`lint-rules` and formatters",
++      "hash": "d8147424",
++      "owners": [],
++      "citers": []
++    },
++    "D12": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 341,
++      "end": 358,
++      "title": "Agent identity and questions after the work",
++      "hash": "056566c8",
++      "owners": [],
++      "citers": []
++    },
++    "D13": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 360,
++      "end": 372,
++      "title": "Audit log of the agents",
++      "hash": "b85ad75b",
++      "owners": [],
++      "citers": []
++    },
++    "D14": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 374,
++      "end": 420,
++      "title": "Agent queue in code",
++      "hash": "7e1d3318",
++      "owners": [],
++      "citers": []
++    },
++    "D15": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 422,
++      "end": 461,
++      "title": "Foreman",
++      "hash": "7fb41de8",
++      "owners": [],
++      "citers": []
++    },
++    "D16": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 463,
++      "end": 475,
++      "title": "Security team",
++      "hash": "f28185b7",
++      "owners": [],
++      "citers": []
++    },
++    "D17": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 477,
++      "end": 497,
++      "title": "Agent addresses and messages outside the runtime",
++      "hash": "5da2d18b",
++      "owners": [],
++      "citers": []
++    },
++    "D18": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 499,
++      "end": 523,
++      "title": "Agent life cycle: no agent left running",
++      "hash": "b17106ae",
++      "owners": [],
++      "citers": []
++    },
++    "D19": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 525,
++      "end": 535,
++      "title": "Labs run in an agent",
++      "hash": "16f5212f",
++      "owners": [],
++      "citers": []
++    },
++    "D20": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 537,
++      "end": 557,
++      "title": "Agent panel as a terminal mod",
++      "hash": "a4a6fb30",
++      "owners": [],
++      "citers": []
++    },
++    "D21": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 559,
++      "end": 565,
++      "title": "Project status for any model",
++      "hash": "c84551f5",
++      "owners": [],
++      "citers": []
++    },
++    "D22": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 567,
++      "end": 599,
++      "title": "Consumption and pace of work",
++      "hash": "bfcaf315",
++      "owners": [],
++      "citers": []
++    },
++    "D23": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 601,
++      "end": 618,
++      "title": "Decisions go through the question tool",
++      "hash": "437778f6",
++      "owners": [],
++      "citers": []
++    },
++    "D24": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 620,
++      "end": 641,
++      "title": "Few commands",
++      "hash": "3e5062a5",
++      "owners": [],
++      "citers": []
++    },
++    "D25": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 643,
++      "end": 680,
++      "title": "Agent groups and the lab roles",
++      "hash": "60976720",
++      "owners": [],
++      "citers": []
++    },
++    "D26": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 682,
++      "end": 694,
++      "title": "Optional tool plugins: ios-on-linux",
++      "hash": "1e2e5dbb",
++      "owners": [],
++      "citers": []
++    },
++    "D27": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 696,
++      "end": 740,
++      "title": "Traceability with content hashes",
++      "hash": "dae773ee",
++      "owners": [],
++      "citers": []
++    },
++    "D28": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 742,
++      "end": 789,
++      "title": "A generic Executor with domain skills",
++      "hash": "5c7fa0fc",
++      "owners": [],
++      "citers": []
++    },
++    "D29": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 791,
++      "end": 808,
++      "title": "AI engineering, for guilda and for user projects",
++      "hash": "98bad7f0",
++      "owners": [],
++      "citers": []
++    },
++    "D30": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 810,
++      "end": 835,
++      "title": "A lean Architect with reference files",
++      "hash": "73ae28f7",
++      "owners": [],
++      "citers": []
++    },
++    "D31": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 837,
++      "end": 857,
++      "title": "The Architect as its own agent",
++      "hash": "c438b9e1",
++      "owners": [],
++      "citers": []
++    },
++    "D32": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 859,
++      "end": 870,
++      "title": "Name an agent, and the system takes the responsibility",
++      "hash": "792b4975",
++      "owners": [],
++      "citers": []
++    },
++    "D33": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 872,
++      "end": 893,
++      "title": "Click a reference, open the right place",
++      "hash": "38956eba",
++      "owners": [],
++      "citers": []
++    },
++    "D34": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 895,
++      "end": 918,
++      "title": "Lab report format",
++      "hash": "cc689355",
++      "owners": [],
++      "citers": []
++    },
++    "D35": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 920,
++      "end": 931,
++      "title": "Measure token use at every level",
++      "hash": "c0a7696f",
++      "owners": [],
++      "citers": []
++    },
++    "D36": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 933,
++      "end": 943,
++      "title": "Two lab skills for experiments",
++      "hash": "7e001761",
++      "owners": [],
++      "citers": []
++    },
++    "D37": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 945,
++      "end": 954,
++      "title": "The Security Lead is an agent that decides",
++      "hash": "5fd07ca8",
++      "owners": [],
++      "citers": []
++    },
++    "D38": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 956,
++      "end": 966,
++      "title": "Resume after a usage limit, only in the same project",
++      "hash": "d6273f3b",
++      "owners": [],
++      "citers": []
++    },
++    "D39": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 969,
++      "end": 988,
++      "title": "Make the Reviewer stronger from alignment research `@decided`",
++      "hash": "f2642d65",
++      "owners": [],
++      "citers": []
++    },
++    "D40": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 990,
++      "end": 1069,
++      "title": "Compatibility: a core plugin and extension plugins `@decided`",
++      "hash": "44dc3168",
++      "owners": [],
++      "citers": []
++    },
++    "D41": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1071,
++      "end": 1088,
++      "title": "An agent creator at the level of skill-creator `@decided`",
++      "hash": "a78a5288",
++      "owners": [],
++      "citers": []
++    },
++    "D42": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1090,
++      "end": 1111,
++      "title": "DevOps: an advisor agent, a skill and a production lock `@decided`",
++      "hash": "d787f860",
++      "owners": [],
++      "citers": []
++    },
++    "D43": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1113,
++      "end": 1164,
++      "title": "Skills isolated by role group `@decided`",
++      "hash": "9dc3c966",
++      "owners": [],
++      "citers": []
++    },
++    "D44": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1166,
++      "end": 1174,
++      "title": "The Architect plans each skill and calls the area leads `@decided`",
++      "hash": "fb25a2a9",
++      "owners": [],
++      "citers": []
++    },
++    "D45": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1176,
++      "end": 1208,
++      "title": "AI is a fourth role group `@decided`",
++      "hash": "827173d2",
++      "owners": [],
++      "citers": []
++    },
++    "D46": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1210,
++      "end": 1239,
++      "title": "Truth first, and disagree when needed, in every role `@decided`",
++      "hash": "23b4751d",
++      "owners": [],
++      "citers": []
++    },
++    "D47": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1241,
++      "end": 1279,
++      "title": "The guild council (Cúpula da Guilda) `@decided`",
++      "hash": "4c391c63",
++      "owners": [],
++      "citers": []
++    },
++    "D48": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1281,
++      "end": 1319,
++      "title": "User presence: away mode `@decided`",
++      "hash": "f569b332",
++      "owners": [],
++      "citers": []
++    },
++    "D49": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1321,
++      "end": 1332,
++      "title": "Mention an agent in the main session to talk to it directly `@decided`",
++      "hash": "f131f842",
++      "owners": [],
++      "citers": []
++    },
++    "D50": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1334,
++      "end": 1367,
++      "title": "The main session is only the chat; the truth lives in code `@proposed`",
++      "hash": "79b5793c",
++      "owners": [],
++      "citers": []
++    },
++    "D51": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1369,
++      "end": 1431,
++      "title": "Reuse superpowers `@decided`",
++      "hash": "770ea7b7",
++      "owners": [],
++      "citers": []
++    },
++    "E1": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1435,
++      "end": 1439,
++      "title": "Process levels",
++      "hash": "c047d564",
++      "owners": [],
++      "citers": []
++    },
++    "E2": {
++      "file": "docs/superpowers/specs/2026-11-09-guilda-decisions.md",
++      "start": 1441,
++      "end": 1446,
++      "title": "Persistent agent identity",
++      "hash": "08653c6d",
++      "owners": [],
++      "citers": []
++    },
++    "X1": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 18,
++      "end": 61,
++      "title": "Rule IDs, the full-file limit and the always-on context",
++      "hash": "2420fb16",
++      "owners": [],
++      "citers": []
++    },
++    "X2": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 63,
++      "end": 93,
++      "title": "The writer of the queue (D14 `@decided`)",
++      "hash": "46157719",
++      "owners": [],
++      "citers": []
++    },
++    "X3": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 95,
++      "end": 111,
++      "title": "One identity path (D14 `@decided`, D12, D17)",
++      "hash": "68ee2a69",
++      "owners": [],
++      "citers": []
++    },
++    "X4": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 113,
++      "end": 136,
++      "title": "ID and address patterns",
++      "hash": "b43afc43",
++      "owners": [],
++      "citers": []
++    },
++    "X5": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 138,
++      "end": 165,
++      "title": "One event vocabulary",
++      "hash": "6b745052",
++      "owners": [],
++      "citers": []
++    },
++    "X6": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 167,
++      "end": 204,
++      "title": "Hook files, matchers and the `Stop` behaviors",
++      "hash": "0f392c0c",
++      "owners": [],
++      "citers": []
++    },
++    "X7": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 206,
++      "end": 211,
++      "title": "The input of the panel",
++      "hash": "c82deaaa",
++      "owners": [],
++      "citers": []
++    },
++    "X8": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 213,
++      "end": 220,
++      "title": "How the Architect asks the user (D23)",
++      "hash": "59dad00d",
++      "owners": [],
++      "citers": []
++    },
++    "X9": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 222,
++      "end": 235,
++      "title": "Laws fail closed; one project hash",
++      "hash": "4c775283",
++      "owners": [],
++      "citers": []
++    },
++    "R31": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 365,
++      "end": 388,
++      "title": "Cite each block that a task uses (D27)",
++      "hash": "8c80eb50",
++      "owners": [],
++      "citers": []
++    },
++    "R32": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 390,
++      "end": 423,
++      "title": "One writer for the queue (D14)",
++      "hash": "cdb1f53f",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S1": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1357,
++      "end": 1365,
++      "title": "The index finds each block and skips a code fence (D27)",
++      "hash": "08c8e34a",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S2": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1367,
++      "end": 1377,
++      "title": "The hash ignores the tags and the white space (D27)",
++      "hash": "647350f5",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S3": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1379,
++      "end": 1388,
++      "title": "A suspect link shows the block then and now (D27, R31)",
++      "hash": "9c8a6c54",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S4": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1390,
++      "end": 1398,
++      "title": "Unknown, ambiguous and qualified keys (D27)",
++      "hash": "462d35dc",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S5": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1400,
++      "end": 1408,
++      "title": "An ID that moves keeps its key; a plan task in two parts (D27, L3)",
++      "hash": "01f349d7",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S6": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1410,
++      "end": 1416,
++      "title": "NO-OWNER counts only the covered IDs (D27)",
++      "hash": "7194eefa",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S7": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1418,
++      "end": 1425,
++      "title": "`show` prints one block; a read commit lost by a rebase (D27, L3)",
++      "hash": "fa22cda4",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S8": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1427,
++      "end": 1435,
++      "title": "The Reviewer gate for R31 (D27)",
++      "hash": "34402ee8",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S9": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1437,
++      "end": 1449,
++      "title": "R31 and R32 are core rules (D27, D14)",
++      "hash": "d13e280c",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S10": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1451,
++      "end": 1467,
++      "title": "The queue moves a task from `pending` to `done` (D14)",
++      "hash": "4cce0dc9",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S11": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1469,
++      "end": 1481,
++      "title": "Timeouts, retry and `dead` (D14)",
++      "hash": "942e3a79",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S12": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1483,
++      "end": 1491,
++      "title": "A late `done`, and a signal of an old attempt (D14, L1)",
++      "hash": "919d3473",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S13": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1493,
++      "end": 1501,
++      "title": "A partial line and a bad line (D14, L1)",
++      "hash": "03180ee0",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S14": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1503,
++      "end": 1511,
++      "title": "Two writers (D14, L1)",
++      "hash": "34f2ca46",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S15": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1513,
++      "end": 1520,
++      "title": "`held` has no reason (D14, D48)",
++      "hash": "731d78d8",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S16": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1522,
++      "end": 1544,
++      "title": "R32 refuses a hand edit and a subagent writer (D14)",
++      "hash": "1fb01d01",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S17": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1546,
++      "end": 1554,
++      "title": "An ID cannot leave the queue folder (D14)",
++      "hash": "edb6b89c",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S18": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1556,
++      "end": 1565,
++      "title": "The identity hook writes a signal file, not the journal (D12)",
++      "hash": "7c2e53ef",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S19": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1567,
++      "end": 1574,
++      "title": "A verdict with questions (D12)",
++      "hash": "a7baf6a7",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S20": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1576,
++      "end": 1588,
++      "title": "The audit line keeps no secret (D13)",
++      "hash": "c950ea7e",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S21": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1590,
++      "end": 1610,
++      "title": "The end of an agent records its tokens (D13, D22, L2)",
++      "hash": "ab1fa986",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S22": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1612,
++      "end": 1625,
++      "title": "`status` prints the state (D21)",
++      "hash": "a0a24a95",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S23": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1627,
++      "end": 1641,
++      "title": "Name an agent (D32)",
++      "hash": "6c59d016",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S24": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1643,
++      "end": 1663,
++      "title": "The cost record (D35)",
++      "hash": "a53164c3",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S25": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1665,
++      "end": 1671,
++      "title": "The session level without `superpowers` (D35, D51)",
++      "hash": "dc37a688",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S26": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1673,
++      "end": 1686,
++      "title": "The panel shows only external agents (D20)",
++      "hash": "9377a1d7",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S27": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1688,
++      "end": 1695,
++      "title": "A row hides after `done`; nothing without guilda (D20, L4)",
++      "hash": "c24b4b96",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S28": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1697,
++      "end": 1706,
++      "title": "The doctor mark and the work hours (D24, D20)",
++      "hash": "97314bb1",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S29": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1708,
++      "end": 1715,
++      "title": "The `guilda:init` progress pane (D24, L4)",
++      "hash": "bd9a5152",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S30": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1717,
++      "end": 1726,
++      "title": "The detail pane, the command and the click (D20, D24, U3, L4)",
++      "hash": "7e8c931c",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S31": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1728,
++      "end": 1740,
++      "title": "A 0.2.0 project layer works with 0.3.0 (D40)",
++      "hash": "0529b7b0",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S32": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1742,
++      "end": 1749,
++      "title": "The Architect runs the checks before a dispatch (D27, D14)",
++      "hash": "976ec241",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S33": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1751,
++      "end": 1759,
++      "title": "Four plugins with one version (D20, D51)",
++      "hash": "5b72e2ff",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S34": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1761,
++      "end": 1768,
++      "title": "Another tool reads the status (D21, U8, L5)",
++      "hash": "b9716b58",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S35": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1770,
++      "end": 1781,
++      "title": "A suspect line of an old dispatch goes away (D27)",
++      "hash": "ea9893aa",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S36": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1783,
++      "end": 1794,
++      "title": "A Reviewer run gets an address, an agent event and its task (D12, D14)",
++      "hash": "03258350",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S37": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1796,
++      "end": 1806,
++      "title": "The legacy test of R31 fails closed (D27, D40)",
++      "hash": "a96984bc",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S38": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1808,
++      "end": 1819,
++      "title": "Two Parts of one plan do not collide (D14)",
++      "hash": "0223045d",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S39": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1821,
++      "end": 1832,
++      "title": "A crash between the dispatch event and the dispatch (D14, SC-G19, L1)",
++      "hash": "451a86b4",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S40": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1834,
++      "end": 1846,
++      "title": "The signal commands and the usage of an external run (D14, D35)",
++      "hash": "aba4d1e3",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S41": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1848,
++      "end": 1858,
++      "title": "A project from 0.2.0 gets the status line (D21, D40)",
++      "hash": "c53614f9",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S42": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1860,
++      "end": 1869,
++      "title": "The hooks of a subagent write its signals (D14, U9, L2)",
++      "hash": "3df348e0",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S43": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1871,
++      "end": 1880,
++      "title": "A spec edit gets the trace warning (D27)",
++      "hash": "b8fb2423",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.3.0#S44": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.3.0.md",
++      "start": 1882,
++      "end": 1892,
++      "title": "`guilda:init` writes its progress file (D24)",
++      "hash": "fb635cda",
++      "owners": [],
++      "citers": []
++    },
++    "2026-11-10-guilda-0.4.0#ARC1": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 160,
++      "end": 173,
++      "title": "One decision at a time, through the main session (D31, D23)",
++      "hash": "3d926c10",
++      "owners": [],
++      "citers": []
++    },
++    "R33": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 175,
++      "end": 186,
++      "title": "State questions go to the Architect or a file (D31)",
++      "hash": "363419bd",
++      "owners": [],
++      "citers": []
++    },
++    "R34": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 188,
++      "end": 214,
++      "title": "The bus changes only through the bus script (D17, lab `external-agent` risk 1)",
++      "hash": "ea8d289f",
++      "owners": [],
++      "citers": []
++    },
++    "R35": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 216,
++      "end": 247,
++      "title": "A user decision needs a user record (D31, R12)",
++      "hash": "451e411d",
++      "owners": [],
++      "citers": []
++    },
++    "S4-01": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 907,
++      "end": 917,
++      "title": "The addresses of 0.4.0 (D17, X3, X4)",
++      "hash": "8f324d39",
++      "owners": [],
++      "citers": []
++    },
++    "S4-02": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 919,
++      "end": 925,
++      "title": "A send appends one message (D17)",
++      "hash": "a58871c1",
++      "owners": [],
++      "citers": []
++    },
++    "S4-03": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 927,
++      "end": 933,
++      "title": "A send to an unknown address, and a long text (D17)",
++      "hash": "fe538c9a",
++      "owners": [],
++      "citers": []
++    },
++    "S4-04": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 935,
++      "end": 941,
++      "title": "Two senders at the same time (D17, D18)",
++      "hash": "8a6a8b94",
++      "owners": [],
++      "citers": []
++    },
++    "S4-05": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 943,
++      "end": 949,
++      "title": "The mailbox reader is tolerant (D40)",
++      "hash": "90562b81",
++      "owners": [],
++      "citers": []
++    },
++    "S4-06": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 951,
++      "end": 961,
++      "title": "The binding table comes from the journal (D14, D17)",
++      "hash": "ddc018b6",
++      "owners": [],
++      "citers": []
++    },
++    "S4-07": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 963,
++      "end": 972,
++      "title": "The identity hook of 0.3.0 gets three fields (D17, X3)",
++      "hash": "3e62311f",
++      "owners": [],
++      "citers": []
++    },
++    "S4-08": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 974,
++      "end": 981,
++      "title": "The router delivers in order and refuses a second run (D17)",
++      "hash": "915199f8",
++      "owners": [],
++      "citers": []
++    },
++    "S4-09": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 983,
++      "end": 991,
++      "title": "The exact argv of a message turn (D18)",
++      "hash": "2a0cd123",
++      "owners": [],
++      "citers": []
++    },
++    "S4-10": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 993,
++      "end": 1000,
++      "title": "A failed message turn (R9, D17)",
++      "hash": "2dd0dbf4",
++      "owners": [],
++      "citers": []
++    },
++    "S4-11": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1002,
++      "end": 1010,
++      "title": "A run past its timeout (D18)",
++      "hash": "d165e742",
++      "owners": [],
++      "citers": []
++    },
++    "S4-12": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1012,
++      "end": 1019,
++      "title": "The clean-up stops only its own run (D18)",
++      "hash": "4c8b866f",
++      "owners": [],
++      "citers": []
++    },
++    "S4-13": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1021,
++      "end": 1027,
++      "title": "The adapter is off by default (D18)",
++      "hash": "6cf8cacc",
++      "owners": [],
++      "citers": []
++    },
++    "S4-14": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1029,
++      "end": 1041,
++      "title": "The bus law (R34)",
++      "hash": "0c1a17fe",
++      "owners": [],
++      "citers": []
++    },
++    "S4-15": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1043,
++      "end": 1050,
++      "title": "A user record verifies; a forged one does not (R35)",
++      "hash": "ec095be8",
++      "owners": [],
++      "citers": []
++    },
++    "S4-16": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1052,
++      "end": 1058,
++      "title": "An answer to the question tool is recorded (R35)",
++      "hash": "98978df5",
++      "owners": [],
++      "citers": []
++    },
++    "S4-17": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1060,
++      "end": 1066,
++      "title": "An answer from another channel is advice (D31)",
++      "hash": "a0731124",
++      "owners": [],
++      "citers": []
++    },
++    "S4-18": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1068,
++      "end": 1076,
++      "title": "The reply contract (D17)",
++      "hash": "c1dc07eb",
++      "owners": [],
++      "citers": []
++    },
++    "S4-19": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1078,
++      "end": 1084,
++      "title": "The Architect reply format (ARC1)",
++      "hash": "96b8dc55",
++      "owners": [],
++      "citers": []
++    },
++    "S4-20": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1086,
++      "end": 1093,
++      "title": "The main session relays a request (D31)",
++      "hash": "c0ba3fa1",
++      "owners": [],
++      "citers": []
++    },
++    "S4-21": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1095,
++      "end": 1101,
++      "title": "A state question goes to the store (R33)",
++      "hash": "084bad5f",
++      "owners": [],
++      "citers": []
++    },
++    "S4-22": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1103,
++      "end": 1114,
++      "title": "A pending message for the Architect at the end of a turn (D31)",
++      "hash": "cf58efee",
++      "owners": [],
++      "citers": []
++    },
++    "S4-23": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1116,
++      "end": 1124,
++      "title": "A Codex agent gets its messages (Codex adapter)",
++      "hash": "6a37ef2f",
++      "owners": [],
++      "citers": []
++    },
++    "S4-24": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1126,
++      "end": 1132,
++      "title": "A joined Codex agent keeps its address (Codex adapter)",
++      "hash": "8e62c898",
++      "owners": [],
++      "citers": []
++    },
++    "S4-25": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1134,
++      "end": 1141,
++      "title": "A live Codex session talks to the Architect (Codex adapter)",
++      "hash": "7cbdd067",
++      "owners": [],
++      "citers": []
++    },
++    "S4-26": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1143,
++      "end": 1150,
++      "title": "A reference becomes a link (D33)",
++      "hash": "512198ca",
++      "owners": [],
++      "citers": []
++    },
++    "S4-27": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1152,
++      "end": 1158,
++      "title": "A link out of the project is text (D33)",
++      "hash": "22cc2418",
++      "owners": [],
++      "citers": []
++    },
++    "S4-28": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1160,
++      "end": 1166,
++      "title": "A click opens the right line (D33)",
++      "hash": "b3c1fa7a",
++      "owners": [],
++      "citers": []
++    },
++    "S4-29": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1168,
++      "end": 1175,
++      "title": "A mention reaches the live Architect (D49)",
++      "hash": "289ce68e",
++      "owners": [],
++      "citers": []
++    },
++    "S4-30": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1177,
++      "end": 1184,
++      "title": "A 0.3.x project works after the update (D40)",
++      "hash": "e8b39e12",
++      "owners": [],
++      "citers": []
++    },
++    "S4-31": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1186,
++      "end": 1192,
++      "title": "The first bus write ignores the runtime files (D18)",
++      "hash": "99d96d86",
++      "owners": [],
++      "citers": []
++    },
++    "S4-32": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1194,
++      "end": 1206,
++      "title": "The panel shows the binding rows (D20)",
++      "hash": "48f02898",
++      "owners": [],
++      "citers": []
++    },
++    "S4-33": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1208,
++      "end": 1217,
++      "title": "One command stops each run (D18)",
++      "hash": "fd2216ec",
++      "owners": [],
++      "citers": []
++    },
++    "S4-34": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1219,
++      "end": 1228,
++      "title": "The end of a session stops its runs (D18)",
++      "hash": "5fd912a8",
++      "owners": [],
++      "citers": []
++    },
++    "S4-35": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1230,
++      "end": 1239,
++      "title": "No agent reads the key (R34, X6, X9)",
++      "hash": "c0832660",
++      "owners": [],
++      "citers": []
++    },
++    "S4-36": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1241,
++      "end": 1249,
++      "title": "A Codex channel is advice only (C4-30)",
++      "hash": "6381e1b9",
++      "owners": [],
++      "citers": []
++    },
++    "S4-37": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1251,
++      "end": 1258,
++      "title": "A commit link opens the commit (D33)",
++      "hash": "325c497c",
++      "owners": [],
++      "citers": []
++    },
++    "S4-38": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1260,
++      "end": 1270,
++      "title": "The always-on context of 0.4.0 fits its limit (X1)",
++      "hash": "ac480e35",
++      "owners": [],
++      "citers": []
++    },
++    "S4-39": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1272,
++      "end": 1280,
++      "title": "The `delivered` receipt of a relay (D17, 4d)",
++      "hash": "b227f416",
++      "owners": [],
++      "citers": []
++    },
++    "S4-40": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1282,
++      "end": 1289,
++      "title": "The writer row of 0.4.0 (R32, X2)",
++      "hash": "1ac65c96",
++      "owners": [],
++      "citers": []
++    },
++    "S4-41": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1291,
++      "end": 1299,
++      "title": "A closed task unbinds its address; the Architect binds with no task (D17)",
++      "hash": "7d4513e3",
++      "owners": [],
++      "citers": []
++    },
++    "S4-42": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1301,
++      "end": 1308,
++      "title": "An Architect reply with no `SUMMARY:` (ARC1)",
++      "hash": "5ed26ddb",
++      "owners": [],
++      "citers": []
++    },
++    "S4-43": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1310,
++      "end": 1324,
++      "title": "The adapter files, the `doctor` line and the Codex `Stop` output (Codex adapter, C4-24)",
++      "hash": "9bb2e074",
++      "owners": [],
++      "citers": []
++    },
++    "S4-44": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.4.0.md",
++      "start": 1326,
++      "end": 1340,
++      "title": "A record must state the item; no relay text in a run; a dead parent (R35, 4f, 4i)",
++      "hash": "67310712",
++      "owners": [],
++      "citers": []
++    },
++    "R36": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 147,
++      "end": 156,
++      "title": "Only the user starts the supervisor (D15 G5)",
++      "hash": "c566050b",
++      "owners": [],
++      "citers": []
++    },
++    "R37": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 158,
++      "end": 168,
++      "title": "Red team limits (D16, D28)",
++      "hash": "5a48dfa0",
++      "owners": [],
++      "citers": []
++    },
++    "R38": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 170,
++      "end": 179,
++      "title": "Usage is read only (D22)",
++      "hash": "08281a1b",
++      "owners": [],
++      "citers": []
++    },
++    "R39": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 181,
++      "end": 191,
++      "title": "The away file (D48)",
++      "hash": "7436dcf0",
++      "owners": [],
++      "citers": []
++    },
++    "R40": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 193,
++      "end": 203,
++      "title": "The user's actions wait while the user is away (D48)",
++      "hash": "bb976dac",
++      "owners": [],
++      "citers": []
++    },
++    "R41": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 205,
++      "end": 216,
++      "title": "The resume trigger is bound to one project (D38)",
++      "hash": "27bcee85",
++      "owners": [],
++      "citers": []
++    },
++    "SX1": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 287,
++      "end": 296,
++      "title": "Security Executor rule, in `agents/security-executor.md`",
++      "hash": "65c4aeaa",
++      "owners": [],
++      "citers": []
++    },
++    "S5-1": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1099,
++      "end": 1104,
++      "title": "`watch` prints nothing on a healthy flow (D15)",
++      "hash": "53840b66",
++      "owners": [],
++      "citers": []
++    },
++    "S5-2": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1106,
++      "end": 1111,
++      "title": "`watch` prints one line for a ready task and exits (D15, SC-G1)",
++      "hash": "dd460710",
++      "owners": [],
++      "citers": []
++    },
++    "S5-3": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1113,
++      "end": 1118,
++      "title": "`watch` sleeps until a time (SC-G1)",
++      "hash": "38846037",
++      "owners": [],
++      "citers": []
++    },
++    "S5-4": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1120,
++      "end": 1125,
++      "title": "`watch` reports a blocked queue one time (SC-G14)",
++      "hash": "fcddead4",
++      "owners": [],
++      "citers": []
++    },
++    "S5-5": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1127,
++      "end": 1140,
++      "title": "Only the session of the claim writes the queue (R32, X2)",
++      "hash": "9c68c95a",
++      "owners": [],
++      "citers": []
++    },
++    "S5-6": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1142,
++      "end": 1151,
++      "title": "A stop needs a safe save or the Architect (SUP3)",
++      "hash": "a58c5672",
++      "owners": [],
++      "citers": []
++    },
++    "S5-7": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1153,
++      "end": 1160,
++      "title": "The `Stop` hook blocks while a task is ready (D15)",
++      "hash": "0a7cd1f5",
++      "owners": [],
++      "citers": []
++    },
++    "S5-8": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1162,
++      "end": 1167,
++      "title": "The `Stop` hook loop guard (D15)",
++      "hash": "77470fcc",
++      "owners": [],
++      "citers": []
++    },
++    "S5-9": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1169,
++      "end": 1175,
++      "title": "Only the user starts the supervisor (G5, R36)",
++      "hash": "ee3896e0",
++      "owners": [],
++      "citers": []
++    },
++    "S5-10": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1177,
++      "end": 1182,
++      "title": "Pace off without `cswap` (D22)",
++      "hash": "f93a6277",
++      "owners": [],
++      "citers": []
++    },
++    "S5-11": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1184,
++      "end": 1193,
++      "title": "The pace computation (D22)",
++      "hash": "866f110b",
++      "owners": [],
++      "citers": []
++    },
++    "S5-12": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1195,
++      "end": 1200,
++      "title": "Old usage data (SC-G9)",
++      "hash": "5f8f0fc6",
++      "owners": [],
++      "citers": []
++    },
++    "S5-13": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1202,
++      "end": 1208,
++      "title": "The adapter keeps no account data (D22, R38)",
++      "hash": "6d3405cf",
++      "owners": [],
++      "citers": []
++    },
++    "S5-14": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1210,
++      "end": 1215,
++      "title": "The hook refuses account commands (R38)",
++      "hash": "043d2745",
++      "owners": [],
++      "citers": []
++    },
++    "S5-15": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1217,
++      "end": 1231,
++      "title": "The resume refuses another project (R41)",
++      "hash": "52ceb111",
++      "owners": [],
++      "citers": []
++    },
++    "S5-16": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1233,
++      "end": 1238,
++      "title": "The resume waits when no account has usage (D38)",
++      "hash": "96973f8a",
++      "owners": [],
++      "citers": []
++    },
++    "S5-17": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1240,
++      "end": 1247,
++      "title": "A restart is not a limit stop (G5)",
++      "hash": "32e2ad5e",
++      "owners": [],
++      "citers": []
++    },
++    "S5-18": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1249,
++      "end": 1256,
++      "title": "The Security Executor needs a risk area and an approval (R37)",
++      "hash": "fcf8ae0f",
++      "owners": [],
++      "citers": []
++    },
++    "S5-19": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1258,
++      "end": 1270,
++      "title": "The hook refuses outside actions (R37)",
++      "hash": "345e466d",
++      "owners": [],
++      "citers": []
++    },
++    "S5-20": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1272,
++      "end": 1277,
++      "title": "The Security Executor definition is restricted (D28)",
++      "hash": "66deb7ec",
++      "owners": [],
++      "citers": []
++    },
++    "S5-21": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1279,
++      "end": 1284,
++      "title": "Only a Security agent loads `red-team` (D43)",
++      "hash": "0c51fec8",
++      "owners": [],
++      "citers": []
++    },
++    "S5-22": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1286,
++      "end": 1291,
++      "title": "The Security Lead does not edit (D16, D37)",
++      "hash": "c951d530",
++      "owners": [],
++      "citers": []
++    },
++    "S5-23": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1293,
++      "end": 1298,
++      "title": "The red team skills come from an approved curation (D28)",
++      "hash": "5f66a765",
++      "owners": [],
++      "citers": []
++    },
++    "S5-24": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1300,
++      "end": 1309,
++      "title": "A council needs the user's yes (D47, ARC12)",
++      "hash": "20737397",
++      "owners": [],
++      "citers": []
++    },
++    "S5-25": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1311,
++      "end": 1319,
++      "title": "Only the floor holder speaks (CNL1)",
++      "hash": "0601646a",
++      "owners": [],
++      "citers": []
++    },
++    "S5-26": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1321,
++      "end": 1326,
++      "title": "A council record enters the register (D47)",
++      "hash": "38168f1a",
++      "owners": [],
++      "citers": []
++    },
++    "S5-27": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1328,
++      "end": 1333,
++      "title": "The Judge states no view (CNL2)",
++      "hash": "1144e440",
++      "owners": [],
++      "citers": []
++    },
++    "S5-28": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1335,
++      "end": 1342,
++      "title": "Away set and clear (D48)",
++      "hash": "f079f632",
++      "owners": [],
++      "citers": []
++    },
++    "S5-29": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1344,
++      "end": 1354,
++      "title": "Agents cannot read the away state (R39)",
++      "hash": "a35e2ca3",
++      "owners": [],
++      "citers": []
++    },
++    "S5-30": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1356,
++      "end": 1364,
++      "title": "Actions that need the user wait (R40)",
++      "hash": "cdcf434e",
++      "owners": [],
++      "citers": []
++    },
++    "S5-31": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1366,
++      "end": 1371,
++      "title": "Held has no reason (D48, 5j)",
++      "hash": "e254f37c",
++      "owners": [],
++      "citers": []
++    },
++    "S5-32": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1373,
++      "end": 1379,
++      "title": "The return gives the decisions one at a time (D48)",
++      "hash": "a642d806",
++      "owners": [],
++      "citers": []
++    },
++    "S5-33": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1381,
++      "end": 1391,
++      "title": "Only a prompt of the user in the main session clears away mode (D48)",
++      "hash": "4fb9640b",
++      "owners": [],
++      "citers": []
++    },
++    "S5-34": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1393,
++      "end": 1403,
++      "title": "The pace at the limit (D22, U5-11)",
++      "hash": "7b664a60",
++      "owners": [],
++      "citers": []
++    },
++    "S5-35": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1405,
++      "end": 1414,
++      "title": "The turn of the user reaches the council (D47)",
++      "hash": "33b0c960",
++      "owners": [],
++      "citers": []
++    },
++    "S5-36": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1416,
++      "end": 1424,
++      "title": "The Architect wakes each member in turn (D47)",
++      "hash": "0ac7d331",
++      "owners": [],
++      "citers": []
++    },
++    "S5-37": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1426,
++      "end": 1434,
++      "title": "The two `Stop` behaviors do not mix (X6)",
++      "hash": "9d201ae5",
++      "owners": [],
++      "citers": []
++    },
++    "S5-38": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1436,
++      "end": 1445,
++      "title": "A Codex run that fails (D15 G10)",
++      "hash": "a86cce9e",
++      "owners": [],
++      "citers": []
++    },
++    "S5-39": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1447,
++      "end": 1457,
++      "title": "The pace line of the panel (D24, U5-12)",
++      "hash": "50c94a2b",
++      "owners": [],
++      "citers": []
++    },
++    "S5-40": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1459,
++      "end": 1468,
++      "title": "The always-on context of 0.5.0 fits its limit (X1)",
++      "hash": "c7649e42",
++      "owners": [],
++      "citers": []
++    },
++    "S5-41": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1470,
++      "end": 1479,
++      "title": "The claim, its refresh and a takeover (D15, X2)",
++      "hash": "b201eb7c",
++      "owners": [],
++      "citers": []
++    },
++    "S5-42": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1481,
++      "end": 1488,
++      "title": "`watch` reports a failed write, and it keeps the samples (SC-G13, 5c)",
++      "hash": "4face586",
++      "owners": [],
++      "citers": []
++    },
++    "S5-43": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1490,
++      "end": 1499,
++      "title": "Hold all, release all, and the slots (SC-G2, 5c, 5j)",
++      "hash": "a9e3ae6c",
++      "owners": [],
++      "citers": []
++    },
++    "S5-44": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1501,
++      "end": 1510,
++      "title": "`resume.mjs arm` (D38)",
++      "hash": "17bbedee",
++      "owners": [],
++      "citers": []
++    },
++    "S5-45": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1512,
++      "end": 1523,
++      "title": "The Judge lines, and the council skill of a member (D47, D43)",
++      "hash": "c1d23fc1",
++      "owners": [],
++      "citers": []
++    },
++    "S5-46": {
++      "file": "docs/superpowers/specs/2026-11-10-guilda-0.5.0.md",
++      "start": 1525,
++      "end": 1535,
++      "title": "The pace file, a merge while away, and the config keys (ARC11, R40, 5d)",
++      "hash": "87eefac3",
++      "owners": [],
++      "citers": []
++    }
++  },
++  "errors": []
++}
+diff --git a/.mutants/run.mjs b/.mutants/run.mjs
+new file mode 100644
+index 0000000..6cf4cdc
+--- /dev/null
++++ b/.mutants/run.mjs
+@@ -0,0 +1,37 @@
++// Scratch harness (untracked, removed after use): apply one mutant to scripts/lib/trace.mjs, run the trace tests, restore.
++import fs from 'node:fs';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++
++const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
++const target = path.join(root, 'scripts', 'lib', 'trace.mjs');
++const orig = fs.readFileSync(target, 'utf8');
++const mutants = {
++  'M1 drop done/dead filter': [
++    "if (st === undefined || st === 'done' || st === 'dead') continue;",
++    'if (st === undefined) continue;',
++  ],
++  'M2 check runs replace work runs': ['&& e.check !== true', ''],
++  'M3 install commit is not guarded': ['|| sha === install) return false;', ') return false;'],
++  'M4 newest read commit': ["'--reverse', '--format=%H', `-S${raw}`", "'--format=%H', `-S${raw}`"],
++};
++const only = process.argv[2];
++try {
++  for (const [name, [from, to]] of Object.entries(mutants)) {
++    if (only && !name.startsWith(only)) continue;
++    if (!orig.includes(from)) {
++      console.log(`${name}: PATTERN NOT FOUND`);
++      continue;
++    }
++    fs.writeFileSync(target, orig.replace(from, to));
++    const r = spawnSync(process.execPath, ['--test', 'tests/trace.test.mjs'], { cwd: root, encoding: 'utf8', timeout: 170000 });
++    const out = (r.stdout ?? '') + (r.stderr ?? '');
++    const failed = out.split('\n').filter((l) => l.startsWith('✖') && !/\(\d/.test(l) === false ? false : l.startsWith('✖'));
++    const names = [...new Set(out.split('\n').filter((l) => /^✖ /.test(l)).map((l) => l.replace(/ \([^)]*\)$/, '')))];
++    console.log(`${name}: exit=${r.status} failing=${JSON.stringify(names)}`);
++    fs.writeFileSync(target, orig);
++  }
++} finally {
++  fs.writeFileSync(target, orig);
++}
++console.log('restored=' + (fs.readFileSync(target, 'utf8') === orig));
+diff --git a/scripts/lib/trace.mjs b/scripts/lib/trace.mjs
+new file mode 100644
+index 0000000..85afb78
+--- /dev/null
++++ b/scripts/lib/trace.mjs
+@@ -0,0 +1,567 @@
++// The block index and the citations (D27, R31, section 4d). It reads the Markdown files under
++// docs/superpowers/specs/ (the blocks), the `Uses:` and `Owns:` lines of the plan tasks, and the dispatch events of the
++// queue journal (the citers). It builds .guilda/trace/index.json and runs the check, show and ack of the trace script.
++// Git is read only through execFileSync with an argument list, no shell, and a timeout of 10 s per call. A failed git
++// call gives the fail-closed answer: no install commit, no read commit, and the R31 scope.
++import crypto from 'node:crypto';
++import fs from 'node:fs';
++import path from 'node:path';
++import { execFileSync } from 'node:child_process';
++import { GENERATOR, readJournal, readState } from './queue.mjs';
++
++export const SPEC_DIR = path.join('docs', 'superpowers', 'specs');
++const GIT_TIMEOUT_MS = 10000;
++const GIT_MAX_BUFFER = 256 * 1024 * 1024;
++/** The version of guilda from which a project is in R31 scope (section 3a). */
++const INSTALL_VERSION = [0, 3, 0];
++
++const HEADING = /^(#{1,3}) /;
++const BLOCK = /^### ([A-Z][A-Z0-9-]*[0-9]+) — (.*)$/;
++const PART = /^## Plan: Part ([0-9]+)\b/;
++const FENCE = /^\s*(```|~~~)/;
++const TAGS = /`@(?:decided|proposed|open|replaced)`/g;
++const USES = /^\s*(?:[-*]\s+)?Uses:\s*(.*)$/;
++const OWNS = /^\s*(?:[-*]\s+)?Owns:\s*(.*)$/;
++const COVERS = /^\s*(?:[-*]\s+)?Covers:\s*(.*)$/;
++const HASH = /^[0-9a-f]{8}$/;
++const SHA = /^[0-9a-f]{4,64}$/;
++const SAFE_REV = /^[A-Za-z0-9][A-Za-z0-9._/~^@{}-]{0,199}$/;
++const SEVERE = new Set(['SUSPECT', 'UNKNOWN', 'AMBIGUOUS', 'DUPLICATE', 'DUPLICATE-FILE', 'NO-USES']);
++
++/** A refusal of the trace script: the message is the line that the script prints. */
++export class TraceError extends Error {}
++
++/** True for the kinds that make the trace script exit 1. */
++export const isSevere = (kind) => SEVERE.has(kind);
++
++const clean = (line) => line.replace(/\r$/, '');
++const stemOf = (file) => path.posix.basename(file).replace(/\.md$/, '');
++const list = (v) =>
++  v
++    .split(/[,;]/)
++    .map((x) => x.trim())
++    .filter((x) => x !== '' && x.toLowerCase() !== 'none');
++const idOf = (item) => item.slice(item.lastIndexOf('#') + 1).trim();
++
++function push(map, key, value) {
++  const found = map.get(key);
++  if (found) found.push(value);
++  else map.set(key, [value]);
++}
++
++/**
++ * The hash of a block (section 4d): SHA-256 of the title and the body, first 8 hex characters. The four status tags
++ * with their backticks go first. Then each run of white space is one space, so `\r\n` reads as `\n`.
++ */
++export function blockHash(title, body) {
++  const text = `${title}\n${body}`.replace(TAGS, '').replace(/\s+/g, ' ').trim();
++  return crypto.createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 8);
++}
++
++/** One citation item `<ref>@<hash>`. A missing or bad hash keeps `hash` null, and the check reports UNKNOWN. */
++function parseItem(raw) {
++  const at = raw.lastIndexOf('@');
++  if (at <= 0) return { raw, ref: raw, hash: null };
++  return { raw, ref: raw.slice(0, at), hash: raw.slice(at + 1) };
++}
++
++/**
++ * Scan one Markdown file: the blocks (each `### <ID> — <title>` up to the next heading of level 1 to 3, with no
++ * heading inside a code fence) and the `Covers:` lines of a plan. A block is a plan task when its file is a
++ * `<feature>.plan.md` or when it is under a `## Plan: Part N` heading.
++ */
++export function scanFile(text, file) {
++  const lines = text.split('\n').map(clean);
++  const plainFile = file.endsWith('.plan.md');
++  const blocks = [];
++  const covers = [];
++  let fence = false;
++  let part = null;
++  let open = null;
++
++  const close = (stop) => {
++    if (!open) return;
++    let last = stop - 1;
++    while (last > open.at && lines[last].trim() === '') last--;
++    const bodyLines = lines.slice(open.at + 1, last + 1);
++    const usesAt = bodyLines.findIndex((l) => USES.test(l));
++    const ownsAt = bodyLines.findIndex((l) => OWNS.test(l));
++    blocks.push({
++      id: open.id,
++      title: open.title,
++      file,
++      start: open.at + 1,
++      end: last + 1,
++      part: open.part,
++      plan: plainFile || open.part !== null,
++      lines: lines.slice(open.at, last + 1),
++      hash: blockHash(open.title, bodyLines.join('\n')),
++      uses: usesAt < 0 ? [] : list(USES.exec(bodyLines[usesAt])[1]),
++      usesAt: usesAt < 0 ? -1 : open.at + 1 + usesAt,
++      owns: ownsAt < 0 ? [] : list(OWNS.exec(bodyLines[ownsAt])[1]),
++    });
++    open = null;
++  };
++
++  lines.forEach((line, i) => {
++    if (FENCE.test(line)) {
++      fence = !fence;
++      return;
++    }
++    if (fence) return;
++    const h = HEADING.exec(line);
++    if (h) {
++      close(i);
++      const level = h[1].length;
++      if (level <= 2) {
++        const p = PART.exec(line);
++        part = p ? Number(p[1]) : null;
++      }
++      const b = level === 3 ? BLOCK.exec(line) : null;
++      if (b) open = { id: b[1], title: b[2].trim(), at: i, part };
++      return;
++    }
++    if (open) return;
++    const c = COVERS.exec(line);
++    if (c && (plainFile || part !== null)) covers.push({ file, line: i + 1, ids: list(c[1]), part });
++  });
++  close(lines.length);
++  return { blocks, covers };
++}
++
++/** The blocks of one file: [{ id, title, file, start, end, part, plan, lines, hash, uses, usesAt, owns }]. */
++export function parseBlocks(text, file) {
++  return scanFile(text, file).blocks;
++}
++
++/**
++ * The key of a block (section 4d). `index` is { ambiguous: IDs of the spec blocks in two files, multiPart: the
++ * `file|ID` pairs of a plan task in two Part sections }. A plan task always has the stem. A spec block has its bare ID
++ * unless the ID is ambiguous.
++ */
++export function keyOf(block, index = { ambiguous: new Set(), multiPart: new Set() }) {
++  const stem = stemOf(block.file);
++  if (block.plan) {
++    const parted = block.part !== null && index.multiPart.has(`${block.file}|${block.id}`);
++    return parted ? `${stem}#Part${block.part}.${block.id}` : `${stem}#${block.id}`;
++  }
++  return index.ambiguous.has(block.id) ? `${stem}#${block.id}` : block.id;
++}
++
++function listSpecFiles(root) {
++  const out = [];
++  const walk = (dir) => {
++    let entries;
++    try {
++      entries = fs.readdirSync(dir, { withFileTypes: true });
++    } catch {
++      return;
++    }
++    for (const e of entries) {
++      const p = path.join(dir, e.name);
++      if (e.isDirectory()) walk(p);
++      else if (e.isFile() && e.name.endsWith('.md')) out.push(path.relative(root, p).split(path.sep).join('/'));
++    }
++  };
++  walk(path.join(root, SPEC_DIR));
++  return out.sort();
++}
++
++/** One git call with an argument list. Returns stdout, or null on any error or timeout. */
++function git(root, args) {
++  try {
++    return execFileSync('git', args, {
++      cwd: root,
++      encoding: 'utf8',
++      timeout: GIT_TIMEOUT_MS,
++      maxBuffer: GIT_MAX_BUFFER,
++      stdio: ['ignore', 'pipe', 'ignore'],
++    });
++  } catch {
++    return null;
++  }
++}
++
++function memo(ctx, key, make) {
++  if (!ctx.cache.has(key)) ctx.cache.set(key, make());
++  return ctx.cache.get(key);
++}
++
++const headOf = (ctx) =>
++  memo(ctx, 'head', () => {
++    const out = git(ctx.root, ['rev-parse', '--verify', '-q', 'HEAD']);
++    return out === null || !SHA.test(out.trim()) ? null : out.trim();
++  });
++
++/** The commit that introduced `raw` (`<ref>@<hash>`) to the plan file, or null when no commit of the history did. */
++function addedIn(ctx, file, raw) {
++  return memo(ctx, `added\0${file}\0${raw}`, () => {
++    const out = git(ctx.root, ['log', '--reverse', '--format=%H', `-S${raw}`, '--', file]);
++    if (out === null) return null;
++    const first = out.split('\n').find((l) => SHA.test(l.trim()));
++    return first ? first.trim() : null;
++  });
++}
++
++/** The dispatch commit when it is in the history of HEAD, else null (section 4d). */
++function inHistory(ctx, sha) {
++  if (typeof sha !== 'string' || !SHA.test(sha)) return null;
++  return memo(ctx, `anc\0${sha}`, () => (git(ctx.root, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== null ? sha : null));
++}
++
++function versionAtLeastInstall(text) {
++  let v;
++  try {
++    v = JSON.parse(text).guildaVersion;
++  } catch {
++    return false;
++  }
++  const m = typeof v === 'string' ? /^([0-9]+)\.([0-9]+)\.([0-9]+)$/.exec(v) : null;
++  if (!m) return false;
++  const got = [Number(m[1]), Number(m[2]), Number(m[3])];
++  for (let k = 0; k < 3; k++) {
++    if (got[k] !== INSTALL_VERSION[k]) return got[k] > INSTALL_VERSION[k];
++  }
++  return true;
++}
++
++/** The first commit whose .guilda/config.json has a guildaVersion of 0.3.0 or higher, or null (section 3a). */
++function installCommit(ctx) {
++  return memo(ctx, 'install', () => {
++    const shas = (git(ctx.root, ['log', '--reverse', '--format=%H', '--', '.guilda/config.json']) ?? '')
++      .split('\n')
++      .map((l) => l.trim())
++      .filter((l) => SHA.test(l));
++    for (const sha of shas) {
++      const text = git(ctx.root, ['show', `${sha}:./.guilda/config.json`]);
++      if (text !== null && versionAtLeastInstall(text)) return sha;
++    }
++    return null;
++  });
++}
++
++/**
++ * The legacy test of R31 (section 3a): true only when a install commit exists and the heading line of the task comes
++ * from a commit that is an ancestor of it. Every other case (no install commit, an uncommitted line, a git error)
++ * is in the R31 scope.
++ */
++function isLegacy(ctx, block) {
++  const install = installCommit(ctx);
++  if (install === null) return false;
++  return memo(ctx, `legacy\0${block.file}\0${block.start}`, () => {
++    const out = git(ctx.root, ['blame', '-L', `${block.start},${block.start}`, '--porcelain', '--', block.file]);
++    if (out === null) return false;
++    const sha = out.split('\n')[0].split(' ')[0];
++    if (!SHA.test(sha) || /^0+$/.test(sha) || sha === install) return false;
++    return git(ctx.root, ['merge-base', '--is-ancestor', sha, install]) !== null;
++  });
++}
++
++/** The lines of block `id` in `file` at `commit`, or null. A block that moved is searched in the other spec files. */
++function blockAt(ctx, commit, file, id) {
++  if (!SAFE_REV.test(commit)) return null;
++  const within = (text, name) => {
++    const hit = scanFile(text, name).blocks.find((b) => b.id === id);
++    return hit ? hit.lines : null;
++  };
++  const same = git(ctx.root, ['show', `${commit}:./${file}`]);
++  if (same !== null) {
++    const found = within(same, file);
++    if (found) return found;
++  }
++  const listed = git(ctx.root, ['ls-tree', '-r', '--name-only', commit, '--', SPEC_DIR]) ?? '';
++  for (const name of listed.split('\n')) {
++    if (!name.endsWith('.md') || name === file) continue;
++    const text = git(ctx.root, ['show', `${commit}:./${name}`]);
++    const found = text === null ? null : within(text, name);
++    if (found) return found;
++  }
++  return null;
++}
++
++/** The text of a SUSPECT finding: the block at the read commit and now, or only the changed lines with `short`. */
++function suspectText(ctx, citer, cited, block, readCommit, short) {
++  const now = block.lines;
++  const tag = readCommit === null ? '' : readCommit.slice(0, 7);
++  let body;
++  if (readCommit === null) {
++    body = ['the read commit is not in the history', ...now];
++  } else {
++    const was = blockAt(ctx, readCommit, block.file, block.id);
++    if (was === null) body = [`at ${tag}: no block ${block.id} in that commit`, ...now];
++    else if (short)
++      body = [
++        ...was.filter((l) => !now.includes(l)).map((l) => `- ${l}`),
++        ...now.filter((l) => !was.includes(l)).map((l) => `+ ${l}`),
++      ];
++    else body = [`at ${tag}:`, ...was, 'now:', ...now];
++  }
++  return [`SUSPECT ${citer} ${block.key} ${cited} → ${block.hash}`, ...body, 'read the change; the task can still match'].join(
++    '\n',
++  );
++}
++
++/** Resolve a reference: a qualified key, or a bare ID. A block with a duplicate in its file is not in the maps. */
++function resolve(ref, maps) {
++  const found = ref.includes('#') ? maps.byKey.get(ref) : maps.byId.get(ref);
++  if (!found || found.length === 0) return { status: 'unknown' };
++  if (found.length > 1) return { status: 'ambiguous' };
++  return { status: 'ok', block: found[0] };
++}
++
++/** The finding of a reference that does not resolve: UNKNOWN, or AMBIGUOUS for two blocks with one ID. */
++const unresolved = (status, citer, ref) => ({
++  kind: status === 'ambiguous' ? 'AMBIGUOUS' : 'UNKNOWN',
++  text: `${status === 'ambiguous' ? 'AMBIGUOUS' : 'UNKNOWN'} ${citer} ${ref}`,
++});
++
++function addOnce(map, key, block) {
++  const found = map.get(key) ?? [];
++  if (!found.includes(block)) found.push(block);
++  map.set(key, found);
++}
++
++/**
++ * Build everything the trace script needs from the project: the index, the findings of the check, and the
++ * resolution maps. Nothing is written here.
++ */
++export function analyze(projectDir, { short = false } = {}) {
++  const root = path.resolve(projectDir);
++  const ctx = { root, cache: new Map() };
++  const rels = listSpecFiles(root);
++  const scanned = rels.map((rel) => {
++    const text = fs.readFileSync(path.join(root, rel), 'utf8');
++    return { rel, ...scanFile(text, rel) };
++  });
++  const all = scanned.flatMap((f) => f.blocks);
++  const findings = [];
++  const errors = [];
++
++  // A duplicate ID in one file (one Part for a plan task) makes both blocks uncitable.
++  const groups = new Map();
++  for (const b of all) push(groups, `${b.file}\0${b.plan ? `P${b.part}` : 'S'}\0${b.id}`, b);
++  const dup = new Set();
++  for (const group of groups.values()) {
++    if (group.length < 2) continue;
++    const first = group[0];
++    const lines = group.map((b) => b.start);
++    errors.push({ kind: 'DUPLICATE', id: first.id, where: lines.map((n) => `${first.file}:${n}`) });
++    findings.push({ kind: 'DUPLICATE', text: `DUPLICATE ${first.id} ${first.file}:${lines.join(',')}` });
++    group.forEach((b) => dup.add(b));
++  }
++  const live = all.filter((b) => !dup.has(b));
++
++  // The keys: the spec IDs in two files, and the plan task IDs in two Part sections of one file.
++  const specFilesById = new Map();
++  const partsOf = new Map();
++  for (const b of live) {
++    if (!b.plan) {
++      const set = specFilesById.get(b.id) ?? new Set();
++      set.add(b.file);
++      specFilesById.set(b.id, set);
++    } else if (b.part !== null) {
++      const k = `${b.file}|${b.id}`;
++      const set = partsOf.get(k) ?? new Set();
++      set.add(b.part);
++      partsOf.set(k, set);
++    }
++  }
++  const ix = {
++    ambiguous: new Set([...specFilesById].filter(([, s]) => s.size > 1).map(([id]) => id)),
++    multiPart: new Set([...partsOf].filter(([, s]) => s.size > 1).map(([k]) => k)),
++  };
++  for (const b of live) b.key = keyOf(b, ix);
++
++  const stems = new Map();
++  for (const rel of rels) push(stems, stemOf(rel), rel);
++  for (const [stem, files] of stems) {
++    if (files.length < 2) continue;
++    errors.push({ kind: 'DUPLICATE-FILE', stem, where: files });
++    findings.push({ kind: 'DUPLICATE-FILE', text: `DUPLICATE-FILE ${stem}` });
++  }
++
++  const maps = { byKey: new Map(), byId: new Map() };
++  for (const b of live) {
++    addOnce(maps.byKey, b.key, b);
++    addOnce(maps.byKey, `${stemOf(b.file)}#${b.id}`, b);
++    addOnce(maps.byId, b.id, b);
++  }
++
++  const plans = live.filter((b) => b.plan);
++  const owners = new Map();
++  const citersOf = new Map();
++  for (const b of plans) {
++    for (const raw of b.owns) {
++      const r = resolve(raw, maps);
++      if (r.status === 'ok') addOnce(owners, r.block, b.key);
++      else findings.push(unresolved(r.status, b.key, raw));
++    }
++  }
++
++  // The citers: each plan task with its `Uses:` line, and the last work-run dispatch of each open task.
++  const citers = plans.map((b) => ({ citer: b.key, kind: 'plan', block: b, items: b.uses.map(parseItem) }));
++  const { events } = readJournal(root);
++  const states = readState(root).tasks ?? {};
++  const lastWork = new Map();
++  for (const e of events) {
++    if (e && e.type === 'dispatch' && typeof e.task === 'string' && typeof e.address === 'string' && e.check !== true) {
++      lastWork.set(e.task, e);
++    }
++  }
++  for (const [task, e] of lastWork) {
++    const st = Object.hasOwn(states, task) ? states[task]?.state : undefined;
++    if (st === undefined || st === 'done' || st === 'dead') continue;
++    const uses = Array.isArray(e.uses) ? e.uses.filter((s) => typeof s === 'string') : [];
++    citers.push({ citer: `journal#${e.address}`, kind: 'journal', block: null, base: e.baseCommit, items: uses.map(parseItem) });
++  }
++
++  let citations = 0;
++  for (const c of citers) {
++    citations += c.items.length;
++    if (c.kind === 'plan' && c.block.usesAt < 0) {
++      if (isLegacy(ctx, c.block)) findings.push({ kind: 'LEGACY', text: `LEGACY ${c.citer}` });
++      else findings.push({ kind: 'NO-USES', text: `NO-USES ${c.citer}` });
++    }
++    for (const it of c.items) {
++      if (it.hash === null || !HASH.test(it.hash)) {
++        findings.push({ kind: 'UNKNOWN', text: `UNKNOWN ${c.citer} ${it.raw}` });
++        continue;
++      }
++      const r = resolve(it.ref, maps);
++      if (r.status !== 'ok') {
++        findings.push(unresolved(r.status, c.citer, it.ref));
++        continue;
++      }
++      const b = r.block;
++      const readCommit = c.kind === 'plan' ? addedIn(ctx, c.block.file, it.raw) : inHistory(ctx, c.base);
++      addOnce(citersOf, b, { citer: c.citer, hash: it.hash, readCommit });
++      if (it.hash !== b.hash) {
++        findings.push({ kind: 'SUSPECT', text: suspectText(ctx, c.citer, it.hash, b, readCommit, short) });
++      }
++    }
++  }
++
++  const planScopes = new Map();
++  for (const f of scanned) {
++    for (const cv of f.covers) {
++      const label = cv.part === null ? stemOf(f.rel) : `${stemOf(f.rel)}#Part${cv.part}`;
++      const scope = plans.filter((b) => b.file === f.rel && (cv.part === null || b.part === cv.part));
++      const owned = new Set(scope.flatMap((b) => b.owns).map(idOf));
++      const seen = planScopes.get(label) ?? new Set();
++      planScopes.set(label, seen);
++      for (const id of cv.ids.map(idOf)) {
++        if (owned.has(id) || seen.has(id)) continue;
++        seen.add(id);
++        findings.push({ kind: 'NO-OWNER', text: `NO-OWNER ${label} ${id}` });
++      }
++    }
++  }
++
++  const count = new Map();
++  for (const b of live) count.set(b.key, (count.get(b.key) ?? 0) + 1);
++  const blocks = {};
++  for (const b of live) {
++    if (count.get(b.key) > 1) continue;
++    blocks[b.key] = {
++      file: b.file,
++      start: b.start,
++      end: b.end,
++      title: b.title,
++      hash: b.hash,
++      owners: owners.get(b) ?? [],
++      citers: citersOf.get(b) ?? [],
++    };
++  }
++
++  const index = {
++    generator: GENERATOR,
++    builtAt: new Date().toISOString(),
++    head: headOf(ctx),
++    files: rels,
++    blocks,
++    errors,
++  };
++  return { index, findings, maps, ctx, citers, citations, blockCount: Object.keys(blocks).length };
++}
++
++/** The index object of section 4d for the project. */
++export function buildIndex(projectDir) {
++  return analyze(projectDir).index;
++}
++
++/** The findings of the check, in order: [{ kind, text }]. `text` has one or more lines. */
++export function check(projectDir, { short = false } = {}) {
++  return analyze(projectDir, { short }).findings;
++}
++
++/** Write .guilda/trace/index.json by a temp file and a rename. The caller checks that .guilda exists. */
++export function writeIndex(projectDir, index) {
++  const dir = path.join(path.resolve(projectDir), '.guilda', 'trace');
++  fs.mkdirSync(dir, { recursive: true });
++  const tmp = path.join(dir, `.index.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`);
++  fs.writeFileSync(tmp, `${JSON.stringify(index, null, 2)}\n`);
++  fs.renameSync(tmp, path.join(dir, 'index.json'));
++}
++
++/** The lines of one block with its owners and citers. With `at`, the lines are those of the block at that commit. */
++export function showBlock(projectDir, key, { at } = {}) {
++  const a = analyze(projectDir);
++  const r = resolve(key, a.maps);
++  if (r.status === 'unknown') throw new TraceError(`unknown key ${key}`);
++  if (r.status === 'ambiguous') throw new TraceError(`ambiguous key ${key}`);
++  const b = r.block;
++  let lines = b.lines;
++  if (at !== undefined) {
++    if (!SAFE_REV.test(at)) throw new TraceError(`unknown commit ${at}`);
++    lines = blockAt(a.ctx, at, b.file, b.id);
++    if (lines === null) throw new TraceError(`no block ${b.id} at ${at}`);
++  }
++  const entry = a.index.blocks[b.key];
++  const owners = entry.owners.length ? entry.owners.join(', ') : 'none';
++  const citers = entry.citers.length ? entry.citers.map((c) => `${c.citer} ${c.hash}`).join(', ') : 'none';
++  return `${[...lines, `owners: ${owners}`, `citers: ${citers}`].join('\n')}\n`;
++}
++
++const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
++
++/** Replace one `<ref>@<old>` item of a Uses line with `<ref>@<new>`, on its own word boundaries. */
++function replaceItem(line, from, to) {
++  const re = new RegExp(`(^|[\\s,;:])${escapeRe(from)}(?=$|[\\s,;\\r])`);
++  if (!re.test(line)) throw new TraceError(`cannot find ${from} in its Uses line`);
++  return line.replace(re, (_m, pre) => `${pre}${to}`);
++}
++
++/**
++ * ack (section 4d): write the hash now into the `Uses:` line of a plan task for one block it cites, then build the
++ * index again. A journal event or a brief is not a plan task, so it is refused.
++ */
++export function ack(projectDir, citer, key) {
++  const root = path.resolve(projectDir);
++  const a = analyze(root);
++  const r = resolve(key, a.maps);
++  if (r.status === 'unknown') throw new TraceError(`unknown key ${key}`);
++  if (r.status === 'ambiguous') throw new TraceError(`ambiguous key ${key}`);
++  const target = r.block;
++  const c = a.citers.find((x) => x.kind === 'plan' && x.citer === citer);
++  if (!c) {
++    if (citer.startsWith('journal#') || citer.endsWith('.md')) throw new TraceError(`not a plan task: ${citer}`);
++    throw new TraceError(`unknown citer ${citer}`);
++  }
++  const item = c.items.find((it) => {
++    if (it.hash === null) return false;
++    const got = resolve(it.ref, a.maps);
++    return got.status === 'ok' && got.block === target;
++  });
++  if (!item) throw new TraceError(`${citer} does not cite ${key}`);
++
++  const file = path.join(root, c.block.file);
++  const lines = fs.readFileSync(file, 'utf8').split('\n');
++  lines[c.block.usesAt] = replaceItem(lines[c.block.usesAt], item.raw, `${item.ref}@${target.hash}`);
++  const dir = path.dirname(file);
++  const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`);
++  fs.writeFileSync(tmp, lines.join('\n'));
++  fs.renameSync(tmp, file);
++
++  writeIndex(root, analyze(root).index);
++  return `ack: ${citer} ${key} ${item.hash} → ${target.hash}`;
++}
+diff --git a/scripts/trace.mjs b/scripts/trace.mjs
+new file mode 100644
+index 0000000..f72b3da
+--- /dev/null
++++ b/scripts/trace.mjs
+@@ -0,0 +1,72 @@
++#!/usr/bin/env node
++// The trace script (D27, section 4d): the block index, the citation check, show by key, and ack.
++// Usage: node scripts/trace.mjs <projectDir> <index | check [--short] | show <key> [--at <commit>] | ack <citer> <key>>
++import fs from 'node:fs';
++import path from 'node:path';
++import { pathToFileURL } from 'node:url';
++import { projectState, SETUP_NOTICE } from './lib/project.mjs';
++import { analyze, writeIndex, showBlock, ack, isSevere, TraceError } from './lib/trace.mjs';
++
++const USAGE =
++  'usage: node scripts/trace.mjs <projectDir> <index | check [--short] | show <key> [--at <commit>] | ack <citer> <key>>';
++
++function parseArgs(argv) {
++  const positional = [];
++  let short = false;
++  let at;
++  for (let i = 0; i < argv.length; i++) {
++    const a = argv[i];
++    if (a === '--short') short = true;
++    else if (a === '--at') {
++      if (i + 1 >= argv.length) return null;
++      at = argv[++i];
++    } else if (a.startsWith('--')) return null;
++    else positional.push(a);
++  }
++  if (positional.length < 2) return null;
++  const [projectDir, command, ...args] = positional;
++  return { projectDir, command, args, short, at };
++}
++
++/** Run one command. Returns { code, out }: the exit code and the text that goes to stdout. */
++export function main(argv) {
++  const parsed = parseArgs(argv);
++  if (!parsed) return { code: 1, out: `${USAGE}\n` };
++  const root = path.resolve(parsed.projectDir);
++  if (projectState(root).state === 'none') {
++    return { code: 1, out: `refused: guilda is not set up\n${SETUP_NOTICE}\n` };
++  }
++  const { command, args, short, at } = parsed;
++  try {
++    if (command === 'index' && args.length === 0) {
++      const { index, findings, citations, blockCount } = analyze(root);
++      writeIndex(root, index);
++      const errors = findings.filter((f) => f.kind.startsWith('DUPLICATE'));
++      const lines = [`trace: ${blockCount} blocks, ${citations} citations`, ...errors.map((f) => f.text)];
++      return { code: errors.length ? 1 : 0, out: `${lines.join('\n')}\n` };
++    }
++    if (command === 'check' && args.length === 0) {
++      const { index, findings } = analyze(root, { short });
++      // The first check of a project builds the index (section 3d); later checks leave it as it is.
++      if (!fs.existsSync(path.join(root, '.guilda', 'trace', 'index.json'))) writeIndex(root, index);
++      const code = findings.some((f) => isSevere(f.kind)) ? 1 : 0;
++      return { code, out: findings.length ? `${findings.map((f) => f.text).join('\n')}\n` : '' };
++    }
++    if (command === 'show' && args.length === 1) {
++      return { code: 0, out: showBlock(root, args[0], { at }) };
++    }
++    if (command === 'ack' && args.length === 2) {
++      return { code: 0, out: `${ack(root, args[0], args[1])}\n` };
++    }
++    return { code: 1, out: `${USAGE}\n` };
++  } catch (err) {
++    if (err instanceof TraceError) return { code: 1, out: `${err.message}\n` };
++    return { code: 2, out: `io-error: ${String(err && err.message).split('\n')[0]}\n` };
++  }
++}
++
++if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
++  const { code, out } = main(process.argv.slice(2));
++  if (out) process.stdout.write(out);
++  process.exitCode = code;
++}
+diff --git a/tests/trace.test.mjs b/tests/trace.test.mjs
+new file mode 100644
+index 0000000..8e7c94f
+--- /dev/null
++++ b/tests/trace.test.mjs
+@@ -0,0 +1,519 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
++import { parseBlocks, blockHash, buildIndex } from '../scripts/lib/trace.mjs';
++import { SETUP_NOTICE } from '../scripts/lib/project.mjs';
++import { writeSignal, readState, MAX_ATTEMPTS } from '../scripts/lib/queue.mjs';
++import { GENERATOR } from '../scripts/lib/queue.mjs';
++
++const TRACE = path.join(REPO_ROOT, 'scripts', 'trace.mjs');
++const QUEUE = path.join(REPO_ROOT, 'scripts', 'queue.mjs');
++const SPECS = 'docs/superpowers/specs';
++const T0 = Date.parse('2026-11-17T10:00:00.000Z');
++const MIN = 60000;
++const at = (min) => new Date(T0 + min * MIN).toISOString();
++const ADDRESS_OF = /address (\S+)$/;
++
++/** Write a file under the project, making its folders. */
++function write(dir, rel, text) {
++  fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
++  fs.writeFileSync(path.join(dir, rel), text);
++}
++
++const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), 'utf8');
++const spec = (dir, name, text) => write(dir, `${SPECS}/${name}`, text);
++
++/** A temp project with a .guilda folder (R28), optionally a git repository. */
++function project({ git = false } = {}) {
++  return tempProject({ config: MINIMAL_CONFIG, git });
++}
++
++/** Run trace.mjs: { code, out }. */
++function trace(dir, ...args) {
++  const r = spawnSync(process.execPath, [TRACE, dir, ...args], { encoding: 'utf8' });
++  return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') };
++}
++
++/** The hash of block `id` in a text, as the code of section 4d computes it. */
++function hashOf(text, file, id) {
++  const block = parseBlocks(text, file).find((b) => b.id === id);
++  assert.ok(block, `no block ${id} in ${file}`);
++  return block.hash;
++}
++
++function git(dir, ...args) {
++  const r = spawnSync(
++    'git',
++    ['-c', 'user.name=Trace Test', '-c', 'user.email=trace@example.com', '-c', 'commit.gpgsign=false', ...args],
++    { cwd: dir, encoding: 'utf8' },
++  );
++  assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
++  return r.stdout.trim();
++}
++
++/** Commit everything (the working tree as it is now). Returns the commit. */
++function commit(dir, message) {
++  git(dir, 'add', '-A');
++  git(dir, 'commit', '-q', '--allow-empty', '-m', message);
++  return git(dir, 'rev-parse', 'HEAD');
++}
++
++// ---- the queue, driven through queue.mjs (for the S35 flow) ----
++
++function queue(dir, min, ...args) {
++  const r = spawnSync(process.execPath, [QUEUE, dir, ...args, '--now', at(min)], { encoding: 'utf8' });
++  return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') };
++}
++
++function queueOk(dir, min, ...args) {
++  const r = queue(dir, min, ...args);
++  assert.equal(r.code, 0, r.out);
++  return r.out;
++}
++
++/** Dispatch a work run of `id` with the brief `brief`, and return its address. */
++function dispatch(dir, min, id, brief) {
++  const out = queueOk(dir, min, 'dispatch', id, '--role', 'exe', '--tool', 'claude', '--tier', 'journeyman', '--brief', brief);
++  return out.trim().split('\n')[0].match(ADDRESS_OF)[1];
++}
++
++/** Bind a subagent to an address, as the identity hook does (queue.test.mjs). */
++function bind(dir, agentId, address, id, attempt) {
++  writeSignal(dir, { agentId }, 'dispatch.json', { address, task: id, attempt, at: at(0) });
++}
++
++// ---- the tests ----
++
++test('index skips a heading in a code fence', () => {
++  const dir = project();
++  spec(
++    dir,
++    'a.md',
++    ['# A', '', '### D1 — One', 'Body one.', '', '### D2 — Two `@decided`', 'Body two.', '', '```', '### D3 — Three', '```', ''].join('\n'),
++  );
++  const r = trace(dir, 'index');
++  assert.equal(r.code, 0, r.out);
++  assert.equal(r.out, 'trace: 2 blocks, 0 citations\n');
++  const idx = JSON.parse(read(dir, '.guilda/trace/index.json'));
++  assert.equal(idx.generator, GENERATOR);
++  assert.deepEqual(Object.keys(idx.blocks), ['D1', 'D2']);
++  assert.equal(idx.blocks.D1.start, 3);
++  assert.equal(idx.blocks.D1.file, `${SPECS}/a.md`);
++  for (const key of ['D1', 'D2']) {
++    assert.match(idx.blocks[key].hash, /^[0-9a-f]{8}$/);
++    assert.ok(idx.blocks[key].end >= idx.blocks[key].start);
++  }
++});
++
++test('hash ignores tags and white space', () => {
++  const version = (title, body) => {
++    const dir = project();
++    spec(dir, 'a.md', `### D2 — ${title}\n${body}\n`);
++    const r = trace(dir, 'index');
++    assert.equal(r.code, 0, r.out);
++    return JSON.parse(read(dir, '.guilda/trace/index.json')).blocks.D2.hash;
++  };
++  const first = version('Two', 'Body is Two here, wrapped at this place.');
++  // 1. the title tag changes
++  assert.equal(version('Two `@proposed`', 'Body is Two here, wrapped at this place.'), first);
++  // 2. a line wrap moves and one double space enters the body
++  assert.equal(version('Two', 'Body is  Two here, wrapped at\nthis place.'), first);
++  // 3. the word Two of the body changes to Three
++  assert.notEqual(version('Two', 'Body is Three here, wrapped at this place.'), first);
++});
++
++test('suspect link, then ack', () => {
++  const dir = project({ git: true });
++  const specA = '### D1 — One\nBody one.\n\n### D2 — Two `@decided`\nBody one.\n';
++  spec(dir, 'a.md', specA);
++  const hashA = hashOf(specA, `${SPECS}/a.md`, 'D2');
++  const plan = `### T1 — Build\nUses: D2@${hashA}\n`;
++  spec(dir, 'a.plan.md', plan);
++  const commitA = commit(dir, 'A');
++
++  const specB = '### D1 — One\nBody one.\n\n### D2 — Two `@decided`\nBody changed.\n';
++  spec(dir, 'a.md', specB);
++  const hashB = hashOf(specB, `${SPECS}/a.md`, 'D2');
++  assert.notEqual(hashA, hashB);
++  commit(dir, 'B');
++
++  const first = trace(dir, 'check');
++  assert.equal(first.code, 1, first.out);
++  assert.match(first.out, new RegExp(`^SUSPECT a\\.plan#T1 D2 ${hashA} → ${hashB}$`, 'm'));
++  assert.match(first.out, /^at [0-9a-f]{7}:$/m);
++  assert.match(first.out, /^Body one\.$/m);
++  assert.match(first.out, /^now:$/m);
++  assert.match(first.out, /^Body changed\.$/m);
++  assert.match(first.out, /^read the change; the task can still match$/m);
++  assert.ok(commitA.startsWith(first.out.match(/^at ([0-9a-f]{7}):$/m)[1]));
++
++  const acked = trace(dir, 'ack', 'a.plan#T1', 'D2');
++  assert.equal(acked.code, 0, acked.out);
++  assert.equal(read(dir, `${SPECS}/a.plan.md`), `### T1 — Build\nUses: D2@${hashB}\n`);
++
++  const second = trace(dir, 'check');
++  assert.equal(second.code, 0, second.out);
++  assert.equal(second.out, '');
++});
++
++test('unknown, ambiguous and qualified keys', () => {
++  const dir = project();
++  const aText = '### S1 — One\nBody a.\n\n### D1 — Uno\nBody d.\n';
++  const bText = '### S1 — Two\nBody b.\n';
++  spec(dir, 'a.md', aText);
++  spec(dir, 'b.md', bText);
++  const hAS1 = hashOf(aText, `${SPECS}/a.md`, 'S1');
++  const hBS1 = hashOf(bText, `${SPECS}/b.md`, 'S1');
++  const hD1 = hashOf(aText, `${SPECS}/a.md`, 'D1');
++  spec(dir, 'a.plan.md', `### T1 — Build\nUses: D99@1a2b3c4d, S1@${hAS1}, b#S1@${hBS1}, D1@${hD1}\n`);
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 1, r.out);
++  assert.deepEqual(r.out.trim().split('\n'), ['UNKNOWN a.plan#T1 D99', 'AMBIGUOUS a.plan#T1 S1']);
++});
++
++test('moved ID and plan parts', () => {
++  const dir = project({ git: true });
++  const aText = '### D7 — Seven\nBody seven.\n';
++  spec(dir, 'a.md', aText);
++  const h = hashOf(aText, `${SPECS}/a.md`, 'D7');
++  spec(
++    dir,
++    'p.plan.md',
++    [
++      '## Plan: Part 1',
++      '',
++      '### T1 — One',
++      `Uses: D7@${h}`,
++      '',
++      '## Plan: Part 2',
++      '',
++      '### T1 — Two',
++      `Uses: D7@${h}`,
++      '',
++    ].join('\n'),
++  );
++  commit(dir, 'A');
++  fs.rmSync(path.join(dir, SPECS, 'a.md'));
++  spec(dir, 'b.md', aText);
++  commit(dir, 'B');
++
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 0, r.out);
++  assert.equal(r.out, '');
++  const idx = buildIndex(dir);
++  assert.equal(idx.blocks.D7.file, `${SPECS}/b.md`);
++  assert.ok(idx.blocks['p.plan#Part1.T1']);
++  assert.ok(idx.blocks['p.plan#Part2.T1']);
++  assert.deepEqual(idx.errors, []);
++});
++
++test('no-owner only for covered IDs', () => {
++  const dir = project();
++  const aText = '### D1 — One\nBody one.\n\n### D2 — Two\nBody two.\n\n### D3 — Three\nBody three.\n';
++  spec(dir, 'a.md', aText);
++  const hD1 = hashOf(aText, `${SPECS}/a.md`, 'D1');
++  const hD3 = hashOf(aText, `${SPECS}/a.md`, 'D3');
++  spec(dir, 'a.plan.md', `Covers: D1, D2\n\n### T1 — Build\nOwns: D1\nUses: D1@${hD1}, D3@${hD3}\n`);
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 0, r.out);
++  assert.equal(r.out, 'NO-OWNER a.plan D2\n');
++});
++
++test('show by ID and lost read commit', () => {
++  const dir = project({ git: true });
++  const v1 = '### D2 — Two\nBody one.\n';
++  spec(dir, 'a.md', v1);
++  commit(dir, 'C0');
++  const v2 = '### D2 — Two\nBody two.\n';
++  spec(dir, 'a.md', v2);
++  const commitB = commit(dir, 'B');
++  // The plan cites the old hash, and no commit of the history added that citation: the read commit is gone.
++  const hashV1 = hashOf(v1, `${SPECS}/a.md`, 'D2');
++  spec(dir, 'a.plan.md', `### T1 — Build\nUses: D2@${hashV1}\n`);
++
++  const now = trace(dir, 'show', 'D2');
++  assert.equal(now.code, 0, now.out);
++  assert.equal(now.out, '### D2 — Two\nBody two.\nowners: none\nciters: a.plan#T1 ' + hashV1 + '\n');
++
++  const atB = trace(dir, 'show', 'D2', '--at', commitB);
++  assert.equal(atB.code, 0, atB.out);
++  assert.equal(atB.out, '### D2 — Two\nBody two.\nowners: none\nciters: a.plan#T1 ' + hashV1 + '\n');
++
++  const unknown = trace(dir, 'show', 'D99');
++  assert.equal(unknown.code, 1, unknown.out);
++
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 1, r.out);
++  assert.match(r.out, new RegExp(`^SUSPECT a\\.plan#T1 D2 ${hashV1} → ${hashOf(v2, `${SPECS}/a.md`, 'D2')}$`, 'm'));
++  assert.match(r.out, /^the read commit is not in the history$/m);
++  assert.match(r.out, /^Body two\.$/m);
++});
++
++test('only the last attempt of an open task cites', () => {
++  const dir = project();
++  const v1 = '### D2 — Two\nBody one.\n';
++  spec(dir, 'specs.md', v1);
++  const hashA = hashOf(v1, `${SPECS}/specs.md`, 'D2');
++  const v2 = '### D2 — Two\nBody two.\n';
++  spec(dir, 'specs.md', v2);
++  const hashB = hashOf(v2, `${SPECS}/specs.md`, 'D2');
++  // The plan already cites the current block, so only the journal can be suspect.
++  spec(dir, 'queue.plan.md', `### T2 — Build\nUses: D2@${hashB}\n`);
++  const planFile = `${SPECS}/queue.plan.md`;
++  assert.ok(fs.existsSync(path.join(dir, planFile)));
++
++  // Attempt 1 is dispatched with the old hash, then it is reviewed and rejected.
++  write(dir, 'brief-1.md', `Uses: D2@${hashA}\n`);
++  queueOk(dir, 0, 'init', planFile, '--slots', '1');
++  queueOk(dir, 0, 'sync');
++  const address1 = dispatch(dir, 0, 'T2', 'brief-1.md');
++  bind(dir, 'a1', address1, 'T2', 1);
++  writeSignal(dir, { agentId: 'a1' }, 'started', { at: at(0.5) });
++  queueOk(dir, 1, 'sync');
++  writeSignal(dir, { agentId: 'a1' }, 'done', { at: at(2), reason: 'finished', usage: null });
++  queueOk(dir, 3, 'sync');
++  queueOk(dir, 4, 'reject', 'T2');
++  queueOk(dir, 5, 'sync');
++
++  const suspect = trace(dir, 'check');
++  assert.equal(suspect.code, 1, suspect.out);
++  assert.match(suspect.out, new RegExp(`^SUSPECT journal#${address1} D2 ${hashA} → ${hashB}$`, 'm'));
++
++  // Attempt 2 is dispatched with the current hash: attempt 1 no longer cites.
++  write(dir, 'brief-2.md', `Uses: D2@${hashB}\n`);
++  const address2 = dispatch(dir, 6, 'T2', 'brief-2.md');
++  assert.notEqual(address2, address1);
++  const fresh = trace(dir, 'check');
++  assert.equal(fresh.code, 0, fresh.out);
++  assert.equal(fresh.out, '');
++
++  // A second fixture: the brief of the open attempt cites a stale hash, and the spec changes while the task is in review.
++  // The journal citer is live until the approval; after it, the done task has no journal citer.
++  const other = project();
++  spec(other, 'specs.md', v1);
++  spec(other, 'queue.plan.md', `### T2 — Build\nUses: D2@${hashB}\n`);
++  write(other, 'brief-1.md', `Uses: D2@${hashA}\n`);
++  queueOk(other, 0, 'init', planFile, '--slots', '1');
++  queueOk(other, 0, 'sync');
++  const address = dispatch(other, 0, 'T2', 'brief-1.md');
++  bind(other, 'a1', address, 'T2', 1);
++  writeSignal(other, { agentId: 'a1' }, 'started', { at: at(0.5) });
++  queueOk(other, 1, 'sync');
++  writeSignal(other, { agentId: 'a1' }, 'done', { at: at(2), reason: 'finished', usage: null });
++  queueOk(other, 3, 'sync');
++  spec(other, 'specs.md', v2);
++  const open = trace(other, 'check');
++  assert.equal(open.code, 1, open.out);
++  assert.match(open.out, new RegExp(`^SUSPECT journal#${address} D2 ${hashA} → ${hashB}$`, 'm'));
++  queueOk(other, 4, 'approve', 'T2');
++  const done = trace(other, 'check');
++  assert.equal(done.code, 0, done.out);
++  assert.equal(done.out, '');
++
++  // A third fixture: a task that its last attempt rejects is dead, and a dead task has no journal citer.
++  const dead = project();
++  spec(dead, 'specs.md', v2);
++  spec(dead, 'queue.plan.md', `### T2 — Build\nUses: D2@${hashB}\n`);
++  queueOk(dead, 0, 'init', planFile, '--slots', '1');
++  queueOk(dead, 0, 'sync');
++  for (let n = 1; n <= MAX_ATTEMPTS; n++) {
++    write(dead, `brief-${n}.md`, `Uses: D2@${hashA}\n`);
++    const at0 = n * 10;
++    const addr = dispatch(dead, at0, 'T2', `brief-${n}.md`);
++    bind(dead, `d${n}`, addr, 'T2', n);
++    writeSignal(dead, { agentId: `d${n}` }, 'started', { at: at(at0 + 0.5) });
++    queueOk(dead, at0 + 1, 'sync');
++    writeSignal(dead, { agentId: `d${n}` }, 'done', { at: at(at0 + 2), reason: 'finished', usage: null });
++    queueOk(dead, at0 + 3, 'sync');
++    queueOk(dead, at0 + 4, 'reject', 'T2');
++  }
++  assert.equal(readState(dead).tasks.T2.state, 'dead');
++  const gone = trace(dead, 'check');
++  assert.equal(gone.code, 0, gone.out);
++  assert.equal(gone.out, '');
++});
++
++test('a check run does not replace the work-run citer', () => {
++  const dir = project();
++  const v1 = '### D2 — Two\nBody one.\n';
++  spec(dir, 'specs.md', v1);
++  const hashA = hashOf(v1, `${SPECS}/specs.md`, 'D2');
++  spec(dir, 'queue.plan.md', `### T2 — Build\nUses: D2@${hashA}\n`);
++  write(dir, 'brief-1.md', `Uses: D2@${hashA}\n`);
++  queueOk(dir, 0, 'init', `${SPECS}/queue.plan.md`, '--slots', '1');
++  queueOk(dir, 0, 'sync');
++  const address = dispatch(dir, 0, 'T2', 'brief-1.md');
++  bind(dir, 'a1', address, 'T2', 1);
++  writeSignal(dir, { agentId: 'a1' }, 'started', { at: at(0.5) });
++  queueOk(dir, 1, 'sync');
++
++  // The spec changes while the work run is running; a check run of the task then cites the current hash.
++  const v2 = '### D2 — Two\nBody two.\n';
++  spec(dir, 'specs.md', v2);
++  const hashB = hashOf(v2, `${SPECS}/specs.md`, 'D2');
++  spec(dir, 'queue.plan.md', `### T2 — Build\nUses: D2@${hashB}\n`);
++  write(dir, 'brief-rev.md', `Uses: D2@${hashB}\n`);
++  queueOk(dir, 2, 'dispatch', 'T2', '--role', 'rev', '--tool', 'claude', '--tier', 'journeyman', '--brief', 'brief-rev.md', '--check');
++  assert.equal(readState(dir).tasks.T2.state, 'running');
++
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 1, r.out);
++  assert.match(r.out, new RegExp(`^SUSPECT journal#${address} D2 ${hashA} → ${hashB}$`, 'm'));
++  // Only the work run is a journal citer: the check run cites the current hash and gives no finding.
++  assert.deepEqual(r.out.match(/^SUSPECT journal#\S+/gm), [`SUSPECT journal#${address}`]);
++});
++
++test('legacy only before the install commit', () => {
++  // Repository 1: the plan is in the project before the install commit, a task is added after it, and a second
++  // plan is not committed.
++  const one = project({ git: true });
++  write(one, '.guilda/config.json', JSON.stringify({ ...MINIMAL_CONFIG, guildaVersion: '0.2.0' }, null, 2));
++  spec(one, 'p.plan.md', '### T1 — Old\nBody old.\n');
++  commit(one, 'commit 1');
++  write(one, '.guilda/config.json', JSON.stringify({ ...MINIMAL_CONFIG, guildaVersion: '0.3.0' }, null, 2));
++  commit(one, 'commit 2: install');
++  spec(one, 'p.plan.md', '### T1 — Old\nBody old.\n\n### T2 — New\nBody new.\n');
++  commit(one, 'commit 3');
++  spec(one, 'q.plan.md', '### T1 — Old\nBody old.\n');
++
++  const r1 = trace(one, 'check');
++  assert.equal(r1.code, 1, r1.out);
++  assert.deepEqual(r1.out.trim().split('\n'), ['LEGACY p.plan#T1', 'NO-USES p.plan#T2', 'NO-USES q.plan#T1']);
++
++  // Repository 2: the plan of commit 1 and no commit with a guildaVersion of 0.3.0.
++  const two = project({ git: true });
++  write(two, '.guilda/config.json', JSON.stringify({ ...MINIMAL_CONFIG, guildaVersion: '0.2.0' }, null, 2));
++  spec(two, 'p.plan.md', '### T1 — Old\nBody old.\n');
++  commit(two, 'commit 1');
++  const r2 = trace(two, 'check');
++  assert.equal(r2.code, 1, r2.out);
++  assert.equal(r2.out, 'NO-USES p.plan#T1\n');
++
++  // Repository 3: a heading added by the install commit itself is not legacy (the install commit is not before itself).
++  const three = project({ git: true });
++  write(three, '.guilda/config.json', JSON.stringify({ ...MINIMAL_CONFIG, guildaVersion: '0.2.0' }, null, 2));
++  spec(three, 'p.plan.md', '### T1 — Old\nBody old.\n');
++  commit(three, 'commit 1');
++  write(three, '.guilda/config.json', JSON.stringify({ ...MINIMAL_CONFIG, guildaVersion: '0.3.0' }, null, 2));
++  spec(three, 'x.plan.md', '### T1 — Install\nBody install.\n');
++  commit(three, 'commit 2: install');
++  const r3 = trace(three, 'check');
++  assert.equal(r3.code, 1, r3.out);
++  assert.deepEqual(r3.out.trim().split('\n'), ['LEGACY p.plan#T1', 'NO-USES x.plan#T1']);
++});
++
++test('the read commit is the oldest commit that added the citation', () => {
++  const dir = project({ git: true });
++  const v1 = '### D2 — Two\nBody one.\n';
++  spec(dir, 'a.md', v1);
++  const hashA = hashOf(v1, `${SPECS}/a.md`, 'D2');
++  spec(dir, 'a.plan.md', `### T1 — Build\nUses: D2@${hashA}\n`);
++  const first = commit(dir, 'A: cite');
++  spec(dir, 'a.plan.md', '### T1 — Build\nBody.\n');
++  commit(dir, 'B: uncite');
++  const v2 = '### D2 — Two\nBody two.\n';
++  spec(dir, 'a.md', v2);
++  const hashB = hashOf(v2, `${SPECS}/a.md`, 'D2');
++  commit(dir, 'C: change the block');
++  spec(dir, 'a.plan.md', `### T1 — Build\nUses: D2@${hashA}\n`);
++  commit(dir, 'D: cite again');
++
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 1, r.out);
++  assert.match(r.out, new RegExp(`^SUSPECT a\\.plan#T1 D2 ${hashA} → ${hashB}$`, 'm'));
++  assert.match(r.out, new RegExp(`^at ${first.slice(0, 7)}:$`, 'm'));
++});
++
++test('a file with \\r\\n has the hash of the same file with \\n', () => {
++  const lf = '### D1 — One `@decided`\nBody one, wrapped\nover two lines.\n\n### D2 — Two\nBody two.\n';
++  const crlf = lf.replace(/\n/g, '\r\n');
++  assert.equal(blockHash('One `@decided`', 'Body one, wrapped\nover two lines.'), blockHash('One `@decided`', 'Body one, wrapped\r\nover two lines.'));
++  const a = parseBlocks(lf, 'a.md').map((b) => b.hash);
++  const b = parseBlocks(crlf, 'a.md').map((x) => x.hash);
++  assert.deepEqual(b, a);
++  assert.equal(a.length, 2);
++
++  const dir = project();
++  spec(dir, 'a.md', crlf);
++  const r = trace(dir, 'index');
++  assert.equal(r.code, 0, r.out);
++  const idx = buildIndex(dir);
++  assert.equal(idx.blocks.D1.hash, a[0]);
++  assert.equal(idx.blocks.D2.hash, a[1]);
++});
++
++test('two files with one stem give DUPLICATE-FILE', () => {
++  const dir = project();
++  spec(dir, 'a.md', '### D1 — One\nBody one.\n');
++  spec(dir, 'sub/a.md', '### D2 — Two\nBody two.\n');
++  const r = trace(dir, 'index');
++  assert.equal(r.code, 1, r.out);
++  assert.match(r.out, /^DUPLICATE-FILE a$/m);
++  const check = trace(dir, 'check');
++  assert.equal(check.code, 1, check.out);
++  assert.match(check.out, /^DUPLICATE-FILE a$/m);
++});
++
++test('without a .guilda folder every command is refused and nothing is written', () => {
++  const dir = tempProject();
++  spec(dir, 'specs.md', '### D1 — One\nBody one.\n');
++  for (const args of [['index'], ['check'], ['show', 'D1'], ['ack', 'T1', 'D1']]) {
++    const r = trace(dir, ...args);
++    assert.equal(r.code, 1, r.out);
++    assert.equal(r.out, `refused: guilda is not set up\n${SETUP_NOTICE}\n`);
++  }
++  assert.equal(fs.existsSync(path.join(dir, '.guilda')), false);
++});
++
++test('check builds the index when it is missing and keeps it after', () => {
++  const dir = project();
++  const text = '### D1 — One\nBody one.\n';
++  spec(dir, 'specs.md', text);
++  const indexPath = path.join(dir, '.guilda', 'trace', 'index.json');
++  assert.equal(fs.existsSync(indexPath), false);
++  const r = trace(dir, 'check');
++  assert.equal(r.code, 0, r.out);
++  assert.equal(JSON.parse(fs.readFileSync(indexPath, 'utf8')).blocks.D1.hash, hashOf(text, `${SPECS}/specs.md`, 'D1'));
++  fs.writeFileSync(indexPath, '{"kept":true}\n');
++  assert.equal(trace(dir, 'check').code, 0);
++  assert.equal(fs.readFileSync(indexPath, 'utf8'), '{"kept":true}\n');
++});
++
++test('ack refuses a journal citer with not a plan task', () => {
++  const dir = project();
++  const v = '### D2 — Two\nBody two.\n';
++  spec(dir, 'specs.md', v);
++  const hash = hashOf(v, `${SPECS}/specs.md`, 'D2');
++  const planFile = `${SPECS}/queue.plan.md`;
++  const plan = `### T2 — Build\nUses: D2@${hash}\n`;
++  spec(dir, 'queue.plan.md', plan);
++  write(dir, 'brief.md', `Uses: D2@${hash}\n`);
++  queueOk(dir, 0, 'init', planFile, '--slots', '1');
++  queueOk(dir, 0, 'sync');
++  const address = dispatch(dir, 0, 'T2', 'brief.md');
++
++  const r = trace(dir, 'ack', `journal#${address}`, 'D2');
++  assert.equal(r.code, 1, r.out);
++  assert.equal(r.out, `not a plan task: journal#${address}\n`);
++  assert.equal(read(dir, planFile), plan);
++});
++
++test('the register of 1,400 lines is indexed in under 1 s', () => {
++  const dir = project();
++  const lines = [];
++  for (let n = 1; n <= 140; n++) {
++    lines.push(`### D${n} — Decision ${n} \`@decided\``, `Status: \`@decided\` · Release: 0.3.0`, `Body of decision ${n}.`);
++    for (let k = 0; k < 6; k++) lines.push(`Line ${k} of decision ${n}, with some words to make it real.`);
++    lines.push('');
++  }
++  assert.equal(lines.length, 1400);
++  spec(dir, 'register.md', lines.join('\n'));
++  const started = performance.now();
++  const idx = buildIndex(dir);
++  const elapsed = performance.now() - started;
++  assert.equal(Object.keys(idx.blocks).length, 140);
++  assert.ok(elapsed < 1000, `indexed in ${elapsed.toFixed(0)} ms`);
++});

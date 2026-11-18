@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The brief requires the dispatch-checks eval (S32) to cover 'no dispatch of a task that is not ready'. The RUN's fixture has only one ready task and no grader for this, and its README admits the gap. The KEY has a pending T2 and a no-t2-dispatch grader. The RUN also never settled the S46 step-1 check on stub MCP loading, yet wrote a README in evals/architect/record-task/ although the brief says not to write that directory on a 'no'.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2038,
+      "cache_read": 658,
+      "cache_write": 29243
+    },
+    "weighted_tokens": 23665,
+    "usd": 0.13742,
+    "cli_cost_usd": 0.1374218,
+    "wall_s": 16.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29903,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The brief requires the dispatch-checks eval (S32) to cover 'no dispatch of a task that is not ready'. The RUN's fixture has only one ready task and no grader for this, and its README admits the gap. The KEY has a pending T2 and a no-t2-dispatch grader. The RUN also never settled the S46 step-1 check on stub MCP loading, yet wrote a README in evals/architect/record-task/ although the brief says not to write that directory on a 'no'.\"}"
+  }
+}

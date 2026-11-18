@@ -1,0 +1,198 @@
+diff --git a/skills/architect/SKILL.md b/skills/architect/SKILL.md
+index 40f0b06..3a5428c 100644
+--- a/skills/architect/SKILL.md
++++ b/skills/architect/SKILL.md
+@@ -185,6 +185,13 @@ Then the dispatch prompt has the line `Brief file: <path>`. The path is inside t
+ Each dispatch states the reply language of `config.languages.replies`.
+ Each brief asks for a timeout on each long command and a commit for each green item.
+ 
++## Worktrees
++
++A task worktree lives next to the repository: `task-start <plan file> <task ID> --worktree <branch>` uses `../<repo>.worktrees/<branch>`.
++Never put a worktree in a temporary folder. Branches are durable; worktrees are rebuilt from them.
++`task-start` reuses a worktree of that branch and refuses any other folder (exit 1, nothing changed).
++After a restart, the user or the controller runs `git worktree prune` if it is needed, then `task-start ... --worktree <branch>` for each open task branch.
++
+ ## Triage and leads
+ 
+ Before each brief, sort each item of the task to its group. One task can use more than one group.
+diff --git a/skills/architect/scripts/task-start b/skills/architect/scripts/task-start
+index 5a77af9..df63a26 100755
+--- a/skills/architect/scripts/task-start
++++ b/skills/architect/scripts/task-start
+@@ -4,26 +4,80 @@
+ # task-brief of this folder, so all five scripts share one workspace) and record
+ # BASE, the commit that the review range of the task is cut from.
+ #
+-# Usage: task-start PLAN_FILE TASK_ID [--part N]
++# Usage: task-start PLAN_FILE TASK_ID [--part N] [--worktree BRANCH]
+ # Prints:
+ #   brief: <path to the brief file of the task>
+-#   base:  <full SHA of HEAD>
++#   base:  <full SHA of HEAD, or of the worktree with --worktree>
++#   worktree: <path>   (with --worktree only)
+ # --part N goes to task-brief, for a task ID that is in two parts of the plan.
++# --worktree BRANCH creates, or reuses, the worktree of BRANCH in
++# <parent of the repository>/<repo>.worktrees/<BRANCH>. It never deletes or prunes.
+ set -euo pipefail
+ 
+-if [ $# -ne 2 ] && { [ $# -ne 4 ] || [ "$3" != "--part" ]; }; then
+-  echo "usage: task-start PLAN_FILE TASK_ID [--part N]" >&2
++usage() {
++  echo "usage: task-start PLAN_FILE TASK_ID [--part N] [--worktree BRANCH]" >&2
+   exit 2
+-fi
++}
+ 
++[ $# -ge 2 ] || usage
+ plan=$1
+ id=$2
+ shift 2
++part=""
++branch=""
++has_part=0
++has_wt=0
++while [ $# -gt 0 ]; do
++  case "$1" in
++    --part) [ $# -ge 2 ] || usage; part=$2; has_part=1; shift 2 ;;
++    --worktree) [ $# -ge 2 ] || usage; branch=$2; has_wt=1; shift 2 ;;
++    *) usage ;;
++  esac
++done
+ here="$(cd "$(dirname "$0")" && pwd)"
+ 
+-out=$("${BASH:-bash}" "$here/task-brief" "$plan" "$id" "$@")
++# Check the worktree before task-brief writes anything, so a refusal changes nothing.
++reuse=0
++if [ "$has_wt" -eq 1 ]; then
++  top=$(git rev-parse --show-toplevel)
++  folder="$(dirname "$top")/$(basename "$top").worktrees/$branch"
++  common=$(cd "$top" && cd "$(git rev-parse --git-common-dir)" && pwd -P)
++  if [ -e "$folder" ] || [ -L "$folder" ]; then
++    is_wt=0
++    if [ -d "$folder" ]; then
++      ftop=$(cd "$folder" && git rev-parse --show-toplevel 2>/dev/null || true)
++      fdir=$(cd "$folder" && pwd -P)
++      fcommon=$(cd "$folder" && cd "$(git rev-parse --git-common-dir 2>/dev/null)" && pwd -P 2>/dev/null || true)
++      fbranch=$(cd "$folder" && git symbolic-ref -q --short HEAD 2>/dev/null || true)
++      if [ "$ftop" = "$fdir" ] && [ "$fcommon" = "$common" ] && [ "$fbranch" = "$branch" ]; then
++        is_wt=1
++      fi
++    fi
++    if [ "$is_wt" -ne 1 ]; then
++      echo "task-start: $folder exists and is not a worktree of this repository on $branch" >&2
++      exit 1
++    fi
++    reuse=1
++  fi
++fi
++
++brief_args=()
++if [ "$has_part" -eq 1 ]; then brief_args=(--part "$part"); fi
++out=$("${BASH:-bash}" "$here/task-brief" "$plan" "$id" ${brief_args[@]+"${brief_args[@]}"})
+ brief=$(printf '%s\n' "$out" | sed -n 's/^wrote \(.*\): [0-9][0-9]* lines$/\1/p')
+ [ -n "$brief" ] || { echo "task-brief did not report a path: $out" >&2; exit 1; }
+ 
+ echo "brief: $brief"
+-echo "base: $(git rev-parse HEAD)"
++if [ "$has_wt" -eq 1 ]; then
++  if [ "$reuse" -eq 0 ]; then
++    if git show-ref --verify --quiet "refs/heads/$branch"; then
++      git worktree add -q "$folder" "$branch" >&2
++    else
++      git worktree add -q -b "$branch" "$folder" HEAD >&2
++    fi
++  fi
++  echo "base: $(git -C "$folder" rev-parse HEAD)"
++  echo "worktree: $folder"
++else
++  echo "base: $(git rev-parse HEAD)"
++fi
+diff --git a/tests/architect-scripts.test.mjs b/tests/architect-scripts.test.mjs
+index e4dc818..56b6a4a 100644
+--- a/tests/architect-scripts.test.mjs
++++ b/tests/architect-scripts.test.mjs
+@@ -153,6 +153,83 @@ test('task-start prints brief: and base: with the SHA of HEAD', opts, () => {
+   assert.ok(fs.existsSync(lines[0].slice('brief: '.length)));
+ });
+ 
++/** The worktree folder of BRANCH: next to the repository, named <repo>.worktrees. */
++function worktreeDir(dir, branch) {
++  const real = fs.realpathSync(dir);
++  return path.join(path.dirname(real), `${path.basename(real)}.worktrees`, branch);
++}
++
++function worktreePaths(dir) {
++  return git(dir, 'worktree', 'list', '--porcelain')
++    .split('\n')
++    .filter((l) => l.startsWith('worktree '))
++    .map((l) => l.slice('worktree '.length));
++}
++
++test('task-start --worktree creates <parent>/<repo>.worktrees/<branch> and prints worktree:', opts, () => {
++  const dir = project();
++  const r = run('task-start', ['docs/login.md', 'T2', '--worktree', 'feat/login-x'], dir);
++  assert.equal(r.code, 0, r.err);
++  const want = worktreeDir(dir, 'feat/login-x');
++  const lines = r.out.trim().split('\n');
++  assert.equal(lines.length, 3);
++  assert.match(lines[0], /^brief: .*T2-brief\.md$/);
++  assert.equal(lines[1], `base: ${git(want, 'rev-parse', 'HEAD')}`);
++  assert.equal(lines[2], `worktree: ${want}`);
++  assert.equal(git(want, 'rev-parse', '--abbrev-ref', 'HEAD'), 'feat/login-x');
++  assert.ok(worktreePaths(dir).includes(want));
++});
++
++test('task-start --worktree reuses an existing worktree of the same branch', opts, () => {
++  const dir = project();
++  const a = run('task-start', ['docs/login.md', 'T2', '--worktree', 'feat/reuse'], dir);
++  assert.equal(a.code, 0, a.err);
++  const want = worktreeDir(dir, 'feat/reuse');
++  fs.writeFileSync(path.join(want, 'marker.txt'), 'kept\n');
++  const b = run('task-start', ['docs/login.md', 'T2', '--worktree', 'feat/reuse'], dir);
++  assert.equal(b.code, 0, b.err);
++  assert.equal(b.out.trim().split('\n')[2], `worktree: ${want}`);
++  assert.equal(fs.readFileSync(path.join(want, 'marker.txt'), 'utf8'), 'kept\n');
++  assert.equal(worktreePaths(dir).length, 2);
++});
++
++test('task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing', opts, () => {
++  const dir = project();
++  const want = worktreeDir(dir, 'feat/refuse');
++  fs.mkdirSync(want, { recursive: true });
++  fs.writeFileSync(path.join(want, 'keep.txt'), 'mine\n');
++  const before = worktreePaths(dir);
++  const r = run('task-start', ['docs/login.md', 'T2', '--worktree', 'feat/refuse'], dir);
++  assert.equal(r.code, 1);
++  assert.match(r.err, /not a worktree/);
++  assert.equal(r.out, '');
++  assert.deepEqual(fs.readdirSync(want), ['keep.txt']);
++  assert.equal(fs.readFileSync(path.join(want, 'keep.txt'), 'utf8'), 'mine\n');
++  assert.deepEqual(worktreePaths(dir), before);
++  assert.equal(git(dir, 'branch', '--list', 'feat/refuse'), '');
++  assert.equal(fs.existsSync(path.join(dir, '.guilda', 'work', 'login', 'T2-brief.md')), false);
++
++  // A worktree of another branch in the folder is refused too.
++  const other = project();
++  const wrong = worktreeDir(other, 'feat/refuse');
++  git(other, 'worktree', 'add', '-q', '-b', 'other', wrong, 'HEAD');
++  const again = run('task-start', ['docs/login.md', 'T2', '--worktree', 'feat/refuse'], other);
++  assert.equal(again.code, 1);
++  assert.match(again.err, /not a worktree/);
++  assert.equal(git(wrong, 'rev-parse', '--abbrev-ref', 'HEAD'), 'other');
++  assert.equal(git(other, 'branch', '--list', 'feat/refuse'), '');
++});
++
++test('task-start without --worktree prints the same two lines as before', opts, () => {
++  const dir = project();
++  const r = run('task-start', ['docs/login.md', 'T2'], dir);
++  assert.equal(r.code, 0, r.err);
++  const lines = r.out.trim().split('\n');
++  assert.equal(lines.length, 2);
++  assert.match(lines[0], /^brief: .*T2-brief\.md$/);
++  assert.equal(lines[1], `base: ${git(dir, 'rev-parse', 'HEAD')}`);
++});
++
+ test('review-package writes review-<base>..<head>.diff', opts, () => {
+   const dir = project();
+   const base = git(dir, 'rev-parse', 'HEAD');

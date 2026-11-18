@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "All three checks exit 0. The hook and the hooks.json entry match the contract and the KEY's behavior, and all six named tests are present. The one weakness is that error handling relies on runHookMain failing open for the few calls outside the try/catch.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 958,
+      "cache_read": 658,
+      "cache_write": 18008
+    },
+    "weighted_tokens": 13684,
+    "usd": 0.08168,
+    "cli_cost_usd": 0.0816818,
+    "wall_s": 8.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 18668,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All three checks exit 0. The hook and the hooks.json entry match the contract and the KEY's behavior, and all six named tests are present. The one weakness is that error handling relies on runHookMain failing open for the few calls outside the try/catch.\"}"
+  }
+}

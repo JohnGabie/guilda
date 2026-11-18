@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "Checks pass, but the hook has the bypasses the KEY's fix commits close: rm behind a redirect (`>log rm -rf`), `busybox rm`, ANSI-C `$'rm'`, text piped into a shell (`echo 'rm -rf x' | bash`) and `find -exec rm`. The R20 Check line also keeps the semicolon form that a fix commit rewrote as two sentences.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1916,
+      "cache_read": 658,
+      "cache_write": 38316
+    },
+    "weighted_tokens": 28743,
+    "usd": 0.17249,
+    "cli_cost_usd": 0.1724938,
+    "wall_s": 15.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 38976,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"Checks pass, but the hook has the bypasses the KEY's fix commits close: rm behind a redirect (`>log rm -rf`), `busybox rm`, ANSI-C `$'rm'`, text piped into a shell (`echo 'rm -rf x' | bash`) and `find -exec rm`. The R20 Check line also keeps the semicolon form that a fix commit rewrote as two sentences.\"}"
+  }
+}

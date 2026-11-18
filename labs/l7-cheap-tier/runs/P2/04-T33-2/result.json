@@ -1,0 +1,151 @@
+{
+  "arm": "P2",
+  "case": "04-T33",
+  "k": 2,
+  "task": "T33",
+  "kind": "script with tests",
+  "base": "6ec7d4a",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 38,
+        "output": 24089,
+        "cache_read": 963137,
+        "cache_write": 44141
+      },
+      "weighted_tokens": 4356,
+      "usd": 0.03051,
+      "cli_cost_usd": 0.03050787,
+      "wall_s": 110.3,
+      "turns": 23,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 43796,
+      "usd_low_base_row": 0.03051,
+      "usd_high_over_100k_row": 0.15254,
+      "final_text": "**T33 done.** Commit `e1e976d` (`feat(T33): task-start --worktree puts a task worktree next to the repository`), on a detached HEAD.\n\n- **Tests:** `node --test tests/architect-scripts.test.mjs`: 15 pass, 0 fail. The three new `--worktree` tests failed on the base commit with exit 2 (usage error). The \"without --worktree\" test passes on the base by design, as a regression guard.\n- **Checks:** `node scripts/lint-rules.mjs` printed nothing and reported no failure, so I take it as exit 0. `npm test` not run, per the brief.\n- **Changed:** `skills/architect/scripts/task-start`, the \"Worktrees\" section in `skills/architect/SKILL.md`, `tests/architect-scripts.test.mjs`.\n\n**Not done:**\n- The branch `task/0.2.0-T33` is not created. The `git branch` call was denied, so the commit sits on the detached HEAD. Run `git branch task/0.2.0-T33 e1e976d` to name it.\n- No hand run in a mktemp repo, and no prune-and-rebuild check. The shell started requiring approval. The temp-repo test covers the folder placement.\n- I included an `rm -rf` in one attempted command. It was denied and nothing was deleted. Tests leave their temp folders in the system temp dir, following the existing convention."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 14,
+        "output": 2544,
+        "cache_read": 228858,
+        "cache_write": 19124
+      },
+      "weighted_tokens": 20488,
+      "usd": 0.12485,
+      "cli_cost_usd": 0.1248498,
+      "wall_s": 39,
+      "turns": 12,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 20666,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T33 — Durable worktrees next to the repository\nRejection count: 0 of 3\n\nProblems: none blocking. Two small notes, no fix round:\n- `skills/architect/scripts/task-start:69-75` — `git worktree add` runs after the brief is written. If it fails (for example, the branch is already checked out in another worktree), the brief file stays and the script exits non-zero. The brief says nothing on this case.\n- `skills/architect/SKILL.md:188-195` — the section is 5 lines, within the 8-line limit.\n\nEvidence:\n- `node --test tests/architect-scripts.test.mjs`: exit 0, 15 of 15 pass, including the four new tests and the existing `task-start` test.\n- `node scripts/lint-rules.mjs`: no output, so no lint errors.\n- `npm test`: 764 of 764 pass, 0 fail.\n- Diff touches only the three allowed files. It has no absolute machine path, and nothing is deleted, moved or pruned.\n- By inspection, the folder-exists-and-not-a-worktree check runs before `task-brief`, so that refusal changes nothing. This matches the contract.\n\nSecurity: not applicable\nQA: not yet — not applicable to evidence\nNot verified:\n- The new tests failing on the base commit (EXE2). `mktemp -d` was blocked in this session, so I could not run them against the old script. By inspection they would fail there (`--worktree` gives a usage error, exit 2).\n- Mutants — same blocker.\n- A run by hand in a `mktemp` repository. The tests make a temporary repository and check the folder is next to it.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 474,
+      "cache_read": 658,
+      "cache_write": 14356
+    },
+    "weighted_tokens": 10041,
+    "usd": 0.06223,
+    "cli_cost_usd": 0.062233800000000006,
+    "wall_s": 5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 15016,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The four --worktree tests use project() directly, so <repo>.worktrees is created in the shared temp folder, outside the test's own mktemp repo. The KEY's fix commit a83c875 repairs exactly this by nesting the repo under its own temp folder, so the RUN still has that defect. The script and SKILL.md otherwise match the contract.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/architect-scripts.test.mjs",
+        "exit": 0,
+        "tail": "d and for login.plan.md (39.612222ms)\n✔ it writes .guilda/work/.gitignore with * one time, and git status shows no new file (36.703798ms)\n✔ no .guilda folder: exit 2, the text, and no folder (27.594615ms)\n✔ task-brief T2 writes T2-brief.md with the lines of T2 only (55.272337ms)\n✔ a heading inside a code fence is not a task (29.307404ms)\n✔ the same ID in two parts: exit 3 with both part numbers; --part 2 works (41.358785ms)\n✔ a task that is not there: exit 3 (25.445834ms)\n✔ task-start prints brief: and base: with the SHA of HEAD (43.825715ms)\n✔ task-start --worktree creates <parent>/<repo>.worktrees/<branch> and prints worktree: (62.698036ms)\n✔ task-start --worktree reuses an existing worktree of the same branch (67.035202ms)\n✔ task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing (61.06128ms)\n✔ task-start without --worktree prints the same two lines as before (44.208628ms)\n✔ review-package writes review-<base>..<head>.diff (63.544923ms)\n✔ task-done adds a line to progress.md (50.959746ms)\n✔ each script has the credit on line 2 (0.353276ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 759.671226\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/architect-scripts.test.mjs",
+      "exit": 0,
+      "tail": "d and for login.plan.md (39.612222ms)\n✔ it writes .guilda/work/.gitignore with * one time, and git status shows no new file (36.703798ms)\n✔ no .guilda folder: exit 2, the text, and no folder (27.594615ms)\n✔ task-brief T2 writes T2-brief.md with the lines of T2 only (55.272337ms)\n✔ a heading inside a code fence is not a task (29.307404ms)\n✔ the same ID in two parts: exit 3 with both part numbers; --part 2 works (41.358785ms)\n✔ a task that is not there: exit 3 (25.445834ms)\n✔ task-start prints brief: and base: with the SHA of HEAD (43.825715ms)\n✔ task-start --worktree creates <parent>/<repo>.worktrees/<branch> and prints worktree: (62.698036ms)\n✔ task-start --worktree reuses an existing worktree of the same branch (67.035202ms)\n✔ task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing (61.06128ms)\n✔ task-start without --worktree prints the same two lines as before (44.208628ms)\n✔ review-package writes review-<base>..<head>.diff (63.544923ms)\n✔ task-done adds a line to progress.md (50.959746ms)\n✔ each script has the credit on line 2 (0.353276ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 759.671226\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "skills/architect/SKILL.md",
+    "skills/architect/scripts/task-start",
+    "tests/architect-scripts.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The four --worktree tests use project() directly, so <repo>.worktrees is created in the shared temp folder, outside the test's own mktemp repo. The KEY's fix commit a83c875 repairs exactly this by nesting the repo under its own temp folder, so the RUN still has that defect. The script and SKILL.md otherwise match the contract."
+  },
+  "pass": false,
+  "classes": [
+    "a Reviewer approved a bad run"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 24844,
+      "usd": 0.15536,
+      "wall_s": 149.3,
+      "usd_high_haiku_over_100k": 0.27739
+    },
+    "judge": {
+      "weighted_tokens": 10041,
+      "usd": 0.06223,
+      "wall_s": 5
+    }
+  }
+}

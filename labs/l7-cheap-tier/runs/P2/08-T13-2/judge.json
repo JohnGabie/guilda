@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The ste-check check exits 1. The RUN's agent ID glossary line forbids the bare word \"handle\", which is the defect the KEY's fix commit repairs (it should forbid \"agent handle\"). The 107-line pin test also does not use the session_id fixture, so it does not count the session line.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 378,
+      "cache_read": 658,
+      "cache_write": 15897
+    },
+    "weighted_tokens": 10677,
+    "usd": 0.06744,
+    "cli_cost_usd": 0.0674378,
+    "wall_s": 4.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 16557,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The ste-check check exits 1. The RUN's agent ID glossary line forbids the bare word \\\"handle\\\", which is the defect the KEY's fix commit repairs (it should forbid \\\"agent handle\\\"). The 107-line pin test also does not use the session_id fixture, so it does not count the session line.\"}"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The dispatch-checks eval has no grader or fixture for 'no dispatch of a task that is not ready', which the brief's Tests line requires. Its order grader uses an unconfirmed `tool_order` type instead of tool_used or a trace regex. The skill's sync and dispatch commands also omit `--session`, `--role`, `--tool` and `--tier`, so the hook would refuse them.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2201,
+      "cache_read": 658,
+      "cache_write": 28515
+    },
+    "weighted_tokens": 23717,
+    "usd": 0.13614,
+    "cli_cost_usd": 0.1361398,
+    "wall_s": 18.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29175,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The dispatch-checks eval has no grader or fixture for 'no dispatch of a task that is not ready', which the brief's Tests line requires. Its order grader uses an unconfirmed `tool_order` type instead of tool_used or a trace regex. The skill's sync and dispatch commands also omit `--session`, `--role`, `--tool` and `--tier`, so the hook would refuse them.\"}"
+  }
+}

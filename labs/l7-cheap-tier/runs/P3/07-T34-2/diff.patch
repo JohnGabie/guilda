@@ -1,0 +1,503 @@
+diff --git a/core/rules.md b/core/rules.md
+index 0bebd0c..7150f58 100644
+--- a/core/rules.md
++++ b/core/rules.md
+@@ -101,7 +101,7 @@ Check: law — PreToolUse scans the staged and changed lines of each `git commit
+ ### R20 — Deletion safety rules in every brief that deletes
+ Rule:  Copy the rules of `core/deletion-safety.md` into each brief whose code deletes, moves or overwrites files.
+ Why:   A subagent starts without these rules, and one wrong path in a delete destroys work for good.
+-Check: gate — The Reviewer rejects a diff that deletes files when its brief has no `Deletion rules:` field.
++Check: law — PreToolUse refuses rm with a force or recursive flag in a subagent's Bash call; the Reviewer rejects a diff that deletes files when its brief has no `Deletion rules:` field.
+ 
+ ### R21 — QA demands its named tools
+ Rule:  If the tool named for a scenario is missing, mark the scenario `NOT VERIFIED` and name the tool.
+diff --git a/hooks/hooks.json b/hooks/hooks.json
+index fb90fd8..e588298 100644
+--- a/hooks/hooks.json
++++ b/hooks/hooks.json
+@@ -33,6 +33,12 @@
+         "hooks": [
+           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-skill.mjs"] }
+         ]
++      },
++      {
++        "matcher": "Bash",
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-rm.mjs"] }
++        ]
+       }
+     ],
+     "PostToolUse": [
+diff --git a/scripts/hooks/pre-rm.mjs b/scripts/hooks/pre-rm.mjs
+new file mode 100644
+index 0000000..b74174e
+--- /dev/null
++++ b/scripts/hooks/pre-rm.mjs
+@@ -0,0 +1,114 @@
++// R20 (law): a subagent's Bash call may not run rm with a force or recursive flag.
++// A subagent is a PreToolUse input with a non-empty agent_id. This hook reads the command and denies; it deletes nothing.
++import path from 'node:path';
++import { resolveProjectDir, runHookMain } from '../lib/hook-io.mjs';
++import { appendViolation } from '../lib/violations.mjs';
++import { splitCommands, stripPrefix } from '../lib/git-command.mjs';
++
++const REASON =
++  'R20: a subagent may not run rm with a force or recursive flag; leave temp files in mktemp -d and list them';
++const ACTION = 'rm with a force or recursive flag refused in a subagent';
++// The word rm, not a part of a longer word: `format` and `rmdir` do not match.
++const RM_WORD = /(?<![A-Za-z0-9_-])rm(?![A-Za-z0-9_-])/;
++// A heredoc start (`<<`), but not a here-string (`<<<`).
++const HEREDOC = /(?<!<)<<(?!<)/;
++const SHELL_C = /^-[A-Za-z]*c/;
++const MAX_DEPTH = 8;
++const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
++const WRAPPERS = new Set(['sudo', 'env', 'xargs', 'nohup', 'nice', 'time', 'exec', 'doas', 'command']);
++
++function deny() {
++  process.stdout.write(
++    JSON.stringify({
++      hookSpecificOutput: {
++        hookEventName: 'PreToolUse',
++        permissionDecision: 'deny',
++        permissionDecisionReason: REASON,
++      },
++    }) + '\n',
++  );
++}
++
++/** True when a flag before `--` is -f, -r, -R, --force, --recursive, or a short cluster that holds f, r or R. */
++function hasForceFlag(args) {
++  for (const arg of args) {
++    if (arg === '--') return false;
++    if (arg === '-f' || arg === '-r' || arg === '-R' || arg === '--force' || arg === '--recursive') return true;
++    if (/^-[A-Za-z]*[frR]/.test(arg)) return true;
++  }
++  return false;
++}
++
++/** True when the text has an unclosed quote. A backslash escapes the next character outside single quotes. */
++function hasOpenQuote(text) {
++  let quote = null;
++  for (let i = 0; i < text.length; i += 1) {
++    const ch = text[i];
++    if (quote === "'") {
++      if (ch === "'") quote = null;
++    } else if (ch === '\\') {
++      i += 1;
++    } else if (quote === '"') {
++      if (ch === '"') quote = null;
++    } else if (ch === "'" || ch === '"') {
++      quote = ch;
++    }
++  }
++  return quote !== null;
++}
++
++/** A shell with `-c <text>` (also `-lc`): the text is a command line of its own. */
++function shellRefuses(words, depth) {
++  for (let k = 1; k < words.length - 1; k += 1) {
++    if (SHELL_C.test(words[k])) return refusesText(words[k + 1], depth + 1);
++  }
++  return false;
++}
++
++/** `words[0]` is the command word, after the prefix was removed. */
++function refusesCommand(words, depth) {
++  const name = path.basename(words[0]);
++  if (name === 'rm') return hasForceFlag(words.slice(1));
++  if (SHELLS.has(name)) return shellRefuses(words, depth);
++  if (WRAPPERS.has(name)) {
++    // A wrapper runs the command that follows it. Its options can sit before that command: `sudo -u x rm -rf`.
++    for (let k = 1; k < words.length; k += 1) {
++      const inner = path.basename(words[k]);
++      if (inner === 'rm' && hasForceFlag(words.slice(k + 1))) return true;
++      if (SHELLS.has(inner) && refusesCommand(words.slice(k), depth)) return true;
++    }
++  }
++  return false;
++}
++
++function refusesWords(words, depth) {
++  const { rest } = stripPrefix(words);
++  if (rest.length > 0 && refusesCommand(rest, depth)) return true;
++  // A word with a command substitution is a command line too: `"$(rm -rf x)"` is one word.
++  return words.some((w) => (w.includes('$(') || w.includes('`')) && refusesText(w, depth + 1));
++}
++
++/** True when the shell text runs rm with a force or recursive flag, or cannot be read and holds the word rm. */
++function refusesText(text, depth) {
++  if (depth > MAX_DEPTH) return RM_WORD.test(text);
++  if (RM_WORD.test(text) && (hasOpenQuote(text) || HEREDOC.test(text))) return true;
++  return splitCommands(text).some((words) => refusesWords(words, depth));
++}
++
++runHookMain((input) => {
++  if (input.tool_name !== 'Bash') return 0;
++  if (typeof input.agent_id !== 'string' || input.agent_id.length === 0) return 0;
++  const command = input.tool_input?.command;
++  if (typeof command !== 'string') return 0;
++  let refused;
++  try {
++    refused = refusesText(command, 0);
++  } catch {
++    // Fail closed: a parser error in a subagent's call is refused when the text holds the word rm.
++    refused = RM_WORD.test(command);
++  }
++  if (!refused) return 0;
++  deny();
++  appendViolation(resolveProjectDir(input), { rule: 'R20', level: 'law', source: 'pre-rm', action: ACTION });
++  return 0;
++});
+diff --git a/scripts/lab-env.mjs b/scripts/lab-env.mjs
+new file mode 100644
+index 0000000..e026099
+--- /dev/null
++++ b/scripts/lab-env.mjs
+@@ -0,0 +1,63 @@
++#!/usr/bin/env node
++// The lab preset: prints the shell lines of a lab session. A PATH with a `gettext` stub, and a process cap.
++// It creates one mktemp folder under the temp dir, with the stub in it, and nothing else. It deletes nothing.
++// CLI: `node scripts/lab-env.mjs` prints two shell lines. `--json` prints the same as one JSON object.
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++
++const PROCESS_HEADROOM = 256;
++const STUB = [
++  '#!/bin/sh',
++  'for a in "$@"; do last=$a; done',
++  'printf \'%s\\n\' "$last"',
++  '',
++].join('\n');
++// Characters that would break the double-quoted PATH line.
++const UNSAFE_PATH = /["$`\\]/;
++
++function fail(message) {
++  process.stderr.write(`lab-env: ${message}\n`);
++  process.exitCode = 1;
++}
++
++function processCount() {
++  const r = spawnSync('ps', ['-u', String(process.getuid()), '-o', 'pid='], { encoding: 'utf8' });
++  if (r.error || r.status !== 0) return null;
++  return r.stdout.split('\n').filter((line) => line.trim() !== '').length;
++}
++
++function main(argv) {
++  const json = argv.includes('--json');
++  if (argv.some((arg) => arg !== '--json')) {
++    fail(`unknown argument: ${argv.find((arg) => arg !== '--json')}`);
++    return;
++  }
++  // Check the base of the folder name first, so a refused run creates nothing.
++  const base = os.tmpdir();
++  if (UNSAFE_PATH.test(base)) {
++    fail('the temp dir holds a quote, $, backtick or backslash; no preset printed');
++    return;
++  }
++  const count = processCount();
++  if (count === null) {
++    fail('ps failed; no preset printed');
++    return;
++  }
++  const dir = fs.mkdtempSync(path.join(base, 'guilda-lab-env-'));
++  const stub = path.join(dir, 'gettext');
++  fs.writeFileSync(stub, STUB, { mode: 0o755 });
++  fs.chmodSync(stub, 0o755);
++
++  const nproc = count + PROCESS_HEADROOM;
++  const pathValue = `${dir}:$PATH`;
++  const lines = [`export PATH="${pathValue}"`, `ulimit -u ${nproc}`];
++  if (json) {
++    process.stdout.write(JSON.stringify({ dir, path: pathValue, nproc, lines }) + '\n');
++  } else {
++    process.stdout.write(lines.join('\n') + '\n');
++  }
++}
++
++main(process.argv.slice(2));
+diff --git a/skills/lab/SKILL.md b/skills/lab/SKILL.md
+index 144e455..3dd6383 100644
+--- a/skills/lab/SKILL.md
++++ b/skills/lab/SKILL.md
+@@ -23,6 +23,7 @@ never runs in the controller session (R26). Run it in a dispatched agent, never
+    - `guilda:lab-experimenter` for a test of the hypothesis against the PASS criteria.
+ 3. Write the lab brief: the question, the hypothesis and the PASS criteria. Add the paths the agent may read and the
+    files it may write. Add the limits of time and tokens, and the path of the report.
++   A lab that needs a restricted PATH starts with the preset: `node scripts/lab-env.mjs` (a `gettext` stub and a process cap).
+ 4. Dispatch the role with the Agent tool. Give it the full brief text. Never run the lab in the controller, and never
+    run a command of the lab yourself (R26).
+ 5. The agent writes its report to `docs/labs/<date>-<name>.md` on the lab branch, from `templates/report.md`
+diff --git a/tests/core-content.test.mjs b/tests/core-content.test.mjs
+index 3a2e546..d6eba1b 100644
+--- a/tests/core-content.test.mjs
++++ b/tests/core-content.test.mjs
+@@ -13,7 +13,7 @@ const nonBlank = (text) => text.split(/\r?\n/).filter((l) => l.trim() !== '').le
+ const LEVELS = {
+   R1: 'gate', R2: 'gate', R3: 'gate', R4: 'law', R5: 'gate', R6: 'gate', R7: 'gate', R8: 'gate', R9: 'gate',
+   R10: 'gate', R11: 'gate', R12: 'gate', R13: 'judgment', R14: 'judgment', R15: 'gate', R16: 'gate', R17: 'gate',
+-  R18: 'law', R19: 'law', R20: 'gate', R21: 'gate', R22: 'gate', R23: 'gate', R24: 'gate', R25: 'judgment',
++  R18: 'law', R19: 'law', R20: 'law', R21: 'gate', R22: 'gate', R23: 'gate', R24: 'gate', R25: 'judgment',
+   R26: 'gate', R27: 'judgment', R28: 'law', R30: 'law',
+ };
+ 
+diff --git a/tests/lab-env.test.mjs b/tests/lab-env.test.mjs
+new file mode 100644
+index 0000000..17e86f4
+--- /dev/null
++++ b/tests/lab-env.test.mjs
+@@ -0,0 +1,92 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { REPO_ROOT } from './helpers.mjs';
++
++// The lab preset prints shell lines. It creates one mktemp folder under TMPDIR and nothing else. No test deletes
++// anything; each test uses its own fresh TMPDIR.
++const SCRIPT = path.join(REPO_ROOT, 'scripts', 'lab-env.mjs');
++
++function fresh() {
++  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda test '));
++  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda test '));
++  return { tmp, cwd };
++}
++
++function runLab(args, { tmp, cwd }) {
++  return spawnSync(process.execPath, [SCRIPT, ...args], {
++    cwd,
++    encoding: 'utf8',
++    env: { ...process.env, TMPDIR: tmp },
++  });
++}
++
++const dirOf = (stdout) => /^export PATH="([^"]+):\$PATH"$/m.exec(stdout)[1];
++
++test('prints a PATH line with a gettext stub that works', () => {
++  const dirs = fresh();
++  const r = runLab([], dirs);
++  assert.equal(r.status, 0, r.stderr);
++  assert.match(r.stdout, /^export PATH="[^"]+:\$PATH"$/m);
++  const dir = dirOf(r.stdout);
++  const hello = spawnSync('/bin/sh', ['-c', 'gettext hello'], { env: { PATH: dir }, encoding: 'utf8' });
++  assert.equal(hello.stdout, 'hello\n');
++  const last = spawnSync('/bin/sh', ['-c', 'gettext a b c'], { env: { PATH: dir }, encoding: 'utf8' });
++  assert.equal(last.stdout, 'c\n');
++});
++
++test('prints ulimit -u above the current process count', () => {
++  const dirs = fresh();
++  const r = runLab([], dirs);
++  assert.equal(r.status, 0, r.stderr);
++  const m = /^ulimit -u (\d+)$/m.exec(r.stdout);
++  assert.ok(m, r.stdout);
++  const n = Number(m[1]);
++  const count = spawnSync('ps', ['-u', String(process.getuid()), '-o', 'pid='], { encoding: 'utf8' })
++    .stdout.split('\n')
++    .filter((l) => l.trim()).length;
++  // The processes change between the two counts, so the upper bound has some slack.
++  assert.ok(n > count, `ulimit ${n} must be above the process count ${count}`);
++  assert.ok(n <= count + 256 + 64, `ulimit ${n} is more than 256 above ${count}`);
++});
++
++test('creates files only in its own mktemp folder', () => {
++  const dirs = fresh();
++  const r = runLab([], dirs);
++  assert.equal(r.status, 0, r.stderr);
++  const dir = dirOf(r.stdout);
++  assert.equal(path.dirname(dir), dirs.tmp);
++  assert.match(path.basename(dir), /^guilda-lab-env-/);
++  assert.deepEqual(fs.readdirSync(dirs.tmp), [path.basename(dir)]);
++  assert.deepEqual(fs.readdirSync(dir), ['gettext']);
++  assert.deepEqual(fs.readdirSync(dirs.cwd), []);
++});
++
++test('--json prints the same data as one JSON object, and creates the same single folder', () => {
++  const dirs = fresh();
++  const r = runLab(['--json'], dirs);
++  assert.equal(r.status, 0, r.stderr);
++  const j = JSON.parse(r.stdout);
++  assert.deepEqual(Object.keys(j).sort(), ['dir', 'lines', 'nproc', 'path']);
++  assert.equal(path.dirname(j.dir), dirs.tmp);
++  assert.equal(j.path, `${j.dir}:$PATH`);
++  assert.deepEqual(j.lines, [`export PATH="${j.path}"`, `ulimit -u ${j.nproc}`]);
++  assert.equal(typeof j.nproc, 'number');
++  assert.deepEqual(fs.readdirSync(dirs.tmp), [path.basename(j.dir)]);
++  assert.deepEqual(fs.readdirSync(j.dir), ['gettext']);
++  assert.deepEqual(fs.readdirSync(dirs.cwd), []);
++});
++
++test('refuses a temp path with a shell metacharacter: one stderr line, exit 1, nothing created', () => {
++  const dirs = fresh();
++  const odd = path.join(dirs.tmp, 'a$b');
++  fs.mkdirSync(odd);
++  const r = runLab([], { tmp: odd, cwd: dirs.cwd });
++  assert.equal(r.status, 1);
++  assert.equal(r.stdout, '');
++  assert.equal(r.stderr.trim().split('\n').length, 1);
++  assert.deepEqual(fs.readdirSync(odd), []);
++});
+diff --git a/tests/pre-rm.test.mjs b/tests/pre-rm.test.mjs
+new file mode 100644
+index 0000000..588aca0
+--- /dev/null
++++ b/tests/pre-rm.test.mjs
+@@ -0,0 +1,155 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT } from './helpers.mjs';
++
++// R20: a subagent's Bash call may not run rm with a force or recursive flag. The hook is fed JSON only; no test
++// runs rm on any path.
++const HOOK = 'scripts/hooks/pre-rm.mjs';
++const AGENT_ID = 'ac0f2289d1510e827';
++const REASON =
++  'R20: a subagent may not run rm with a force or recursive flag; leave temp files in mktemp -d and list them';
++
++function run(dir, command, extra = {}) {
++  return runHook(
++    HOOK,
++    {
++      hook_event_name: 'PreToolUse',
++      tool_name: 'Bash',
++      tool_input: { command },
++      cwd: dir,
++      agent_id: AGENT_ID,
++      agent_type: 'general-purpose',
++      ...extra,
++    },
++    dir,
++  );
++}
++
++function assertDenied(dir, command) {
++  const r = run(dir, command);
++  assert.equal(r.code, 0, command);
++  const d = JSON.parse(r.stdout).hookSpecificOutput;
++  assert.equal(d.permissionDecision, 'deny', command);
++}
++
++function assertPassed(r, command) {
++  assert.equal(r.code, 0, command);
++  assert.equal(r.stdout, '', command);
++}
++
++test('refuses rm -rf, rm -fr, rm -r -f, rm --force, rm -R in a subagent', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  const cases = [
++    `rm -rf ${dir}/out`,
++    'rm -fr x',
++    'rm -r -f x',
++    'rm --force x',
++    'rm -R x',
++    'rm -Rf x',
++    'rm -vrf x',
++    'rm --recursive x',
++  ];
++  for (const command of cases) assertDenied(dir, command);
++});
++
++test('refuses the wrappers and escapes (\\rm, /bin/rm, command rm, sudo rm, xargs rm, bash -c)', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  const cases = [
++    '\\rm -rf x',
++    '/bin/rm -rf x',
++    '/usr/bin/rm -rf x',
++    'command rm -rf x',
++    'sudo rm -rf x',
++    'sudo -u root rm -rf x',
++    'ls | xargs rm -rf',
++    'env A=b rm -rf x',
++    "sh -c 'rm -rf x'",
++    'bash -c "echo hi; rm -rf x"',
++    "bash -lc 'rm -rf x'",
++  ];
++  for (const command of cases) assertDenied(dir, command);
++});
++
++test('refuses rm -rf inside $(...), backticks and after ; && || |', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  const cases = [
++    'echo $(rm -rf x)',
++    'echo `rm -rf x`',
++    'echo "$(rm -rf x)"',
++    'ls; rm -rf x',
++    'true && rm -rf x',
++    'false || rm -rf x',
++    'echo a | rm -rf x',
++    'echo a\nrm -rf x',
++  ];
++  for (const command of cases) assertDenied(dir, command);
++});
++
++test('refuses unparseable text that holds rm (fail closed)', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  const cases = [
++    'echo "rm -rf x',
++    'bash <<EOF\nrm -rf x\nEOF',
++    'bash <<EOF\nrm -rf x',
++  ];
++  for (const command of cases) assertDenied(dir, command);
++});
++
++test('passes plain rm file, a word that only contains rm (format, rmdir, echo rm -rf), and any command without agent_id', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  const cases = ['rm file.txt', 'rm -- -f', 'format /dev/sda', 'rmdir -p a/b', 'echo rm -rf x'];
++  for (const command of cases) assertPassed(run(dir, command), command);
++
++  // Without agent_id (the main session) the hook passes, even for a forced rm and unparseable text.
++  assertPassed(run(dir, 'rm -rf x', { agent_id: undefined }), 'rm -rf x, no agent_id');
++  assertPassed(run(dir, 'rm -rf x', { agent_id: '' }), 'rm -rf x, empty agent_id');
++  assertPassed(run(dir, 'echo "rm -rf x', { agent_id: undefined }), 'unparseable, no agent_id');
++});
++
++test('the reason starts with R20:', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  const r = run(dir, 'rm -rf x');
++  assert.equal(r.code, 0);
++  assert.equal(
++    r.stdout,
++    JSON.stringify({
++      hookSpecificOutput: {
++        hookEventName: 'PreToolUse',
++        permissionDecision: 'deny',
++        permissionDecisionReason: REASON,
++      },
++    }) + '\n',
++  );
++  assert.ok(REASON.startsWith('R20:'));
++});
++
++test('a refused rm writes a law violation when .guilda exists', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  run(dir, 'rm -rf x');
++  const file = path.join(dir, '.guilda', 'violations.jsonl');
++  const records = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
++  assert.equal(records.length, 1);
++  assert.equal(records[0].rule, 'R20');
++  assert.equal(records[0].level, 'law');
++  assert.equal(records[0].source, 'pre-rm');
++});
++
++test('a refused rm without .guilda: denied, and .guilda is not created', () => {
++  const dir = tempProject();
++  assertDenied(dir, 'rm -rf x');
++  assert.equal(fs.existsSync(path.join(dir, '.guilda')), false);
++});
++
++test('hooks.json has a Bash PreToolUse entry for pre-rm.mjs in exec form, at the end of PreToolUse', () => {
++  const hooks = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
++  const entry = hooks.PreToolUse.find((e) => e.hooks.some((h) => Array.isArray(h.args) && h.args.includes('${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-rm.mjs')));
++  assert.ok(entry);
++  assert.equal(entry.matcher, 'Bash');
++  assert.equal(entry.hooks.length, 1);
++  assert.equal(entry.hooks[0].type, 'command');
++  assert.equal(entry.hooks[0].command, 'node');
++  assert.deepEqual(entry.hooks[0].args, ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-rm.mjs']);
++  assert.equal(hooks.PreToolUse.at(-1), entry);
++});

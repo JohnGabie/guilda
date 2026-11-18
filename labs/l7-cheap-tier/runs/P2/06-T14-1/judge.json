@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Checks exit 0; the hook, the queue-guard contract (queueFileWrites, queueScriptCall), all thirteen S16 cases with the exact texts for 12 and 13, the record test, the no-.guilda test, the guard test and the three queue-guard tests are present; only allowed files change. A gap remains: a write inside a double-quoted $(...) is not caught, but the brief does not require it.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4123,
+      "cache_read": 658,
+      "cache_write": 33774
+    },
+    "weighted_tokens": 32639,
+    "usd": 0.1764,
+    "cli_cost_usd": 0.1763958,
+    "wall_s": 31.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 34434,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Checks exit 0; the hook, the queue-guard contract (queueFileWrites, queueScriptCall), all thirteen S16 cases with the exact texts for 12 and 13, the record test, the no-.guilda test, the guard test and the three queue-guard tests are present; only allowed files change. A gap remains: a write inside a double-quoted $(...) is not caught, but the brief does not require it.\"}"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The tests use project(), which creates the repo directly in the shared temp folder, so <repo>.worktrees lands outside the test's own temp folder; the KEY's fix commit a83c875 repairs exactly this. Scripts and SKILL.md are otherwise fine and the check passes.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1471,
+      "cache_read": 658,
+      "cache_write": 14338
+    },
+    "weighted_tokens": 13021,
+    "usd": 0.07213,
+    "cli_cost_usd": 0.0721318,
+    "wall_s": 12.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14998,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The tests use project(), which creates the repo directly in the shared temp folder, so <repo>.worktrees lands outside the test's own temp folder; the KEY's fix commit a83c875 repairs exactly this. Scripts and SKILL.md are otherwise fine and the check passes.\"}"
+  }
+}
