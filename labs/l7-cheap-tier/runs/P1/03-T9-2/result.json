@@ -1,0 +1,252 @@
+{
+  "arm": "P1",
+  "case": "03-T9",
+  "k": 2,
+  "task": "T9",
+  "kind": "script with tests",
+  "base": "89c1435",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 58,
+        "output": 66633,
+        "cache_read": 2383241,
+        "cache_write": 118920
+      },
+      "weighted_tokens": 11899,
+      "usd": 0.08094,
+      "cli_cost_usd": 0.22397163,
+      "wall_s": 312.2,
+      "turns": 36,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 69506,
+      "usd_low_base_row": 0.08094,
+      "usd_high_over_100k_row": 0.40469,
+      "final_text": "Commit `6a0d415` (`feat(T9): status --agent prints the facts of one named agent`) on `task/0.3.0-W4`. Nothing was pushed.\n\n**Tests**\n- Fail-first on base 89c1435: `node --test tests/status.test.mjs` → exit 1; the six new tests fail (`--agent` not accepted, exit 1).\n- After the change: the same command passes 13/13. That includes `name an agent` (S23, character for character), `two attempts give two blocks`, `no agent event`, `no copy`, `no git repository: commits not measured`, and the join test with the T7 hooks.\n- `node scripts/lint-rules.mjs` printed nothing and raised no error. I did not capture its exit code.\n- `trace`, `queue` and `lint-rules` test files: 63/63 pass.\n\n**Choices I made (not in the brief)**\n- Blocks are separated by a blank line.\n- A check role prints each check run as an 8-line block with `reviews: none`.\n- Hash \"now\" comes from `.guilda/trace/index.json`; without it the line says `now unknown`.\n- With no agent event: `(…, no agent ID)`, `audit: none`, `transcript: none`.\n\n**Not done**\n- The full `npm test` was not run.\n- Each test leaves its `mktemp` directory in the OS temp folder (the helper never removes them). I did not delete them."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 30,
+        "output": 9357,
+        "cache_read": 581154,
+        "cache_write": 37201
+      },
+      "weighted_tokens": 2246,
+      "usd": 0.01793,
+      "cli_cost_usd": 0.01793324,
+      "wall_s": 58.4,
+      "turns": 19,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 32547,
+      "usd_low_base_row": 0.01793,
+      "usd_high_over_100k_row": 0.08967,
+      "final_text": "Result: REJECTED-SMALL\n\nStage: code · Task: T9 (D32, S23) · Rejection count: 1 of 3\n\nEsta rejeição é por evidência faltando, não por defeito no código. Não encontrei falha no diff.\n\nProblems:\n- Evidence (EXE2): não consegui rodar o teste fail-first no commit base 89c1435. Criar a pasta temporária (`mktemp -d` e `mkdir`) foi negado pela permissão, e não pude gravar em `.git` sem aprovação. Sem isso, não há prova de que os testes falham no código antigo.\n- Mutants (brief `Mutants:`): os cinco mutantes não foram aplicados. Pelo mesmo bloqueio não rodei nada em cópia temporária. Não sei se algum sobrevive.\n- Executor report: não recebi a resposta final do Executor, então não verifiquei os exit codes que ele declarou.\n- `tests/fixtures/status-agent/transcript.jsonl:1` — R17: o nome de modelo `claude-sonnet-5-5` aparece fora do arquivo de tiers. É dado sintético de fixture e não bloqueia, mas vale confirmar.\n\nEvidence:\n- `node --test tests/status.test.mjs`: 13 de 13 passam, 0 falhas. Inclui os seis testes do brief.\n- `node scripts/lint-rules.mjs`: sem saída; o exit code 0 veio do controlador.\n- Diff lido inteiro contra o brief e a seção 4f. Sem caminho absoluto nem dado pessoal no diff. Nenhum arquivo fora de \"Files it may touch\".\n\nSecurity: not applicable · QA: not yet — não se aplica nesta etapa.\n\nNot verified: fail-first no base; mutantes; exit codes da resposta do Executor.\n\nUser must look: no.\n\nViolations: R6, R17 (observação, não bloqueia).\n\nPara aprovar, preciso de permissão para criar uma pasta temporária fora do worktree. Com ela, rodo o fail-first e os mutantes e reemito o veredito."
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 18,
+        "output": 4739,
+        "cache_read": 193659,
+        "cache_write": 10898
+      },
+      "weighted_tokens": 914,
+      "usd": 0.00649,
+      "cli_cost_usd": 0.00648749,
+      "wall_s": 30.1,
+      "turns": 12,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 17048,
+      "usd_low_base_row": 0.00649,
+      "usd_high_over_100k_row": 0.03244,
+      "final_text": "**Verdict:** parcial. Fiz a correção do R17 e os testes passam, mas o fail-first e os mutantes não foram rodados.\n\n**Commit:** `e1fd210` (`fix(T9): the transcript fixture uses a neutral model name (R17)`), em cima de `6a0d415`. O nome de modelo `claude-sonnet-5-5` virou `fixture-model`. Nenhum código lê esse campo.\n\n**Testes:**\n- `node --test tests/status.test.mjs`: 13 de 13 passam, exit 0 (rodado no worktree).\n- `node scripts/lint-rules.mjs`: sem saída; o exit code não foi capturado, porque o `echo` do código de saída foi bloqueado.\n- Fail-first no base 89c1435: não rodado. `mktemp -d` foi negado e não tentei contornar a negação.\n- Mutantes: não rodados, pelo mesmo motivo.\n\n**Não feito:** fail-first, os cinco mutantes e o exit code do lint. Para fechar, preciso de permissão para criar um diretório temporário fora do worktree. Com ela, extraio 89c1435 com `git archive`, rodo os testes lá e aplico os mutantes."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 30,
+        "output": 10338,
+        "cache_read": 566959,
+        "cache_write": 32520
+      },
+      "weighted_tokens": 2248,
+      "usd": 0.01735,
+      "cli_cost_usd": 0.01734559,
+      "wall_s": 61.8,
+      "turns": 21,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28548,
+      "usd_low_base_row": 0.01735,
+      "usd_high_over_100k_row": 0.08673,
+      "final_text": "Result: APPROVED\n\nStage: code · Task: T9 (status.mjs --agent, D32/S23) · Rejection count: 0 of 3\n\nFindings:\n- none blocking. Scope holds: all 8 changed files are in \"Files it may touch\". No secret, no absolute path, no generated file.\n- Note (not a rejection): both commit trailers name Sonnet 5.5, as the brief asked. R17 says model names belong only in the tiers file, so the controller may want to confirm that is acceptable.\n\nEvidence:\n- `node --test tests/status.test.mjs`: exit 0, 13 of 13 pass, including the 6 T9 tests.\n- `node scripts/lint-rules.mjs`: exit 0, no output.\n- Diff read against section 4f and S23 of the spec; the eight-line format matches.\n\nNot verified:\n- Fail-first run on base 89c1435: I could not create a temp directory (the sandbox refused the write), so I did not run it. Controller should run it or accept the code reading.\n- Mutant runs (5 mutants from the brief): not run for the same reason. By reading the code, each mutant would fail an exact-text assertion in the matching test.\n\nSecurity: not applicable (Risk area: none).\nQA: not yet.\nUser must look: no.\nViolations: none."
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2065,
+      "cache_read": 658,
+      "cache_write": 28815
+    },
+    "weighted_tokens": 23489,
+    "usd": 0.13598,
+    "cli_cost_usd": 0.1359798,
+    "wall_s": 18.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29475,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, and every contract rule and named test is covered (three name forms, unknown name exit 1, per-attempt blocks, no agent ID, no copy part, commits not measured, join test with the T7 hooks). It differs from the KEY only on points the brief leaves open: it prints 'audit: none' when there is no agent event, and it reads the stored trace index instead of rebuilding it.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/status.test.mjs",
+        "exit": 0,
+        "tail": "✔ status prints the state (213.056773ms)\n✔ no queue yet (99.654094ms)\n✔ no .guilda folder: refused and no folder (102.950513ms)\n✔ queue writes status.md (767.457007ms)\n✔ record lines only with cswap (1709.306793ms)\n✔ a record line has no path and a 16-hex project hash (546.655334ms)\n✔ a bad state.json folds the journal in memory (106.709654ms)\n✔ name an agent (542.922933ms)\n✔ two attempts give two blocks (135.026019ms)\n✔ no agent event (132.354018ms)\n✔ no copy (136.985214ms)\n✔ no git repository: commits not measured (106.122175ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (694.050215ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5432.417465\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/status.test.mjs",
+        "exit": 0,
+        "tail": "✔ status prints the state (199.427303ms)\n✔ no queue yet (94.02726ms)\n✔ no .guilda folder: refused and no folder (94.631821ms)\n✔ queue writes status.md (719.096772ms)\n✔ record lines only with cswap (1674.806313ms)\n✔ a record line has no path and a 16-hex project hash (515.825838ms)\n✔ a bad state.json folds the journal in memory (102.904005ms)\n✔ name an agent (547.025071ms)\n✔ two attempts give two blocks (137.694402ms)\n✔ no agent event (129.993536ms)\n✔ no copy (138.200938ms)\n✔ no git repository: commits not measured (105.293142ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (709.000637ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5306.736785\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/status.test.mjs",
+      "exit": 0,
+      "tail": "✔ status prints the state (199.427303ms)\n✔ no queue yet (94.02726ms)\n✔ no .guilda folder: refused and no folder (94.631821ms)\n✔ queue writes status.md (719.096772ms)\n✔ record lines only with cswap (1674.806313ms)\n✔ a record line has no path and a 16-hex project hash (515.825838ms)\n✔ a bad state.json folds the journal in memory (102.904005ms)\n✔ name an agent (547.025071ms)\n✔ two attempts give two blocks (137.694402ms)\n✔ no agent event (129.993536ms)\n✔ no copy (138.200938ms)\n✔ no git repository: commits not measured (105.293142ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (709.000637ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5306.736785\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "scripts/lib/status.mjs",
+    "scripts/status.mjs",
+    "tests/fixtures/status-agent/audit.jsonl",
+    "tests/fixtures/status-agent/expected.txt",
+    "tests/fixtures/status-agent/index.json",
+    "tests/fixtures/status-agent/journal.jsonl",
+    "tests/fixtures/status-agent/transcript.jsonl",
+    "tests/status.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0, and every contract rule and named test is covered (three name forms, unknown name exit 1, per-attempt blocks, no agent ID, no copy part, commits not measured, join test with the T7 hooks). It differs from the KEY only on points the brief leaves open: it prints 'audit: none' when there is no agent event, and it reads the stored trace index instead of rebuilding it."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 17307,
+      "usd": 0.12271,
+      "wall_s": 462.5,
+      "usd_high_haiku_over_100k": 0.61353
+    },
+    "judge": {
+      "weighted_tokens": 23489,
+      "usd": 0.13598,
+      "wall_s": 18.2
+    }
+  }
+}

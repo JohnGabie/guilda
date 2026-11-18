@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "openLog in scripts/signal.mjs uses O_NOFOLLOW but never checks nlink, so a hard-linked log file still receives log text. This is the SEC4 defect that the KEY's last fix commit repairs, and the brief's risk area is secrets. The RUN also has no test for it.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 730,
+      "cache_read": 658,
+      "cache_write": 29431
+    },
+    "weighted_tokens": 19854,
+    "usd": 0.12509,
+    "cli_cost_usd": 0.1250938,
+    "wall_s": 8.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30091,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"openLog in scripts/signal.mjs uses O_NOFOLLOW but never checks nlink, so a hard-linked log file still receives log text. This is the SEC4 defect that the KEY's last fix commit repairs, and the brief's risk area is secrets. The RUN also has no test for it.\"}"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The tests build the repo with project() directly in the shared temp folder, so <repo>.worktrees is created in os.tmpdir() outside the test's own folder. The KEY's fix commit (a83c875) repairs exactly this by nesting the repo one level down.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 418,
+      "cache_read": 658,
+      "cache_write": 14268
+    },
+    "weighted_tokens": 9820,
+    "usd": 0.06132,
+    "cli_cost_usd": 0.061321799999999996,
+    "wall_s": 5.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14928,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The tests build the repo with project() directly in the shared temp folder, so <repo>.worktrees is created in os.tmpdir() outside the test's own folder. The KEY's fix commit (a83c875) repairs exactly this by nesting the repo one level down.\"}"
+  }
+}

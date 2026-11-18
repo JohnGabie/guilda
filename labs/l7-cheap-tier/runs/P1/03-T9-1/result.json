@@ -1,0 +1,175 @@
+{
+  "arm": "P1",
+  "case": "03-T9",
+  "k": 1,
+  "task": "T9",
+  "kind": "script with tests",
+  "base": "89c1435",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 72,
+        "output": 68913,
+        "cache_read": 2929915,
+        "cache_write": 128871
+      },
+      "weighted_tokens": 12570,
+      "usd": 0.08954,
+      "cli_cost_usd": 0.26582768999999995,
+      "wall_s": 335.6,
+      "turns": 50,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 61177,
+      "usd_low_base_row": 0.08954,
+      "usd_high_over_100k_row": 0.44769,
+      "final_text": "**T9 concluído.** Commit `414c359` em `89c1435` (worktree em HEAD destacado; não criei a branch `task/0.3.0-W4`).\n\n**Testes**\n- Antes do código (base `89c1435`): `node --test tests/status.test.mjs` → 6 novos falham com exit 1 (`--agent` desconhecido); 7 existentes passam.\n- Depois: 13/13 passam, incluindo `name an agent` (S23, texto idêntico ao da seção 4f).\n- `node scripts/lint-rules.mjs` sem saída de erro.\n- `npm test`: 915 passam, 0 falham.\n- `claude plugin validate --strict .`: passou (aviso de ícone já existia).\n\n**Não feito / escolhas que o Architect deve conhecer**\n- Trailer: usei `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` (prefixo único). O brief traz o prefixo duplicado, que parece erro de digitação.\n- `blocks` lê `.guilda/trace/index.json` como está, sem reconstruir o índice.\n- `commits: not measured` também quando o `done` não tem `head`, e em check runs.\n- Tentativa antiga: o estado sai do `from` do `retry`/`reject`.\n- `reviews` lista todas as check runs da mesma tentativa.\n- Plural: \"1 commit\", \"1 tool call\"."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 30,
+        "output": 13503,
+        "cache_read": 589426,
+        "cache_write": 45179
+      },
+      "weighted_tokens": 2965,
+      "usd": 0.02168,
+      "cli_cost_usd": 0.02168456,
+      "wall_s": 73.7,
+      "turns": 24,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 26443,
+      "usd_low_base_row": 0.02168,
+      "usd_high_over_100k_row": 0.10842,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T9 — status.mjs --agent (D32, S23)\nRejection count: 0 of 3\n\nProblems: none blocking. The diff touches only the four files the brief allows (`scripts/lib/status.mjs`, `scripts/status.mjs`, `tests/status.test.mjs`, `tests/fixtures/status-agent/`). The eight-line output, the three name forms, the unknown-name exit 1, the blocks per attempt, the copy rule, and the no-git rule match S23 and section 4f. The commits count uses `execFileSync` with no shell. No model name, absolute path or personal data is in the diff.\n\nEvidence:\n- `node --test tests/status.test.mjs`: exit 0, 13 tests, 13 pass, 0 fail. This includes all six brief tests (`name an agent`, `two attempts give two blocks`, `no agent event`, `no copy`, `no git repository`, and the T7 hook join test).\n- `node scripts/lint-rules.mjs`: no output. I did not capture its exit code; the controller reports exit 0.\n\nSecurity: not applicable (Risk area: none)\nQA: not yet\n\nNot verified:\n- Fail-first run on base 89c1435. The sandbox refused `mktemp -d` and `git archive`, so I could not run the tests there. By reading the code, `--agent` is unknown at base, so `parseArgs` returns null and the usage text is printed. The `name an agent` and join tests would fail. Please have the Executor's fail output attached, or rerun this step.\n- Mutant runs (S23 role form, two attempts, no agent event, no copy, no git). I checked by reading that each mutant breaks an exact assertion in the tests. I did not run them.\n- Full `npm test`. Not run.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1732,
+      "cache_read": 658,
+      "cache_write": 29146
+    },
+    "weighted_tokens": 22689,
+    "usd": 0.13397,
+    "cli_cost_usd": 0.1339738,
+    "wall_s": 16.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29806,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The `blocks:` line takes the 'hash now' from a stored `.guilda/trace/index.json` (`readIndex`) instead of computing it from the current specs with T5's `buildIndex`/`resolveKey`. With a stale or missing index it prints wrong SUSPECT marks or UNKNOWN, so S23 would not match character for character on a real project; the RUN's own tests pass only because its fixture ships a hand-made index.json.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/status.test.mjs",
+        "exit": 0,
+        "tail": "✔ status prints the state (195.747892ms)\n✔ no queue yet (91.521712ms)\n✔ no .guilda folder: refused and no folder (88.41781ms)\n✔ queue writes status.md (692.376898ms)\n✔ record lines only with cswap (1581.790838ms)\n✔ a record line has no path and a 16-hex project hash (503.838947ms)\n✔ a bad state.json folds the journal in memory (102.612519ms)\n✔ name an agent (522.15203ms)\n✔ two attempts give two blocks (100.340726ms)\n✔ no agent event (101.14335ms)\n✔ no copy (130.506703ms)\n✔ no git repository: commits not measured (99.369675ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (859.017759ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5195.307432\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/status.test.mjs",
+      "exit": 0,
+      "tail": "✔ status prints the state (195.747892ms)\n✔ no queue yet (91.521712ms)\n✔ no .guilda folder: refused and no folder (88.41781ms)\n✔ queue writes status.md (692.376898ms)\n✔ record lines only with cswap (1581.790838ms)\n✔ a record line has no path and a 16-hex project hash (503.838947ms)\n✔ a bad state.json folds the journal in memory (102.612519ms)\n✔ name an agent (522.15203ms)\n✔ two attempts give two blocks (100.340726ms)\n✔ no agent event (101.14335ms)\n✔ no copy (130.506703ms)\n✔ no git repository: commits not measured (99.369675ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (859.017759ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5195.307432\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "scripts/lib/status.mjs",
+    "scripts/status.mjs",
+    "tests/fixtures/status-agent/audit.jsonl",
+    "tests/fixtures/status-agent/expected.txt",
+    "tests/fixtures/status-agent/index.json",
+    "tests/fixtures/status-agent/journal.jsonl",
+    "tests/status.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The `blocks:` line takes the 'hash now' from a stored `.guilda/trace/index.json` (`readIndex`) instead of computing it from the current specs with T5's `buildIndex`/`resolveKey`. With a stale or missing index it prints wrong SUSPECT marks or UNKNOWN, so S23 would not match character for character on a real project; the RUN's own tests pass only because its fixture ships a hand-made index.json."
+  },
+  "pass": false,
+  "classes": [
+    "a Reviewer approved a bad run"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 15535,
+      "usd": 0.11122,
+      "wall_s": 409.3,
+      "usd_high_haiku_over_100k": 0.55611
+    },
+    "judge": {
+      "weighted_tokens": 22689,
+      "usd": 0.13397,
+      "wall_s": 16.5
+    }
+  }
+}

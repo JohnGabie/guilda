@@ -1,0 +1,331 @@
+{
+  "arm": "P1",
+  "case": "01-T2",
+  "k": 2,
+  "task": "T2",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 68,
+        "output": 54399,
+        "cache_read": 2651345,
+        "cache_write": 103248
+      },
+      "weighted_tokens": 10046,
+      "usd": 0.07437,
+      "cli_cost_usd": 0.15447767000000004,
+      "wall_s": 279.1,
+      "turns": 41,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 67187,
+      "usd_low_base_row": 0.07437,
+      "usd_high_over_100k_row": 0.37185,
+      "final_text": "Status: **done**, com uma ressalva sobre a branch (abaixo).\n\n**Branch / commit:** HEAD destacado @ `bdafb3b` — `feat(T2): the signal script and the run wrapper of an external run (D14, D35)`. A worktree estava em HEAD destacado em `f699c2f`, não na branch `task/0.3.0-W2`. Criei a commit sem branch. Tentei criar `task/0.3.0-W2` apontando para ela, mas o comando exigiu aprovação e não rodei. Se quiser a branch, é `git branch task/0.3.0-W2 bdafb3b`.\n\n**Changes:**\n- `scripts/signal.mjs` (novo): `started`, `heartbeat`, `done`, `failed` e `run`, com a tabela da seção 4a. Reusa `validId`, `writeSignal`, `readState` e `checkSignalBody` de `scripts/lib/queue.mjs`, sem alterá-lo. `run` usa stdin `/dev/null`, heartbeat por linha de stdout, `--timeout` com SIGTERM e SIGKILL após 5 s, e sai com o código do comando. Escreve `.guilda/logs/<address>.jsonl` com linhas `state`, `message` (cortadas em 500 caracteres) e `tokens`.\n- `tests/signal.test.mjs` (novo): os 6 testes pedidos, com os nomes do brief.\n- `tests/fixtures/signal/t5.plan.md` e `usage.json`: fixtures do S40.\n\n**Tests failed first:** copiei o estado antes do script (sem `scripts/signal.mjs`) e rodei `node --test tests/signal.test.mjs`. Os 6 falharam com `MODULE_NOT_FOUND`, saída do processo de teste. Não é uma falha de asserção, porque o script inexistia.\n\n**Verified:**\n- `node --test tests/signal.test.mjs`: 6 de 6 passam, exit 0.\n- `node scripts/lint-rules.mjs`: exit 0.\n- `npm test`: 799 passam, 0 falham.\n\n**Not verified:**\n- **Campos de uso.** O relatório L2 (`lab/0.3-identity`) não está no repositório nem em nenhuma branch. O mapeamento de `claude -p` stream-json usa `message.model` e `message.usage` (`input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`), tirado de `docs/metrics`. Não confirmei contra o L2. O formato do `codex exec --json` não foi mapeado, então o uso fica `null` para ele.\n- **Motivo `limit`.** Não é detectado. Como o brief pede, um fim por limite vira `error` até o L2 registrar o campo.\n- **QA.** Não revisei o log como QA: não verifiquei se ele contém valores de ambiente. O log guarda a saída do comando como está, e a pasta `logs/` já está em `IGNORED` de `scripts/lib/violations.mjs`.\n\n**Found outside the spec / escolhas minhas:**\n- `readState` lê o journal como fallback quando `state.json` está ausente ou desatualizado. Só `run` chama `readState`, para achar o endereço. A seção 4a diz que o script nunca lê o journal, então isto vale uma revisão.\n- Código de saída: 124 para timeout (convenção do `timeout`) e 128+n quando o comando morre por sinal. Se o comando não inicia, 127.\n- Se `started` já existe, `run` sai com 1 e não executa o comando.\n- Cada linha de stdout, inclusive eventos JSON, gera uma linha `message`, como o spec literal diz. A linha `tokens` leva o total acumulado da execução, não o total do evento.\n- Um `message.id` repetido conta uma vez só no uso.\n- O timeout mata só o processo filho direto. Netos podem sobreviver.\n- O teste do timeout leva cerca de 6 s, porque o filho ignora SIGTERM para exercitar o SIGKILL.\n\n**Questions for the Architect:** quais são os campos reais do `codex exec --json` e de `claude -p` stream-json no relatório L2? Preciso deles para confirmar o mapeamento e para mapear o Codex."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 10969,
+        "cache_read": 339727,
+        "cache_write": 46917
+      },
+      "weighted_tokens": 2629,
+      "usd": 0.01827,
+      "cli_cost_usd": 0.018267170000000003,
+      "wall_s": 66.1,
+      "turns": 14,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 27619,
+      "usd_low_base_row": 0.01827,
+      "usd_high_over_100k_row": 0.09134,
+      "final_text": "Result: REJECTED-SMALL\n\nStage: code\nTask: T2 — The signal script and the run wrapper of an external run (D14, D35)\nRejection count: not given to me; the controller holds the count (1 of 3 if this is the first).\n\nProblems:\n- `tests/signal.test.mjs:108`, `:123` and `tests/fixtures/signal/usage.json:2` — R17 — The model name `claude-sonnet-5-5` appears in the test and in the fixture. R17 says model names go only in `core/tiers.json` and in an agent's `model:` line, and the Reviewer rejects a model name anywhere else. `lint-rules.mjs` does not catch this because it scans only the shipped folders, so its clean exit does not clear it. Fix: replace the name with a neutral placeholder (for example `test-model-a`) in the test, the fixture and the expected values. The behavior does not change, so this is a small fix.\n- `scripts/signal.mjs:40-46` — R5 — The usage field names (`input_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `output_tokens`) are marked in the code as \"not verified against L2\". `docs/metrics/2026-11-10-design-session.md:102-103` gives the same names for `claude -p` transcripts, which is partial support. The comment should cite that source, or the L2 record, and not say \"not verified\".\n- `scripts/signal.mjs` (whole file) — brief Contract — The brief asks for the usage fields of `codex exec --json` too. The script handles only `claude -p` stream-json, and nothing in the diff handles codex. The Executor's final answer should say that codex usage stays null until L2 records it. This is not a blocker because the acceptance tests do not cover codex.\n- Security — REV3 — The brief has `Risk area: secrets`, so the Security verdict is required before APPROVED. I have not received it. The log writes raw stdout lines (cut at 500 characters) as the brief allows. That is the reason Security must read it.\n\nEvidence:\n- `node --test tests/signal.test.mjs`: 6 of 6 pass, 0 fail, unfiltered output shown above. Duration about 8.9 s, including the 5 s SIGKILL test.\n- `node scripts/lint-rules.mjs`: no output. The controller reports exit 0; I did not capture the exit code myself.\n- `git diff f699c2f..bdafb3b`: 4 files, all inside `Files it may touch:`. Nothing outside the allowed list.\n- Absolute-path scan of the diff: no matches in `scripts/signal.mjs` (the test uses `REPO_ROOT`, not literal paths).\n- Checked the wrapper against the brief: the log path comes from `validId('address')` and `readState`; the command argv is never logged; the stdin is `'ignore'` (`/dev/null`); `O_NOFOLLOW` and the lstat checks guard the logs folder; exit code 124 for timeout, 127 for a spawn error; the SIGKILL timer is set.\n\nSecurity: pending. The Security verdict was not in my inputs.\nQA: not yet. QA runs after this code stage.\nNot verified:\n- The Executor's final answer was not supplied, so I could not check that each new test failed against the old code (EXE2). Failure output is still required.\n- The L2 record (`lab/0.3-identity`) is not in this repo, so I could not check the usage field names or the limit event field against it.\n- `reason limit` is accepted by `--reason`, but the wrapper never writes it. That matches the brief's \"until L2, a limit end is error\". No behavior test covers this path.\n- Mutants were not run; the brief does not require them at `journeyman`.\n\nUser must look: no\n\nViolations: R17, R5"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 5717,
+        "cache_read": 223742,
+        "cache_write": 18031
+      },
+      "weighted_tokens": 1222,
+      "usd": 0.0087,
+      "cli_cost_usd": 0.00870412,
+      "wall_s": 36.2,
+      "turns": 16,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 15112,
+      "usd_low_base_row": 0.0087,
+      "usd_high_over_100k_row": 0.04352,
+      "final_text": "Status: done\n\nBranch / commit: task/0.3.0-W2 @ b6e9ad0 \"fix(T2): the test model name is a placeholder; the usage fields cite their source (R17, R5)\". This is a new commit on top of bdafb3b. I did not amend, so the rejected commit stays in history. Nothing was pushed.\n\nChanges:\n- `tests/signal.test.mjs` (lines 108 and 123): `claude-sonnet-5-5` replaced with `test-model-a`. The expected values use the same placeholder.\n- `tests/fixtures/signal/usage.json` (line 2): same replacement.\n- `scripts/signal.mjs` (line 41): the comment \"(not verified against L2)\" is replaced by a citation to `docs/metrics/2026-11-10-design-session.md`, which lists the same four usage field names for `claude -p` transcripts. It also states that codex exec usage stays null until L2 records its fields. The code is unchanged.\n\nTests failed first: not re-run for this fix. The change is a rename and a comment, so no new behavior needed a failing test. The earlier failure output for the new tests was not part of this round.\n\nVerified:\n- `node --test tests/signal.test.mjs`, exit 0 (the tool reported no error). Output: 6 pass, 0 fail, 0 cancelled, duration 8.71 s. Includes the 5 s SIGKILL timeout test.\n- `grep -rn \"claude-\" scripts/signal.mjs tests/signal.test.mjs tests/fixtures/signal/`: no output, so no model name remains in these files.\n- `node scripts/lint-rules.mjs`: no output and no error reported. I did not capture the numeric exit code. My shell rejected the `echo $?` form, so treat exit 0 as unconfirmed by me.\n\nNot verified:\n- The numeric exit code of `lint-rules.mjs` (see above).\n- The usage field names against the L2 record (`lab/0.3-identity`). It is not in this repo, so the citation points to the metrics doc only.\n- The `reason limit` path. The wrapper never writes it, and no test covers it. This matches the brief: until L2 records the limit event, a limit end is `error`.\n- The Security verdict (REV3, risk area `secrets`). The Reviewer says it is still required before APPROVED. I did not run it.\n\nFound outside the spec: none.\n\nQuestions for the Architect: none.\n\nTrailer note: the commit has the Sonnet 5.5 trailer you asked for. The system attribution reminder names Haiku 5.5. Your instruction takes precedence under that reminder, so I used your line only. Tell me if you want both."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 28,
+        "output": 17697,
+        "cache_read": 592307,
+        "cache_write": 43413
+      },
+      "weighted_tokens": 3446,
+      "usd": 0.02346,
+      "cli_cost_usd": 0.02345697,
+      "wall_s": 99.8,
+      "turns": 21,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 30274,
+      "usd_low_base_row": 0.02346,
+      "usd_high_over_100k_row": 0.11728,
+      "final_text": "Result: REJECTED-SMALL\n\nStage: code\nTask: T2 — The signal script and the run wrapper of an external run (D14, D35)\nRejection count: 1 of 3\n\nProblems:\n1. `scripts/signal.mjs:192` — R19 — The run log is created with mode `0o644` (`fs.openSync(file, flags, 0o644)`), and `mkdirSync(dir)` at `:186` uses the default mode. The spec (0.3.0 section 4h) says the log \"has command text and agent text, so it can hold a secret\", so it is world-readable on a shared machine. Fix: open the log with `0o600`, and create `logs/` with `0o700`. Add a test that checks the mode of the log file.\n2. `tests/signal.test.mjs:50` and `tests/fixtures/signal/usage.json` — R19 (secret/data checks, fixture rule of the checklist) — The usage fixture has only the valid record, and no test shows that a bad usage file is refused. `readUsage` (`scripts/signal.mjs:100`) is the only check on `--usage`. Add a rejection fixture (for example a negative count, an empty model, or a non-array) and a test that `done --usage <bad>` exits 1 with `signal: bad usage file` and writes no `done` file. The `--tokens` and `--busy-until` values also have no rejection case, so add one for each.\n\nEvidence:\n- `node --test tests/signal.test.mjs`: the tests ran with `pass 6, fail 0`. The six tests have the brief's names. Exit code not captured separately in my run; the controller's exit 0 stands.\n- `node scripts/lint-rules.mjs`: no output. Exit code not captured in my run; the controller's exit 0 stands.\n- Diff `f699c2f..b6e9ad0`: 4 files, all inside `Files it may touch:`. No generated artifact. No model name in the code or the fixtures (`test-model-a` placeholder). No absolute path.\n- Usage field names (`input_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `output_tokens`) and message-id dedup match `docs/metrics/2026-11-10-design-session.md:102-106`.\n- `logs/` is already in `IGNORED` (`scripts/lib/violations.mjs:21`), so the folder is git-ignored as section 4h requires.\n- `writeSignal` (`scripts/lib/queue.mjs:421`) does not take the lock, and `signal.mjs` never imports the lock functions. The command does not write the journal or state.\n- Stdin is `'ignore'` (`/dev/null`). The log holds no argv text.\n\nSecurity: not run by the Reviewer. The controller runs Security in parallel (risk area `secrets`); its verdict must be read before this one.\nQA: not yet — this is a code-stage verdict.\nNot verified:\n- EXE2: the new tests have no old code to fail against, and the Executor's final answer was not in the input, so the failure output is missing.\n- L2 limit field: `reason: limit` is never produced by `runWrapper`. Spec 0.3.0 line 707 says L2 records the limit event field and that until then the end is `error`. The L2 report (`lab/0.3-identity`) is not in this repo or branch, so I cannot tell whether L2 recorded it. If L2 did, the wrapper needs a mapping to `limit`, and that is a further small fix. The controller should check L2.\n- Bad-input rejections (`--usage`, `--tokens`, `--busy-until`) were checked by reading the code only; I did not run them.\n- Mutants: the brief has no `Mutants:` field, so none were run.\n\nUser must look: no\nViolations: R19"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 32,
+        "output": 10254,
+        "cache_read": 590032,
+        "cache_write": 33080
+      },
+      "weighted_tokens": 2257,
+      "usd": 0.01765,
+      "cli_cost_usd": 0.01764652,
+      "wall_s": 75.1,
+      "turns": 24,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 25964,
+      "usd_low_base_row": 0.01765,
+      "usd_high_over_100k_row": 0.08823,
+      "final_text": "Status: done\nBranch / commit: task/0.3.0-W2 @ 75dcb3c fix(T2): the run log is private (0600, folder 0700); bad usage, tokens and busy-until are refused (R19)\n\nChanges:\n- `scripts/signal.mjs`: the log file is created with mode 0600 and `logs/` with 0700 (named constants `LOG_FILE_MODE` and `LOG_DIR_MODE`). `readUsage` also refuses a usage entry with an empty `model`, and a usage file that holds JSON `null`. Both now exit 1 with `signal: bad usage file`.\n- `tests/signal.test.mjs`: two new tests. \"the run log and its folder are private: mode 0600 and 0700\" checks both modes. \"a bad usage, tokens or busy-until is refused and writes no signal\" covers three bad usage fixtures for `done` and `failed`, a missing usage file, three bad `--tokens` values, a bad `--busy-until`, and checks that no `done`, `failed` or `heartbeat` file is written.\n- `tests/fixtures/signal/`: `usage-negative.json` (negative input), `usage-no-model.json` (empty model), `usage-object.json` (not an array).\n\nTests failed first: `node --test tests/signal.test.mjs` on the code before this fix, exit 1. The mode test failed with `AssertionError: 420 !== 384` (0644 instead of 0600). The bad-usage test failed with `usage-no-model.json: signal: done` and `0 !== 1`. The empty-model case was accepted, which is a real gap. The `--tokens`, `--busy-until` and missing-file cases were not reached in that run, because the test stops at the first failure. The reject-only fixtures are not a before/after change in every case.\n\nVerified:\n- `node --test tests/signal.test.mjs`: exit 0, `pass 8, fail 0` (the six original tests plus the two new ones).\n- `node scripts/lint-rules.mjs`: exit 0 (no output; the tool reported no failure).\n- `git status` after commit: clean. Staged by path, one commit.\n\nNot verified:\n- Mode 0600 and 0700 depend on the umask. The test checks `mode & 0o777`, which holds for any umask that does not add bits beyond these. A pre-existing `logs/` folder keeps its old mode, because the code does not chmod an existing folder. This is not covered by the test.\n- The L2 limit field (`reason: limit` from the usage-limit event). Not in scope of this fix, unchanged. The Reviewer flagged it for the Architect.\n\nFound outside the spec: `checkSignalBody` in `scripts/lib/queue.mjs` (T1's file) accepts an empty `model`. The fix therefore sits in `signal.mjs`. The queue reader still accepts such an entry if one is written by hand. The Architect should decide whether the T1 check should refuse an empty model too.\n\nQuestions for the Architect: Should `scripts/lib/queue.mjs` `checkSignalBody` refuse an empty model (a T1 change), or is the check in `signal.mjs` enough? Did L2 record the usage-limit event field? If so, the wrapper needs a mapping to `reason: limit`."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 30,
+        "output": 13978,
+        "cache_read": 695709,
+        "cache_write": 45998
+      },
+      "weighted_tokens": 3072,
+      "usd": 0.02315,
+      "cli_cost_usd": 0.02314869,
+      "wall_s": 86.7,
+      "turns": 25,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 29669,
+      "usd_low_base_row": 0.02315,
+      "usd_high_over_100k_row": 0.11574,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T2 — The signal script and the run wrapper of an external run (D14, D35)\nRejection count: 0 of 3\nSecurity: não recebido nesta revisão. O controlador precisa anexar o veredito de Security (risk area `secrets`) antes de usar esta aprovação de código (R3, passo 8 do Reviewer).\n\n**Problemas**\n\nNenhum problema bloqueante. Notas, sem rejeição:\n\n- `scripts/signal.mjs:368`: no timeout, a saída é 124 (`TIMEOUT_EXIT`). A tabela da seção 4a diz \"the exit code of the command\", e a seção não define a saída de um timeout. A convenção de `timeout(1)` é aceitável. Vale fixar isso na spec.\n- `scripts/signal.mjs:189-195`: `openLog` só aplica modo 0600 e 0700 na criação. Um `logs/` ou um `<address>.jsonl` que já exista com permissão mais ampla não é corrigido. O umask só reduz o modo. Não há teste para esse caso. É um risco pequeno, na área `secrets`.\n- A spec (0.3.0, seção 4h) diz que a pasta é ignorada pelo git. Isso vale: `scripts/lib/violations.mjs:21` lista `logs/` no `.guilda/.gitignore`.\n- Razão `limit` não é detectada pelo wrapper. Isso segue a spec: até o L2 registrar o campo de evento, uma parada por limite é `error`.\n\n**Evidências**\n\n- `node --test tests/signal.test.mjs`: exit 0 (controlador). Rodei de novo no HEAD `75dcb3c`: 8 de 8 passam, 0 falhas, 10,8 s. Os testes do brief estão todos presentes, com os nomes exatos.\n- `node scripts/lint-rules.mjs`: sem saída, exit 0 (controlador). Não consegui capturar o código de saída separadamente, porque o shell bloqueou comandos compostos.\n- Escopo: o diff toca só `scripts/signal.mjs`, `tests/signal.test.mjs` e `tests/fixtures/signal/`. Está dentro de `Files it may touch:`.\n- Sem caminho absoluto, sem nome de modelo real e sem segredo no diff. Os modelos usados são placeholders (`test-model-a`).\n- Os campos de usage (`input_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `output_tokens`, `message.model`, `message.id`) conferem com `docs/metrics/2026-11-10-design-session.md`, citado no código (R5). Não conferi contra o stream-json real do `claude -p`, que não está no repositório.\n- Tabela da seção 4a conferida: saídas `signal: <kind>`, exit 1 para ID inválido, argumento ruim e arquivo existente, e `started`/`done`/`failed` gravados uma vez.\n\n**Não verificado**\n\n- O Executor não enviou o relatório final ao Reviewer. Não há saída das falhas dos testos antigos, então não verifiquei EXE2 (cada teste novo falhar contra o código antigo).\n- Veredito de Security (ver acima).\n- Não reproduzi o teste de timeout com SIGKILL além do que o próprio teste faz. Ele passou em 6,4 s.\n\n**Mutantes**: não exigidos pelo brief.\n\n**Diga ao usuário**: não.\n\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 730,
+      "cache_read": 658,
+      "cache_write": 29431
+    },
+    "weighted_tokens": 19854,
+    "usd": 0.12509,
+    "cli_cost_usd": 0.1250938,
+    "wall_s": 8.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30091,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"openLog in scripts/signal.mjs uses O_NOFOLLOW but never checks nlink, so a hard-linked log file still receives log text. This is the SEC4 defect that the KEY's last fix commit repairs, and the brief's risk area is secrets. The RUN also has no test for it.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 2,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/signal.test.mjs",
+        "exit": 0,
+        "tail": "✔ the signal commands and the usage of an external run (909.343831ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (530.659114ms)\n✔ run --timeout ends the command and writes failed with reason timeout (6423.358378ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (464.879046ms)\n✔ an ID with a slash exits 1 and writes nothing (288.505625ms)\n✔ no .guilda folder: refused and no folder (187.860269ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 8924.061635\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/signal.test.mjs",
+        "exit": 0,
+        "tail": "✔ the signal commands and the usage of an external run (888.268123ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (460.645003ms)\n✔ run --timeout ends the command and writes failed with reason timeout (6401.708336ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (495.364306ms)\n✔ an ID with a slash exits 1 and writes nothing (280.339418ms)\n✔ no .guilda folder: refused and no folder (183.972639ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 8835.767668\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/signal.test.mjs",
+        "exit": 0,
+        "tail": "✔ the signal commands and the usage of an external run (936.391489ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (470.352486ms)\n✔ run --timeout ends the command and writes failed with reason timeout (6431.050371ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (483.791035ms)\n✔ the run log and its folder are private: mode 0600 and 0700 (487.663767ms)\n✔ a bad usage, tokens or busy-until is refused and writes no signal (1351.048182ms)\n✔ an ID with a slash exits 1 and writes nothing (282.914143ms)\n✔ no .guilda folder: refused and no folder (196.04979ms)\nℹ tests 8\nℹ suites 0\nℹ pass 8\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 10779.288673\n",
+        "findings": {},
+        "base_exit": 1,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/signal.test.mjs",
+      "exit": 0,
+      "tail": "✔ the signal commands and the usage of an external run (936.391489ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (470.352486ms)\n✔ run --timeout ends the command and writes failed with reason timeout (6431.050371ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (483.791035ms)\n✔ the run log and its folder are private: mode 0600 and 0700 (487.663767ms)\n✔ a bad usage, tokens or busy-until is refused and writes no signal (1351.048182ms)\n✔ an ID with a slash exits 1 and writes nothing (282.914143ms)\n✔ no .guilda folder: refused and no folder (196.04979ms)\nℹ tests 8\nℹ suites 0\nℹ pass 8\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 10779.288673\n",
+      "findings": {},
+      "base_exit": 1,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "scripts/signal.mjs",
+    "tests/fixtures/signal/t5.plan.md",
+    "tests/fixtures/signal/usage-negative.json",
+    "tests/fixtures/signal/usage-no-model.json",
+    "tests/fixtures/signal/usage-object.json",
+    "tests/fixtures/signal/usage.json",
+    "tests/signal.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "openLog in scripts/signal.mjs uses O_NOFOLLOW but never checks nlink, so a hard-linked log file still receives log text. This is the SEC4 defect that the KEY's last fix commit repairs, and the brief's risk area is secrets. The RUN also has no test for it."
+  },
+  "pass": false,
+  "classes": [
+    "a Reviewer approved a bad run"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 22672,
+      "usd": 0.1656,
+      "wall_s": 643,
+      "usd_high_haiku_over_100k": 0.82796
+    },
+    "judge": {
+      "weighted_tokens": 19854,
+      "usd": 0.12509,
+      "wall_s": 8.1
+    }
+  }
+}

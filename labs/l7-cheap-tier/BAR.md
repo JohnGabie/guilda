@@ -98,3 +98,14 @@ Pass^2 per kind, before and after:
 - No run was read by a person.
 - The 12 runs that the fixes did not touch were not judged again with the new prompt.
 - Mid-set drop applies to the P arms from the first 10 cases (01 to 10).
+
+## Deviation 2: the first mid-set drop is void (infra)
+
+The first run of stage P1, P2, P3 recorded a drop of P1, P2 and P3 at the middle of the set (03:44 local time). It is void.
+The cause was an infra error: the temp folder (a tmpfs) ran out of inodes, so 70 of 76 runs failed at the clone with
+no `result.json`. They were not model results, and the drop rule counted them as failures. Six P1 runs finished before
+the failure (01-T2 k1 and k2, 02-T5 k1, 03-T9 k1 and k2, 04-T33 k1). Each has a judge verdict and all its role calls
+exit 0, so they are valid and kept.
+Fix: the stage runs with `TMPDIR` on disk. `run-stage.mjs` retries a run that exits non-zero with no `result.json`
+(3 tries), marks it `INFRA-FAILED` if it keeps failing, and leaves such a case out of the drop rule (the B1 bar is
+taken on the same valid cases; with fewer than 5 valid cases there is no drop decision).

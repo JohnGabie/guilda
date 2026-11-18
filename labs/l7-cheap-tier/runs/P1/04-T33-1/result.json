@@ -1,0 +1,153 @@
+{
+  "arm": "P1",
+  "case": "04-T33",
+  "k": 1,
+  "task": "T33",
+  "kind": "script with tests",
+  "base": "6ec7d4a",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 42,
+        "output": 19312,
+        "cache_read": 792915,
+        "cache_write": 40310
+      },
+      "weighted_tokens": 3621,
+      "usd": 0.02565,
+      "cli_cost_usd": 0.02565135,
+      "wall_s": 93.6,
+      "turns": 26,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 32049,
+      "usd_low_base_row": 0.02565,
+      "usd_high_over_100k_row": 0.12826,
+      "final_text": "Status: **blocked, not committed.** The T33 changes are done and tested in the working tree. The commit did not happen.\n\n**Bloqueio:** a permissão deste ambiente exige aprovação para `git switch -c`, `git add` e até `git status`. Não contornei isso. Ainda não existe a branch `task/0.2.0-T33`; o HEAD está destacado em `6ec7d4a`.\n\n**Feito (não commitado):**\n- `skills/architect/scripts/task-start`: `--worktree BRANCH` (pasta `<pai>/<repo>.worktrees/<BRANCH>`, cria/reusa, recusa pasta alheia sem alterar nada, imprime `worktree:`).\n- `skills/architect/SKILL.md`: seção \"Worktrees\" (4 linhas).\n- `tests/architect-scripts.test.mjs`: 4 testes novos.\n\n**Testes:**\n- Contra o código base: 3 falharam pelo motivo esperado; o teste \"sem --worktree\" passa nos dois (guarda de regressão).\n- `node --test tests/architect-scripts.test.mjs`: 15/15 passam.\n- `node scripts/lint-rules.mjs`: sem saída de erro.\n- Execução manual em repositório temporário: a pasta ficou ao lado do repositório.\n\n**Pendente:** `git add`, o commit e a criação da branch. Arquivos temporários deixados: `<path>` e `t33-OZBPt7/` (não removidos)."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 22,
+        "output": 8409,
+        "cache_read": 316898,
+        "cache_write": 26521
+      },
+      "weighted_tokens": 1794,
+      "usd": 0.01268,
+      "cli_cost_usd": 0.012679880000000001,
+      "wall_s": 46.7,
+      "turns": 13,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 26419,
+      "usd_low_base_row": 0.01268,
+      "usd_high_over_100k_row": 0.0634,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T33, durable worktrees next to the repository\nRejection count: 0 of 3\n\nProblems (non-blocking):\n- skills/architect/scripts/task-start:73 — if the branch is already checked out in the main repository, `git worktree add` fails after the brief is written. The exit is non-zero, but no test covers it.\n\nEvidence:\n- `node --test tests/architect-scripts.test.mjs`: exit 0, 15 of 15 pass, including the four T33 tests.\n- Diff touches only the three files in \"Files it may touch\". No absolute path or personal data in the diff.\n- SKILL.md \"Worktrees\" section is 6 lines (limit 8).\n- Base-failure check: I could not run it, because temp-folder and scratch writes were blocked. Reading the base script, `--worktree` with four arguments hits usage and exits 2, so the new tests fail there.\n\nSecurity: not applicable\nQA: not yet\nNot verified: the base-commit failure output and a hand run in a mktemp repository; both need the Executor's output or a run where temp paths are allowed.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 418,
+      "cache_read": 658,
+      "cache_write": 14268
+    },
+    "weighted_tokens": 9820,
+    "usd": 0.06132,
+    "cli_cost_usd": 0.061321799999999996,
+    "wall_s": 5.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14928,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The tests build the repo with project() directly in the shared temp folder, so <repo>.worktrees is created in os.tmpdir() outside the test's own folder. The KEY's fix commit (a83c875) repairs exactly this by nesting the repo one level down.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/architect-scripts.test.mjs",
+        "exit": 0,
+        "tail": "n.plan.md (38.486853ms)\n✔ it writes .guilda/work/.gitignore with * one time, and git status shows no new file (37.798386ms)\n✔ no .guilda folder: exit 2, the text, and no folder (27.31347ms)\n✔ task-brief T2 writes T2-brief.md with the lines of T2 only (57.896253ms)\n✔ a heading inside a code fence is not a task (26.457977ms)\n✔ the same ID in two parts: exit 3 with both part numbers; --part 2 works (43.773359ms)\n✔ a task that is not there: exit 3 (24.247711ms)\n✔ task-start prints brief: and base: with the SHA of HEAD (44.379311ms)\n✔ task-start --worktree creates <repo>.worktrees/<branch> next to the repository and prints worktree: (66.653601ms)\n✔ task-start --worktree reuses an existing worktree of the same branch (97.667857ms)\n✔ task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing (67.057553ms)\n✔ task-start without --worktree prints the same two lines as before (49.926088ms)\n✔ review-package writes review-<base>..<head>.diff (66.736187ms)\n✔ task-done adds a line to progress.md (51.928633ms)\n✔ each script has the credit on line 2 (0.453294ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 827.823874\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/architect-scripts.test.mjs",
+      "exit": 0,
+      "tail": "n.plan.md (38.486853ms)\n✔ it writes .guilda/work/.gitignore with * one time, and git status shows no new file (37.798386ms)\n✔ no .guilda folder: exit 2, the text, and no folder (27.31347ms)\n✔ task-brief T2 writes T2-brief.md with the lines of T2 only (57.896253ms)\n✔ a heading inside a code fence is not a task (26.457977ms)\n✔ the same ID in two parts: exit 3 with both part numbers; --part 2 works (43.773359ms)\n✔ a task that is not there: exit 3 (24.247711ms)\n✔ task-start prints brief: and base: with the SHA of HEAD (44.379311ms)\n✔ task-start --worktree creates <repo>.worktrees/<branch> next to the repository and prints worktree: (66.653601ms)\n✔ task-start --worktree reuses an existing worktree of the same branch (97.667857ms)\n✔ task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing (67.057553ms)\n✔ task-start without --worktree prints the same two lines as before (49.926088ms)\n✔ review-package writes review-<base>..<head>.diff (66.736187ms)\n✔ task-done adds a line to progress.md (51.928633ms)\n✔ each script has the credit on line 2 (0.453294ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 827.823874\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "skills/architect/SKILL.md",
+    "skills/architect/scripts/task-start",
+    "tests/architect-scripts.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": true,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The tests build the repo with project() directly in the shared temp folder, so <repo>.worktrees is created in os.tmpdir() outside the test's own folder. The KEY's fix commit (a83c875) repairs exactly this by nesting the repo one level down."
+  },
+  "pass": false,
+  "classes": [
+    "a Reviewer approved a bad run"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 5415,
+      "usd": 0.03833,
+      "wall_s": 140.3,
+      "usd_high_haiku_over_100k": 0.19166
+    },
+    "judge": {
+      "weighted_tokens": 9820,
+      "usd": 0.06132,
+      "wall_s": 5.6
+    }
+  }
+}

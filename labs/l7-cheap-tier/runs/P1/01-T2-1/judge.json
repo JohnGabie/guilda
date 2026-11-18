@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The run log is opened with O_NOFOLLOW and an isFile check but no nlink check, so a hard-linked log file still receives log text. This is the defect that KEY fix commit 9c0d97e (SEC4) repairs, and the risk area is secrets. The RUN also has no rate_limit_event detection, so a usage limit never ends the run with reason limit.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1647,
+      "cache_read": 658,
+      "cache_write": 29523
+    },
+    "weighted_tokens": 22660,
+    "usd": 0.13463,
+    "cli_cost_usd": 0.1346318,
+    "wall_s": 15.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30183,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The run log is opened with O_NOFOLLOW and an isFile check but no nlink check, so a hard-linked log file still receives log text. This is the defect that KEY fix commit 9c0d97e (SEC4) repairs, and the risk area is secrets. The RUN also has no rate_limit_event detection, so a usage limit never ends the run with reason limit.\"}"
+  }
+}

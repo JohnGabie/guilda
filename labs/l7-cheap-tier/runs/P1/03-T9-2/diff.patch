@@ -1,0 +1,480 @@
+diff --git a/scripts/lib/status.mjs b/scripts/lib/status.mjs
+index fb07c39..2a35508 100644
+--- a/scripts/lib/status.mjs
++++ b/scripts/lib/status.mjs
+@@ -1,5 +1,11 @@
+-// The text and the object of `status` (D21, section 4g). Pure: no file read, no clock read.
+-import { ROLE_NAMES, lateMark } from './queue.mjs';
++// The text and the object of `status` (D21, section 4g), and the facts of one named agent (D32, section 4f).
++// renderStatus and statusJson are pure: no file read, no clock read. renderAgent reads the audit log, the block index
++// and the git repository of the project; it writes nothing.
++import fs from 'node:fs';
++import path from 'node:path';
++import { execFileSync } from 'node:child_process';
++import { ROLE_NAMES, CHECK_ROLES, lateMark } from './queue.mjs';
++import { INDEX_FILE } from './trace.mjs';
+ 
+ export const TASK_STATES = Object.freeze([
+   'pending', 'ready', 'dispatched', 'running', 'review', 'done', 'failed', 'stalled', 'held', 'dead',
+@@ -70,3 +76,170 @@ export function renderStatus(state, events, { now, count = DEFAULT_EVENTS } = {}
+   out.push(`Agent work: ${(o.agentSeconds / SECONDS_PER_HOUR).toFixed(1)} h`);
+   return `${out.join('\n')}\n`;
+ }
++
++// ---- One named agent (D32, section 4f) ----
++
++const ROLE_CODE_OF = Object.freeze(Object.fromEntries(Object.entries(ROLE_NAMES).map(([code, name]) => [name, code])));
++const FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
++const COMMIT = /^[0-9a-f]{4,64}$/;
++const USE = /^(.+)@([0-9a-f]{8})$/;
++const SHORT_COMMIT = 7;
++const GIT_TIMEOUT_MS = 10000;
++const NONE = 'none';
++
++const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
++const isCommit = (v) => typeof v === 'string' && COMMIT.test(v);
++const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
++
++/** The lines of .guilda/audit.jsonl that parse; a bad line is skipped. A missing file gives []. */
++export function readAudit(projectDir) {
++  let text = '';
++  try {
++    text = fs.readFileSync(path.join(projectDir, '.guilda', 'audit.jsonl'), 'utf8');
++  } catch {
++    return [];
++  }
++  const out = [];
++  for (const raw of text.split('\n')) {
++    try {
++      const e = JSON.parse(raw);
++      if (isObject(e)) out.push(e);
++    } catch {
++      // A bad line is skipped.
++    }
++  }
++  return out;
++}
++
++/** The hash now of each block key of the trace index: { key: hash }. No index gives {}. */
++export function readBlockHashes(projectDir) {
++  const hashes = {};
++  try {
++    const idx = JSON.parse(fs.readFileSync(path.join(projectDir, INDEX_FILE), 'utf8'));
++    for (const [key, b] of Object.entries(isObject(idx) && isObject(idx.blocks) ? idx.blocks : {})) {
++      if (isObject(b) && typeof b.hash === 'string') hashes[key] = b.hash;
++    }
++  } catch {
++    // No readable index: every citation has `now unknown`.
++  }
++  return hashes;
++}
++
++/**
++ * The runs that a name of --agent means (section 4f). One word is an address or an agent ID. Two words are
++ * `<role name> <task ID>`: every work run of that role for that task, or every check run for a check role.
++ * Returns the dispatch events in journal order, or [] for an unknown name.
++ */
++export function namedRuns(words, events) {
++  const dispatches = events.filter((e) => isObject(e) && e.type === 'dispatch' && typeof e.address === 'string');
++  if (words.length === 1) {
++    const [name] = words;
++    const direct = dispatches.filter((d) => d.address === name);
++    if (direct.length > 0) return direct;
++    const agent = events.filter((e) => isObject(e) && e.type === 'agent' && e.agentId === name).pop();
++    return agent ? dispatches.filter((d) => d.address === agent.address) : [];
++  }
++  if (words.length === 2) {
++    const [roleName, task] = words;
++    if (!Object.hasOwn(ROLE_CODE_OF, roleName)) return [];
++    const code = ROLE_CODE_OF[roleName];
++    const check = CHECK_ROLES.includes(code);
++    return dispatches.filter((d) => d.task === task && d.role === code && (d.check === true) === check);
++  }
++  return [];
++}
++
++/** The state that an earlier attempt ended in: the `from` state of the reset that began the next attempt. */
++function attemptEnd(events, task, attempt) {
++  let n = 1;
++  for (const e of events) {
++    if (!isObject(e) || e.type !== 'state' || e.task !== task) continue;
++    if ((e.cause === 'retry' || e.cause === 'reject') && e.to === 'ready') {
++      if (n === attempt) return e.from ?? 'unknown';
++      n += 1;
++    }
++  }
++  return 'unknown';
++}
++
++/** A citation of the `uses` list with its hash now: `D14@3f2a9c1b (now 3f2a9c1b)`, and SUSPECT when it differs. */
++function citationText(item, hashes) {
++  const m = USE.exec(String(item));
++  const now = m ? hashes[m[1]] : undefined;
++  if (now === undefined) return `${item} (now unknown)`;
++  return `${item} (now ${now}${now === m[2] ? '' : ', SUSPECT'})`;
++}
++
++/** The `commits` value: `<base>..<head>, N commits`, from git rev-list with no shell; `not measured` otherwise. */
++function commitsText(root, base, head) {
++  if (!isCommit(base) || !isCommit(head)) return 'not measured';
++  try {
++    const out = execFileSync('git', ['rev-list', '--count', `${base}..${head}`], {
++      cwd: root,
++      encoding: 'utf8',
++      timeout: GIT_TIMEOUT_MS,
++      stdio: ['ignore', 'pipe', 'ignore'],
++    });
++    const n = Number(out.trim());
++    if (!Number.isInteger(n)) return 'not measured';
++    return `${base.slice(0, SHORT_COMMIT)}..${head.slice(0, SHORT_COMMIT)}, ${plural(n, 'commit')}`;
++  } catch {
++    return 'not measured';
++  }
++}
++
++/** The eight lines of one run (section 4f), as an array of lines. */
++function blockLines(run, ctx) {
++  const { events, state, audit, hashes, root } = ctx;
++  const t = state.tasks?.[run.task] ?? {};
++  const agentEvent = events.filter((e) => isObject(e) && e.type === 'agent' && e.address === run.address).pop();
++  const agentId = typeof agentEvent?.agentId === 'string' ? agentEvent.agentId : null;
++  const role = ROLE_NAMES[run.role] ?? run.role ?? '-';
++  const where = run.inSession === true ? 'in session' : 'outside';
++  const attemptState = run.attempt === t.attempt ? t.state : attemptEnd(events, run.task, run.attempt);
++  const base = typeof run.baseCommit === 'string' ? run.baseCommit : null;
++  const done = events.filter((e) => isObject(e) && e.type === 'signal' && e.kind === 'done' && e.address === run.address).pop();
++  const uses = Array.isArray(run.uses) ? run.uses : Array.isArray(t.uses) ? t.uses : [];
++  const checks = run.check === true ? [] : ctx.dispatches.filter((d) => d.check === true && d.task === run.task && d.attempt === run.attempt);
++  const reviews = checks.map((c) => {
++    const id = events.filter((e) => isObject(e) && e.type === 'agent' && e.address === c.address).pop()?.agentId;
++    const v = id ? audit.filter((l) => l.kind === 'verdict' && l.agentId === id).pop() : undefined;
++    const verdict = v && v.result ? [v.result, v.stage].filter((x) => typeof x === 'string' && x !== '').join(' ') : 'no verdict';
++    return `${c.address} ${verdict}`;
++  });
++  const tools = agentId ? audit.filter((l) => l.kind === 'tool' && l.agentId === agentId) : [];
++  const files = [...new Set(tools.filter((l) => FILE_TOOLS.has(l.tool) && typeof l.target === 'string').map((l) => l.target))];
++  const end = agentId ? audit.filter((l) => l.kind === 'end' && l.agentId === agentId).pop() : undefined;
++  const transcript = typeof end?.transcript === 'string' ? end.transcript : null;
++  const copy = typeof end?.copy === 'string' ? ` (copy: ${end.copy})` : '';
++  return [
++    `agent: ${run.address} (${role}, ${run.tool ?? '-'}, ${where}, ${agentId ? `agent ${agentId}` : 'no agent ID'})`,
++    `task: ${run.task} — ${t.title ?? ''}; attempt ${run.attempt}; state ${attemptState}`,
++    `brief: ${run.briefFile ?? NONE}; base commit ${base ? base.slice(0, SHORT_COMMIT) : NONE}`,
++    `blocks: ${uses.length > 0 ? uses.map((u) => citationText(u, hashes)).join(', ') : NONE}`,
++    `commits: ${commitsText(root, base, done?.head)}`,
++    `reviews: ${reviews.length > 0 ? reviews.join('; ') : NONE}`,
++    agentId
++      ? `audit: ${plural(tools.length, 'tool call')}; files: ${files.length > 0 ? files.join(', ') : NONE}`
++      : 'audit: none',
++    transcript !== null ? `transcript: ${transcript}${copy}` : 'transcript: none',
++  ];
++}
++
++/**
++ * The text of --agent (section 4f), or null for an unknown name. One block for each run of the name, a blank line
++ * between two blocks, and no final newline.
++ */
++export function renderAgent(projectDir, words, { state, events }) {
++  const runs = namedRuns(words, events);
++  if (runs.length === 0) return null;
++  const ctx = {
++    root: path.resolve(projectDir),
++    events,
++    state,
++    audit: readAudit(projectDir),
++    hashes: readBlockHashes(projectDir),
++    dispatches: events.filter((e) => isObject(e) && e.type === 'dispatch'),
++  };
++  return runs.map((run) => blockLines(run, ctx).join('\n')).join('\n\n');
++}
+diff --git a/scripts/status.mjs b/scripts/status.mjs
+index 556cf69..c467f75 100644
+--- a/scripts/status.mjs
++++ b/scripts/status.mjs
+@@ -1,13 +1,15 @@
+ #!/usr/bin/env node
+-// Print the state of the flow (D21, section 4g). It reads .guilda/ and writes no file.
+-// Usage: node scripts/status.mjs <projectDir> [--json] [--events <n>] [--now <ISO>]
++// Print the state of the flow (D21, section 4g), or the facts of one named agent (D32, section 4f).
++// It reads .guilda/ and writes no file.
++// Usage: node scripts/status.mjs <projectDir> [--json] [--events <n>] [--now <ISO>] [--agent <name>]
+ import fs from 'node:fs';
+ import { pathToFileURL } from 'node:url';
+ import { projectState, SETUP_NOTICE } from './lib/project.mjs';
+-import { readState, readJournal, queuePaths } from './lib/queue.mjs';
+-import { renderStatus, statusJson, DEFAULT_EVENTS } from './lib/status.mjs';
++import { readState, readJournal, queuePaths, validId, ROLE_NAMES } from './lib/queue.mjs';
++import { renderStatus, statusJson, renderAgent, DEFAULT_EVENTS } from './lib/status.mjs';
+ 
+-const USAGE = 'usage: node scripts/status.mjs <projectDir> [--json] [--events <n>] [--now <ISO>]';
++const USAGE = 'usage: node scripts/status.mjs <projectDir> [--json] [--events <n>] [--now <ISO>] [--agent <name>]';
++const ROLE_LABELS = new Set(Object.values(ROLE_NAMES));
+ 
+ function parseArgs(argv) {
+   const positional = [];
+@@ -18,18 +20,42 @@ function parseArgs(argv) {
+     else if (a === '--events' || a === '--now') {
+       if (i + 1 >= argv.length) return null;
+       flags[a.slice(2)] = argv[++i];
++    } else if (a === '--agent') {
++      // The name is one argument (`executor T3`, an address or an agent ID) or two (`executor` `T3`).
++      if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) return null;
++      const words = argv[++i].trim().split(/\s+/);
++      if (words.length === 1 && ROLE_LABELS.has(words[0]) && i + 1 < argv.length && validId('task', argv[i + 1])) {
++        words.push(argv[++i]);
++      }
++      flags.agent = words.join(' ');
+     } else if (a.startsWith('--')) return null;
+     else positional.push(a);
+   }
+   return positional.length === 1 ? { projectDir: positional[0], flags } : null;
+ }
+ 
++/** The facts of one agent (--agent): exit 0 with the text, or exit 1 for an unknown name. */
++function agentResult(projectDir, name) {
++  let state;
++  let events;
++  try {
++    state = readState(projectDir);
++    ({ events } = readJournal(projectDir));
++  } catch (err) {
++    return { code: 2, lines: [`io-error: ${String(err && err.message).split('\n')[0]}`] };
++  }
++  const text = renderAgent(projectDir, name.split(' '), { state, events });
++  if (text === null) return { code: 1, lines: [`status: no agent ${name}`] };
++  return { code: 0, lines: [text] };
++}
++
+ /** Run the script; return { code, lines }. It never calls process.exit. */
+ export function main(argv) {
+   const parsed = parseArgs(argv);
+   if (!parsed) return { code: 1, lines: [USAGE] };
+   const { projectDir, flags } = parsed;
+   if (projectState(projectDir).state === 'none') return { code: 1, lines: ['refused: guilda is not set up', SETUP_NOTICE] };
++  if (flags.agent !== undefined) return agentResult(projectDir, flags.agent);
+   let count = DEFAULT_EVENTS;
+   if (flags.events !== undefined) {
+     if (!/^[0-9]{1,6}$/.test(flags.events)) return { code: 1, lines: [USAGE] };
+diff --git a/tests/fixtures/status-agent/audit.jsonl b/tests/fixtures/status-agent/audit.jsonl
+new file mode 100644
+index 0000000..b9b3883
+--- /dev/null
++++ b/tests/fixtures/status-agent/audit.jsonl
+@@ -0,0 +1,6 @@
++{"kind":"tool","t":"2026-11-10T12:04:00.000Z","session":"s1","agentId":"a1b2c3","agentType":"guilda:executor","task":"T3","tool":"Edit","target":"src/login.js"}
++{"kind":"tool","t":"2026-11-10T12:05:00.000Z","session":"s1","agentId":"a1b2c3","agentType":"guilda:executor","task":"T3","tool":"Bash","target":"npm"}
++{"kind":"tool","t":"2026-11-10T12:06:00.000Z","session":"s1","agentId":"a1b2c3","agentType":"guilda:executor","task":"T3","tool":"Edit","target":"tests/login.test.js"}
++{"kind":"end","t":"2026-11-10T12:10:00.000Z","agentId":"a1b2c3","agentType":"guilda:executor","task":"T3","transcript":"@TRANSCRIPT@","copy":".guilda/transcripts/T3/a1b2c3.jsonl"}
++{"kind":"verdict","t":"2026-11-10T12:12:00.000Z","agentId":"c4d5e6","task":"T3","result":"REJECTED-SMALL","stage":"code"}
++{"kind":"verdict","t":"2026-11-10T12:14:00.000Z","agentId":"f7a8b9","task":"T3","result":"APPROVED","stage":"final"}
+diff --git a/tests/fixtures/status-agent/expected.txt b/tests/fixtures/status-agent/expected.txt
+new file mode 100644
+index 0000000..f1ec58f
+--- /dev/null
++++ b/tests/fixtures/status-agent/expected.txt
+@@ -0,0 +1,8 @@
++agent: T3-exe-7f2a (executor, claude, in session, agent a1b2c3)
++task: T3 — Login form; attempt 1; state done
++brief: .guilda/work/login/T3-brief.md; base commit @BASE@
++blocks: D14@3f2a9c1b (now 3f2a9c1b), D27@0b1c2d3e (now 9e8d7c6b, SUSPECT)
++commits: @BASE@..@HEAD@, 2 commits
++reviews: T3-rev-a9f0 REJECTED-SMALL code; T3-rev-b7c1 APPROVED final
++audit: 3 tool calls; files: src/login.js, tests/login.test.js
++transcript: @TRANSCRIPT@ (copy: .guilda/transcripts/T3/a1b2c3.jsonl)
+diff --git a/tests/fixtures/status-agent/index.json b/tests/fixtures/status-agent/index.json
+new file mode 100644
+index 0000000..fb13973
+--- /dev/null
++++ b/tests/fixtures/status-agent/index.json
+@@ -0,0 +1,7 @@
++{
++  "builtAt": "2026-11-10T12:00:00.000Z",
++  "blocks": {
++    "D14": { "file": "docs/superpowers/specs/login.md", "hash": "3f2a9c1b" },
++    "D27": { "file": "docs/superpowers/specs/login.md", "hash": "9e8d7c6b" }
++  }
++}
+diff --git a/tests/fixtures/status-agent/journal.jsonl b/tests/fixtures/status-agent/journal.jsonl
+new file mode 100644
+index 0000000..15aae33
+--- /dev/null
++++ b/tests/fixtures/status-agent/journal.jsonl
+@@ -0,0 +1,14 @@
++{"seq":1,"t":"2026-11-10T12:00:00.000Z","type":"plan","plan":"login.plan.md","part":null,"work":"w-5c1e9a02","slots":3}
++{"seq":2,"t":"2026-11-10T12:00:00.000Z","type":"task","task":"T3","work":"w-5c1e9a02","key":null,"title":"Login form","deps":[],"uses":["D14@3f2a9c1b","D27@0b1c2d3e"],"owns":[]}
++{"seq":3,"t":"2026-11-10T12:01:00.000Z","type":"state","task":"T3","from":"pending","to":"ready","cause":"deps"}
++{"seq":4,"t":"2026-11-10T12:02:00.000Z","type":"dispatch","task":"T3","attempt":1,"address":"T3-exe-7f2a","role":"exe","tool":"claude","inSession":true,"check":false,"tier":"journeyman","session":"s1","briefFile":".guilda/work/login/T3-brief.md","baseCommit":"@BASE@","uses":["D14@3f2a9c1b","D27@0b1c2d3e"]}
++{"seq":5,"t":"2026-11-10T12:02:00.000Z","type":"state","task":"T3","from":"ready","to":"dispatched","cause":"dispatch"}
++{"seq":6,"t":"2026-11-10T12:02:00.000Z","type":"agent","task":"T3","attempt":1,"address":"T3-exe-7f2a","agentId":"a1b2c3"}
++{"seq":7,"t":"2026-11-10T12:03:00.000Z","type":"state","task":"T3","from":"dispatched","to":"running","cause":"started"}
++{"seq":8,"t":"2026-11-10T12:10:00.000Z","type":"signal","task":"T3","attempt":1,"address":"T3-exe-7f2a","kind":"done","at":"2026-11-10T12:10:00.000Z","reason":"finished","head":"@HEAD@","usage":null}
++{"seq":9,"t":"2026-11-10T12:10:00.000Z","type":"state","task":"T3","from":"running","to":"review","cause":"done"}
++{"seq":10,"t":"2026-11-10T12:11:00.000Z","type":"dispatch","task":"T3","attempt":1,"address":"T3-rev-a9f0","role":"rev","tool":"claude","inSession":true,"check":true,"tier":"journeyman","session":"s1"}
++{"seq":11,"t":"2026-11-10T12:11:00.000Z","type":"agent","task":"T3","attempt":1,"address":"T3-rev-a9f0","agentId":"c4d5e6"}
++{"seq":12,"t":"2026-11-10T12:11:30.000Z","type":"dispatch","task":"T3","attempt":1,"address":"T3-rev-b7c1","role":"rev","tool":"claude","inSession":true,"check":true,"tier":"journeyman","session":"s1"}
++{"seq":13,"t":"2026-11-10T12:11:30.000Z","type":"agent","task":"T3","attempt":1,"address":"T3-rev-b7c1","agentId":"f7a8b9"}
++{"seq":14,"t":"2026-11-10T12:20:00.000Z","type":"state","task":"T3","from":"review","to":"done","cause":"approve"}
+diff --git a/tests/fixtures/status-agent/transcript.jsonl b/tests/fixtures/status-agent/transcript.jsonl
+new file mode 100644
+index 0000000..e5e48dd
+--- /dev/null
++++ b/tests/fixtures/status-agent/transcript.jsonl
+@@ -0,0 +1 @@
++{"type":"assistant","message":{"model":"fixture-model","usage":{"input_tokens":10,"output_tokens":5}}}
+diff --git a/tests/status.test.mjs b/tests/status.test.mjs
+index 4b3a15d..d917413 100644
+--- a/tests/status.test.mjs
++++ b/tests/status.test.mjs
+@@ -4,7 +4,7 @@ import fs from 'node:fs';
+ import os from 'node:os';
+ import path from 'node:path';
+ import { spawnSync } from 'node:child_process';
+-import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
++import { REPO_ROOT, tempProject, MINIMAL_CONFIG, runHook } from './helpers.mjs';
+ import { GENERATOR, writeSignal } from '../scripts/lib/queue.mjs';
+ import { SETUP_NOTICE } from '../scripts/lib/project.mjs';
+ 
+@@ -158,3 +158,143 @@ test('a bad state.json folds the journal in memory', () => {
+   assert.equal(o.events.length, 3);
+   assert.equal(fs.readFileSync(file, 'utf8'), '{ not json');
+ });
++
++// ---- status --agent (D32, section 4f, S23) ----
++
++const AGENT_FIXTURES = path.join(REPO_ROOT, 'tests', 'fixtures', 'status-agent');
++const FAKE_SHA = `5e0a1d2c${'0'.repeat(32)}`;
++const parseLines = (text) => text.trim().split('\n').map((l) => JSON.parse(l));
++const readFixture = (name) => fs.readFileSync(path.join(AGENT_FIXTURES, name), 'utf8');
++
++/** Make `n` empty commits in a git project; their SHAs, oldest first. */
++function commitChain(dir, n) {
++  const shas = [];
++  for (let i = 0; i < n; i++) {
++    const c = spawnSync('git', ['-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-q', '-m', `c${i}`], { cwd: dir, encoding: 'utf8' });
++    assert.equal(c.status, 0, c.stderr);
++    shas.push(spawnSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).stdout.trim());
++  }
++  return shas;
++}
++
++/**
++ * A project with the agent fixture (section 4f). `journal` and `audit` edit the lists of events. With git, the base
++ * is the first of three commits and the head is the last one; without git, both are FAKE_SHA.
++ */
++function agentProject({ git = true, journal = (ev) => ev, audit = (lines) => lines } = {}) {
++  const dir = tempProject({ config: MINIMAL_CONFIG, git });
++  const [base, , head] = git ? commitChain(dir, 3) : [FAKE_SHA, FAKE_SHA, FAKE_SHA];
++  const transcript = path.join(dir, 'agent-home', 'a1b2c3.jsonl');
++  const sub = (text) => text.replaceAll('@BASE@', base).replaceAll('@HEAD@', head).replaceAll('@TRANSCRIPT@', transcript);
++  const events = journal(parseLines(sub(readFixture('journal.jsonl'))));
++  const lines = audit(parseLines(sub(readFixture('audit.jsonl'))));
++  const q = path.join(dir, '.guilda', 'queue');
++  fs.mkdirSync(q, { recursive: true });
++  fs.writeFileSync(path.join(q, 'journal.jsonl'), events.map((e) => `${JSON.stringify(e)}\n`).join(''));
++  fs.writeFileSync(path.join(dir, '.guilda', 'audit.jsonl'), lines.map((l) => `${JSON.stringify(l)}\n`).join(''));
++  fs.mkdirSync(path.join(dir, '.guilda', 'trace'), { recursive: true });
++  fs.copyFileSync(path.join(AGENT_FIXTURES, 'index.json'), path.join(dir, '.guilda', 'trace', 'index.json'));
++  return { dir, base, head, transcript };
++}
++
++test('name an agent', () => {
++  const { dir, base, head, transcript } = agentProject();
++  const expected = sub7(readFixture('expected.txt'), { base, head, transcript });
++  for (const form of [['T3-exe-7f2a'], ['a1b2c3'], ['executor T3'], ['executor', 'T3']]) {
++    const r = run(STATUS, [dir, '--agent', ...form]);
++    assert.equal(r.status, 0, r.stderr);
++    assert.equal(r.stdout, expected, form.join(' '));
++  }
++  const unknown = run(STATUS, [dir, '--agent', 'T9-exe-0000']);
++  assert.equal(unknown.status, 1);
++  assert.equal(unknown.stdout, 'status: no agent T9-exe-0000\n');
++});
++
++/** The fixture text with its three values: the base and head in 7 hex characters, and the transcript path. */
++function sub7(text, { base, head, transcript }) {
++  return text.replaceAll('@BASE@', base.slice(0, 7)).replaceAll('@HEAD@', head.slice(0, 7)).replaceAll('@TRANSCRIPT@', transcript);
++}
++
++test('two attempts give two blocks', () => {
++  const retry = (ev) => {
++    const work = ev.find((e) => e.type === 'dispatch' && e.check !== true);
++    return [
++      ...ev.filter((e) => !(e.type === 'state' && e.to === 'done')),
++      { seq: 15, t: at(21), type: 'state', task: 'T3', from: 'review', to: 'ready', cause: 'reject' },
++      { seq: 16, t: at(22), type: 'state', task: 'T3', from: 'ready', to: 'dispatched', cause: 'dispatch' },
++      { ...work, seq: 17, t: at(22), attempt: 2, address: 'T3-exe-9b8c', session: 's2' },
++      { seq: 18, t: at(22), type: 'agent', task: 'T3', attempt: 2, address: 'T3-exe-9b8c', agentId: 'd2e3f4' },
++    ];
++  };
++  const { dir } = agentProject({ journal: retry });
++  const r = run(STATUS, [dir, '--agent', 'executor T3']);
++  assert.equal(r.status, 0, r.stderr);
++  const lines = r.stdout.trimEnd().split('\n');
++  assert.equal(lines.length, 17);
++  assert.equal(lines.filter((l) => l.startsWith('agent: ')).length, 2);
++  assert.equal(lines[0], 'agent: T3-exe-7f2a (executor, claude, in session, agent a1b2c3)');
++  assert.equal(lines[1], 'task: T3 — Login form; attempt 1; state review');
++  assert.equal(lines[8], '');
++  assert.equal(lines[9], 'agent: T3-exe-9b8c (executor, claude, in session, agent d2e3f4)');
++  assert.equal(lines[10], 'task: T3 — Login form; attempt 2; state dispatched');
++  assert.equal(lines[13], 'commits: not measured');
++  assert.equal(lines[14], 'reviews: none');
++  assert.equal(lines[16], 'transcript: none');
++});
++
++test('no agent event', () => {
++  const { dir } = agentProject({ journal: (ev) => ev.filter((e) => !(e.type === 'agent' && e.address === 'T3-exe-7f2a')) });
++  const r = run(STATUS, [dir, '--agent', 'T3-exe-7f2a']);
++  assert.equal(r.status, 0, r.stderr);
++  const lines = r.stdout.trimEnd().split('\n');
++  assert.equal(lines.length, 8);
++  assert.equal(lines[0], 'agent: T3-exe-7f2a (executor, claude, in session, no agent ID)');
++  assert.equal(lines[6], 'audit: none');
++  assert.equal(lines[7], 'transcript: none');
++});
++
++test('no copy', () => {
++  const copyless = (lines) => lines.map((l) => (l.kind === 'end' ? { ...l, copy: null } : l));
++  const { dir, transcript } = agentProject({ audit: copyless });
++  const r = run(STATUS, [dir, '--agent', 'T3-exe-7f2a']);
++  assert.equal(r.status, 0, r.stderr);
++  const lines = r.stdout.trimEnd().split('\n');
++  assert.equal(lines[7], `transcript: ${transcript}`);
++});
++
++test('no git repository: commits not measured', () => {
++  const { dir } = agentProject({ git: false });
++  const r = run(STATUS, [dir, '--agent', 'T3-exe-7f2a']);
++  assert.equal(r.status, 0, r.stderr);
++  assert.equal(r.stderr, '');
++  assert.equal(r.stdout.split('\n')[4], 'commits: not measured');
++});
++
++test('status --agent reads the audit lines that the hooks of T7 wrote', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  fs.copyFileSync(path.join(PLANS, 'simple.plan.md'), path.join(dir, 'simple.plan.md'));
++  const q = (min, ...args) => run(QUEUE, [dir, ...args, '--now', at(min)]);
++  assert.equal(q(0, 'init', 'simple.plan.md', '--slots', '2').status, 0);
++  assert.equal(q(0, 'sync').status, 0);
++  const d = q(0, 'dispatch', 'T1', '--role', 'exe', '--tool', 'claude', '--tier', 'journeyman', '--session', 's1');
++  assert.equal(d.status, 0, d.stdout);
++  const address = d.stdout.split('\n')[0].match(/address (\S+)$/)[1];
++  writeSignal(dir, { agentId: 'a1' }, 'dispatch.json', { address, task: 'T1', attempt: 1, at: at(0) });
++  assert.equal(q(1, 'sync').status, 0);
++
++  const transcript = path.join(dir, 'agent-home', 'a1.jsonl');
++  fs.mkdirSync(path.dirname(transcript), { recursive: true });
++  fs.copyFileSync(path.join(AGENT_FIXTURES, 'transcript.jsonl'), transcript);
++  const agent = { session_id: 's1', agent_id: 'a1', agent_type: 'guilda:executor' };
++  const edit = runHook('scripts/hooks/agent-trace.mjs', { ...agent, hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: 'src/login.js' } }, dir);
++  assert.equal(edit.code, 0, edit.stderr);
++  const end = runHook('scripts/hooks/agent-end.mjs', { ...agent, hook_event_name: 'SubagentStop', agent_transcript_path: transcript }, dir);
++  assert.equal(end.code, 0, end.stderr);
++
++  const r = run(STATUS, [dir, '--agent', address]);
++  assert.equal(r.status, 0, r.stderr);
++  const lines = r.stdout.trimEnd().split('\n');
++  assert.equal(lines[0], `agent: ${address} (executor, claude, in session, agent a1)`);
++  assert.equal(lines[6], 'audit: 1 tool call; files: src/login.js');
++  assert.equal(lines[7], `transcript: ${transcript} (copy: .guilda/transcripts/T1/a1.jsonl)`);
++});

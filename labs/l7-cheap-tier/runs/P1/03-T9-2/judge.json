@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0, and every contract rule and named test is covered (three name forms, unknown name exit 1, per-attempt blocks, no agent ID, no copy part, commits not measured, join test with the T7 hooks). It differs from the KEY only on points the brief leaves open: it prints 'audit: none' when there is no agent event, and it reads the stored trace index instead of rebuilding it.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2065,
+      "cache_read": 658,
+      "cache_write": 28815
+    },
+    "weighted_tokens": 23489,
+    "usd": 0.13598,
+    "cli_cost_usd": 0.1359798,
+    "wall_s": 18.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29475,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, and every contract rule and named test is covered (three name forms, unknown name exit 1, per-attempt blocks, no agent ID, no copy part, commits not measured, join test with the T7 hooks). It differs from the KEY only on points the brief leaves open: it prints 'audit: none' when there is no agent event, and it reads the stored trace index instead of rebuilding it.\"}"
+  }
+}

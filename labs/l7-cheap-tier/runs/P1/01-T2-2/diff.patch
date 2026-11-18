@@ -1,0 +1,654 @@
+diff --git a/scripts/signal.mjs b/scripts/signal.mjs
+new file mode 100644
+index 0000000..d8ccfe9
+--- /dev/null
++++ b/scripts/signal.mjs
+@@ -0,0 +1,404 @@
++#!/usr/bin/env node
++// The signal script (D14, D35, section 4a): the command that a worker or an external run uses to write its signal
++// files, and the run wrapper `run` of an external command. It writes only under
++// .guilda/queue/signals/<task>/<attempt>/ and, for `run`, .guilda/logs/<address>.jsonl. It never takes the queue lock
++// and never writes the journal or state.json (only queue.mjs does, R32).
++// Usage: node scripts/signal.mjs <projectDir> <started|heartbeat|done|failed> <task> <attempt> [flags]
++//        node scripts/signal.mjs <projectDir> run <task> <attempt> [--timeout <seconds>] -- <command...>
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { spawn } from 'node:child_process';
++import { StringDecoder } from 'node:string_decoder';
++import { pathToFileURL } from 'node:url';
++import { projectState, SETUP_NOTICE } from './lib/project.mjs';
++import { validId, writeSignal, readState, queuePaths, checkSignalBody } from './lib/queue.mjs';
++
++const USAGE =
++  'usage: node scripts/signal.mjs <projectDir> <started|heartbeat|done|failed> <task> <attempt> [flags]\n' +
++  '       node scripts/signal.mjs <projectDir> run <task> <attempt> [--timeout <seconds>] -- <command...>';
++const KINDS = ['started', 'heartbeat', 'done', 'failed'];
++const FLAGS = {
++  started: [],
++  heartbeat: ['--busy-until', '--tokens'],
++  done: ['--usage'],
++  failed: ['--reason', '--usage'],
++  run: ['--timeout'],
++};
++const FAILED_REASONS = ['error', 'limit', 'timeout'];
++/** The cut of a message line, in characters (section 4a, X5). */
++const LINE_MAX = 500;
++/** The wait between SIGTERM and SIGKILL of a timed-out command. */
++const KILL_AFTER_MS = 5000;
++const MS_PER_SECOND = 1000;
++/** The log holds command text and agent text, so it is private to the user (section 4h). */
++const LOG_DIR_MODE = 0o700;
++const LOG_FILE_MODE = 0o600;
++const TIMEOUT_EXIT = 124;
++const SPAWN_FAILED_EXIT = 127;
++const SIGNAL_EXIT_BASE = 128;
++const TOKENS = /^[0-9]{1,15}$/;
++const SECONDS = /^[0-9]{1,6}(\.[0-9]{1,3})?$/;
++const MODEL_MAX = 200;
++const COUNT_KEYS = ['input', 'cacheRead', 'cacheCreation', 'output'];
++/** The usage fields of an assistant event of `claude -p --output-format stream-json`, as the headless transcripts show them (docs/metrics/2026-11-10-design-session.md). codex exec --json usage stays null until L2 records its fields. */
++const USAGE_FIELDS = {
++  input: 'input_tokens',
++  cacheRead: 'cache_read_input_tokens',
++  cacheCreation: 'cache_creation_input_tokens',
++  output: 'output_tokens',
++};
++
++/** An error with the exit code of the signal script: 1 refused or bad argument, 2 I/O error. */
++class SignalError extends Error {
++  constructor(exitCode, message) {
++    super(message);
++    this.exitCode = exitCode;
++  }
++}
++
++const refuse = (message) => new SignalError(1, message);
++const nowIso = () => new Date().toISOString();
++const isCount = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
++
++/** Parse the arguments: { projectDir, command, task, attempt, flags, argv }. Throws the usage error. */
++export function parseArgs(argv) {
++  if (argv.length < 4) throw new SignalError(1, USAGE);
++  const [projectDir, command, task, attempt, ...rest] = argv;
++  if (command === 'run') {
++    const sep = rest.indexOf('--');
++    if (sep < 0 || sep === rest.length - 1) throw new SignalError(1, USAGE);
++    return { projectDir, command, task, attempt, flags: parseFlags(rest.slice(0, sep), FLAGS.run), argv: rest.slice(sep + 1) };
++  }
++  if (!KINDS.includes(command)) throw new SignalError(1, USAGE);
++  return { projectDir, command, task, attempt, flags: parseFlags(rest, FLAGS[command]), argv: [] };
++}
++
++function parseFlags(list, allowed) {
++  const flags = {};
++  for (let i = 0; i < list.length; i++) {
++    const name = list[i];
++    const value = list[i + 1];
++    if (!allowed.includes(name) || value === undefined || value.startsWith('--')) throw new SignalError(1, USAGE);
++    const key = name.slice(2);
++    if (Object.hasOwn(flags, key)) throw new SignalError(1, USAGE);
++    flags[key] = value;
++    i++;
++  }
++  return flags;
++}
++
++/** The IDs are checked before any path is made (X4). Returns the attempt as a number. */
++function checkIds(task, attempt) {
++  if (!validId('task', task) || !validId('attempt', attempt)) throw refuse('invalid ID');
++  return Number(attempt);
++}
++
++function requireGuilda(projectDir) {
++  if (projectState(path.resolve(projectDir)).state === 'none') {
++    throw refuse(`refused: guilda is not set up\n${SETUP_NOTICE}`);
++  }
++}
++
++function readUsage(file) {
++  if (file === undefined) return null;
++  let parsed;
++  try {
++    parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
++  } catch {
++    throw refuse('signal: bad usage file');
++  }
++  const body = checkSignalBody('done', { at: nowIso(), reason: 'finished', usage: parsed });
++  if (body === null || body.usage === null || body.usage.some((u) => u.model === '')) throw refuse('signal: bad usage file');
++  return body.usage;
++}
++
++function isoOf(value) {
++  const ms = Date.parse(value);
++  if (Number.isNaN(ms)) throw refuse('signal: bad --busy-until');
++  return new Date(ms).toISOString();
++}
++
++function tokensOf(value) {
++  if (!TOKENS.test(value)) throw refuse('signal: bad --tokens');
++  return Number(value);
++}
++
++/** The content of one signal file, as section 4a gives it. */
++function signalData(command, flags, at) {
++  switch (command) {
++    case 'started':
++      return { at };
++    case 'heartbeat':
++      return {
++        at,
++        busyUntil: flags['busy-until'] === undefined ? null : isoOf(flags['busy-until']),
++        tokens: flags.tokens === undefined ? null : tokensOf(flags.tokens),
++      };
++    case 'done':
++      return { at, reason: 'finished', usage: readUsage(flags.usage) };
++    default:
++      if (!FAILED_REASONS.includes(flags.reason)) throw refuse('signal: bad --reason');
++      return { at, reason: flags.reason, usage: readUsage(flags.usage) };
++  }
++}
++
++/** Write one signal file. `exists` is the refusal of a file that is written one time (section 4a). */
++function writeKind(projectDir, task, attempt, kind, data) {
++  try {
++    return writeSignal(projectDir, { task, attempt }, kind, data);
++  } catch (err) {
++    if (err.message === 'exists') throw refuse(`signal: ${kind} exists`);
++    if (String(err.message).startsWith('refused')) throw refuse(err.message);
++    throw new SignalError(2, `io-error: ${err.path ?? kind}`);
++  }
++}
++
++function writeOne(a, attempt) {
++  const data = signalData(a.command, a.flags, nowIso());
++  if (checkSignalBody(a.command, data) === null) throw refuse(`signal: bad ${a.command} fields`);
++  writeKind(a.projectDir, a.task, attempt, a.command, data);
++  return [`signal: ${a.command}`];
++}
++
++function timeoutOf(value) {
++  if (value === undefined) return null;
++  if (!SECONDS.test(value) || Number(value) <= 0) throw refuse('signal: bad --timeout');
++  return Math.round(Number(value) * MS_PER_SECOND);
++}
++
++/** The address of the attempt in state.json, or null when the attempt has none (then no log is written). */
++function addressOf(projectDir, task, attempt) {
++  const state = readState(projectDir);
++  const t = state && state.tasks && Object.hasOwn(state.tasks, task) ? state.tasks[task] : null;
++  if (!t || t.attempt !== attempt || !validId('address', t.address)) return null;
++  return t.address;
++}
++
++/** Open .guilda/logs/<address>.jsonl for append. Each folder is a real folder, and the file is not a link. */
++function openLog(projectDir, address) {
++  const guilda = queuePaths(projectDir).guilda;
++  const dir = path.join(guilda, 'logs');
++  try {
++    if (!fs.lstatSync(guilda).isDirectory()) throw refuse(`refused: ${guilda} is not a folder`);
++    let st = null;
++    try {
++      st = fs.lstatSync(dir);
++    } catch (err) {
++      if (err.code !== 'ENOENT') throw err;
++      fs.mkdirSync(dir, { mode: LOG_DIR_MODE });
++      st = fs.lstatSync(dir);
++    }
++    if (!st.isDirectory()) throw refuse(`refused: ${dir} is not a folder`);
++    const file = path.join(dir, `${address}.jsonl`);
++    const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW ?? 0);
++    return fs.openSync(file, flags, LOG_FILE_MODE);
++  } catch (err) {
++    if (err instanceof SignalError) throw err;
++    throw new SignalError(2, `io-error: ${path.join(dir, `${address}.jsonl`)}`);
++  }
++}
++
++/** The log of a run. With no fd it writes nothing. A failed write is reported once and the run goes on. */
++class Log {
++  constructor(fd) {
++    this.fd = fd;
++    this.warned = false;
++  }
++
++  write(kind, text) {
++    if (this.fd === null) return;
++    try {
++      fs.writeSync(this.fd, `${JSON.stringify({ t: nowIso(), kind, text })}\n`);
++    } catch {
++      if (!this.warned) process.stderr.write('signal: log write failed\n');
++      this.warned = true;
++    }
++  }
++
++  close() {
++    if (this.fd !== null) fs.closeSync(this.fd);
++    this.fd = null;
++  }
++}
++
++/** The usage fields of one event, or null. The model is the one of the event (section 4a, D35). */
++function usageOfEvent(ev) {
++  const m = ev && typeof ev === 'object' ? ev.message : null;
++  if (!m || typeof m !== 'object' || typeof m.model !== 'string' || m.model === '' || m.model.length > MODEL_MAX) return null;
++  const raw = m.usage;
++  if (!raw || typeof raw !== 'object' || !Object.values(USAGE_FIELDS).some((f) => f in raw)) return null;
++  const u = { id: typeof m.id === 'string' ? m.id : null, model: m.model };
++  for (const [key, field] of Object.entries(USAGE_FIELDS)) {
++    const v = raw[field] ?? 0;
++    if (!isCount(v)) return null;
++    u[key] = v;
++  }
++  return u;
++}
++
++/** The usage of the run: one entry for each event (a message id counts one time), summed per model. */
++class Usage {
++  constructor() {
++    this.byKey = new Map();
++  }
++
++  /** True when the event has usage fields. */
++  add(ev, fallbackKey) {
++    const u = usageOfEvent(ev);
++    if (u === null) return false;
++    this.byKey.set(u.id ?? fallbackKey, u);
++    return true;
++  }
++
++  list() {
++    if (this.byKey.size === 0) return null;
++    const perModel = new Map();
++    for (const u of this.byKey.values()) {
++      const cur = perModel.get(u.model) ?? { model: u.model, input: 0, cacheRead: 0, cacheCreation: 0, output: 0 };
++      for (const k of COUNT_KEYS) cur[k] += u[k];
++      perModel.set(u.model, cur);
++    }
++    return [...perModel.values()];
++  }
++
++  total() {
++    const list = this.list();
++    if (list === null) return null;
++    return list.reduce((sum, u) => sum + COUNT_KEYS.reduce((s, k) => s + u[k], 0), 0);
++  }
++}
++
++const cut = (text) => Array.from(text).slice(0, LINE_MAX).join('');
++
++function heartbeat(projectDir, task, attempt, timeoutMs, usage, state) {
++  const data = {
++    at: nowIso(),
++    busyUntil: timeoutMs === null ? null : new Date(Date.now() + timeoutMs).toISOString(),
++    tokens: usage.total(),
++  };
++  try {
++    writeKind(projectDir, task, attempt, 'heartbeat', data);
++  } catch (err) {
++    if (!state.warned) process.stderr.write(`${err.message}\n`);
++    state.warned = true;
++  }
++}
++
++/**
++ * Run the command with stdin /dev/null, stdout piped and stderr inherited. Each stdout line goes to onLine, and the
++ * stdout bytes go to ours. At the timeout: SIGTERM, then SIGKILL after KILL_AFTER_MS.
++ */
++function runChild(argv, timeoutMs, onLine) {
++  return new Promise((resolve) => {
++    const child = spawn(argv[0], argv.slice(1), { stdio: ['ignore', 'pipe', 'inherit'] });
++    const decoder = new StringDecoder('utf8');
++    let buf = '';
++    let timedOut = false;
++    let timer = null;
++    let killTimer = null;
++    let settled = false;
++    const settle = (result) => {
++      if (settled) return;
++      settled = true;
++      clearTimeout(timer);
++      clearTimeout(killTimer);
++      resolve({ timedOut, ...result });
++    };
++    if (timeoutMs !== null) {
++      timer = setTimeout(() => {
++        timedOut = true;
++        child.kill('SIGTERM');
++        killTimer = setTimeout(() => child.kill('SIGKILL'), KILL_AFTER_MS);
++      }, timeoutMs);
++    }
++    child.stdout.on('data', (chunk) => {
++      process.stdout.write(chunk);
++      buf += decoder.write(chunk);
++      let i = buf.indexOf('\n');
++      while (i !== -1) {
++        onLine(buf.slice(0, i));
++        buf = buf.slice(i + 1);
++        i = buf.indexOf('\n');
++      }
++    });
++    child.on('error', (err) => settle({ spawnError: err, code: null, signal: null }));
++    child.on('close', (code, signal) => {
++      buf += decoder.end();
++      if (buf !== '') onLine(buf);
++      buf = '';
++      settle({ spawnError: null, code, signal });
++    });
++  });
++}
++
++/** The run wrapper (section 4a): started, a heartbeat per stdout line, then done or failed. Returns the exit code. */
++async function runWrapper(a, attempt) {
++  const timeoutMs = timeoutOf(a.flags.timeout);
++  const address = addressOf(a.projectDir, a.task, attempt);
++  const log = new Log(address === null ? null : openLog(a.projectDir, address));
++  try {
++    writeKind(a.projectDir, a.task, attempt, 'started', { at: nowIso() });
++    log.write('state', 'started');
++    const usage = new Usage();
++    const beat = { warned: false };
++    let lines = 0;
++    const onLine = (line) => {
++      lines++;
++      log.write('message', cut(line));
++      let ev = null;
++      try {
++        ev = JSON.parse(line);
++      } catch {
++        ev = null;
++      }
++      if (usage.add(ev, `line ${lines}`)) log.write('tokens', String(usage.total()));
++      heartbeat(a.projectDir, a.task, attempt, timeoutMs, usage, beat);
++    };
++    const r = await runChild(a.argv, timeoutMs, onLine);
++
++    let reason;
++    let code;
++    if (r.spawnError) {
++      reason = 'error';
++      code = SPAWN_FAILED_EXIT;
++      process.stderr.write(`signal: cannot run ${a.argv[0]}\n`);
++    } else if (r.timedOut) {
++      reason = 'timeout';
++      code = TIMEOUT_EXIT;
++    } else if (r.code === 0) {
++      reason = 'finished';
++      code = 0;
++    } else {
++      reason = 'error';
++      code = r.code ?? SIGNAL_EXIT_BASE + (os.constants.signals[r.signal] ?? 0);
++    }
++
++    const kind = reason === 'finished' ? 'done' : 'failed';
++    writeKind(a.projectDir, a.task, attempt, kind, { at: nowIso(), reason, usage: usage.list() });
++    log.write('state', kind === 'done' ? 'done' : `failed ${reason}`);
++    return code;
++  } finally {
++    log.close();
++  }
++}
++
++/** Run the script. Returns { code, lines }; the run wrapper writes its own output. */
++export async function main(argv) {
++  try {
++    const a = parseArgs(argv);
++    const attempt = checkIds(a.task, a.attempt);
++    requireGuilda(a.projectDir);
++    if (a.command === 'run') return { code: await runWrapper(a, attempt), lines: [] };
++    return { code: 0, lines: writeOne(a, attempt) };
++  } catch (err) {
++    if (err instanceof SignalError) return { code: err.exitCode, lines: [err.message] };
++    return { code: 2, lines: [`io-error: ${String(err && err.message).split('\n')[0]}`] };
++  }
++}
++
++if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
++  const { code, lines } = await main(process.argv.slice(2));
++  if (lines.length) process.stdout.write(`${lines.join('\n')}\n`);
++  process.exitCode = code;
++}
+diff --git a/tests/fixtures/signal/t5.plan.md b/tests/fixtures/signal/t5.plan.md
+new file mode 100644
+index 0000000..fc05f8c
+--- /dev/null
++++ b/tests/fixtures/signal/t5.plan.md
+@@ -0,0 +1,5 @@
++# One external task
++
++### T5 — External run
++
++Dependencies: none
+diff --git a/tests/fixtures/signal/usage-negative.json b/tests/fixtures/signal/usage-negative.json
+new file mode 100644
+index 0000000..d0f35cc
+--- /dev/null
++++ b/tests/fixtures/signal/usage-negative.json
+@@ -0,0 +1,3 @@
++[
++  { "model": "test-model-a", "input": -1, "cacheRead": 0, "cacheCreation": 0, "output": 40 }
++]
+diff --git a/tests/fixtures/signal/usage-no-model.json b/tests/fixtures/signal/usage-no-model.json
+new file mode 100644
+index 0000000..cf4a35e
+--- /dev/null
++++ b/tests/fixtures/signal/usage-no-model.json
+@@ -0,0 +1,3 @@
++[
++  { "model": "", "input": 100, "cacheRead": 0, "cacheCreation": 0, "output": 40 }
++]
+diff --git a/tests/fixtures/signal/usage-object.json b/tests/fixtures/signal/usage-object.json
+new file mode 100644
+index 0000000..b77e623
+--- /dev/null
++++ b/tests/fixtures/signal/usage-object.json
+@@ -0,0 +1 @@
++{ "model": "test-model-a", "input": 100, "cacheRead": 0, "cacheCreation": 0, "output": 40 }
+diff --git a/tests/fixtures/signal/usage.json b/tests/fixtures/signal/usage.json
+new file mode 100644
+index 0000000..be8e7d9
+--- /dev/null
++++ b/tests/fixtures/signal/usage.json
+@@ -0,0 +1,3 @@
++[
++  { "model": "test-model-a", "input": 100, "cacheRead": 0, "cacheCreation": 0, "output": 40 }
++]
+diff --git a/tests/signal.test.mjs b/tests/signal.test.mjs
+new file mode 100644
+index 0000000..8ecc0fc
+--- /dev/null
++++ b/tests/signal.test.mjs
+@@ -0,0 +1,193 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
++
++const SIGNAL = path.join(REPO_ROOT, 'scripts', 'signal.mjs');
++const QUEUE = path.join(REPO_ROOT, 'scripts', 'queue.mjs');
++const FIXTURES = path.join(REPO_ROOT, 'tests', 'fixtures', 'signal');
++const ADDRESS_OF = /address (\S+)$/;
++
++/** Run signal.mjs with the project dir first. Output is stdout and stderr together. */
++function sig(dir, ...args) {
++  const r = spawnSync(process.execPath, [SIGNAL, dir, ...args], { encoding: 'utf8' });
++  return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') };
++}
++
++function queue(dir, ...args) {
++  const r = spawnSync(process.execPath, [QUEUE, dir, ...args], { encoding: 'utf8' });
++  return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') };
++}
++
++function ok(r) {
++  assert.equal(r.code, 0, r.out);
++  return r.out;
++}
++
++const qdir = (dir) => path.join(dir, '.guilda', 'queue');
++const signalDir = (dir, attempt = 1) => path.join(qdir(dir), 'signals', 'T5', String(attempt));
++const stateFile = (dir) => JSON.parse(fs.readFileSync(path.join(qdir(dir), 'state.json'), 'utf8'));
++const task = (dir, id) => stateFile(dir).tasks[id];
++
++/** A project with T5 dispatched in attempt 1 as an external run. Returns the address of the attempt. */
++function externalT5() {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  fs.copyFileSync(path.join(FIXTURES, 't5.plan.md'), path.join(dir, 't5.plan.md'));
++  ok(queue(dir, 'init', 't5.plan.md', '--slots', '1'));
++  ok(queue(dir, 'sync'));
++  const out = ok(queue(dir, 'dispatch', 'T5', '--role', 'exe', '--tool', 'codex', '--tier', 'journeyman', '--external'));
++  return { dir, address: out.trim().split('\n')[0].match(ADDRESS_OF)[1] };
++}
++
++/** The lines of the log of an address, parsed. */
++function logLines(dir, address) {
++  const text = fs.readFileSync(path.join(dir, '.guilda', 'logs', `${address}.jsonl`), 'utf8');
++  return text.trim().split('\n').map((l) => JSON.parse(l));
++}
++
++test('the signal commands and the usage of an external run', () => {
++  const { dir } = externalT5();
++  const usage = path.join(FIXTURES, 'usage.json');
++
++  assert.equal(sig(dir, 'started', 'T5', '1').out, 'signal: started\n');
++  assert.equal(sig(dir, 'heartbeat', 'T5', '1', '--tokens', '60').out, 'signal: heartbeat\n');
++  const done = sig(dir, 'done', 'T5', '1', '--usage', usage);
++  assert.equal(done.code, 0, done.out);
++  assert.equal(done.out, 'signal: done\n');
++
++  const again = sig(dir, 'done', 'T5', '1');
++  assert.equal(again.code, 1);
++  assert.match(again.out, /^signal: done exists/);
++
++  const bad = sig(dir, 'failed', 'T5', '1', '--reason', 'bad');
++  assert.equal(bad.code, 1, bad.out);
++
++  ok(queue(dir, 'sync'));
++  assert.equal(task(dir, 'T5').state, 'review');
++  const signal = fs
++    .readFileSync(path.join(qdir(dir), 'journal.jsonl'), 'utf8')
++    .trim()
++    .split('\n')
++    .map((l) => JSON.parse(l))
++    .find((e) => e.type === 'signal' && e.kind === 'done');
++  assert.equal(signal.usage.length, 1);
++  assert.equal(signal.usage[0].input, 100);
++  assert.equal(signal.usage[0].output, 40);
++});
++
++test('run writes started, heartbeat and failed, and exits with the code of the command', () => {
++  const { dir } = externalT5();
++  const r = sig(dir, 'run', 'T5', '1', '--', process.execPath, '-e', 'console.log(1); process.exit(3)');
++  assert.equal(r.code, 3, r.out);
++  assert.equal(r.out, '1\n');
++
++  assert.deepEqual(fs.readdirSync(signalDir(dir)).sort(), ['failed', 'heartbeat', 'started']);
++  const failed = JSON.parse(fs.readFileSync(path.join(signalDir(dir), 'failed'), 'utf8'));
++  assert.equal(failed.reason, 'error');
++  assert.equal(failed.usage, null);
++});
++
++test('run --timeout ends the command and writes failed with reason timeout', () => {
++  const { dir } = externalT5();
++  // The child ignores SIGTERM, so the wrapper must send SIGKILL 5 s later.
++  const script = "process.on('SIGTERM', () => {}); setInterval(() => console.log('tick'), 100)";
++  const started = Date.now();
++  const r = sig(dir, 'run', 'T5', '1', '--timeout', '1', '--', process.execPath, '-e', script);
++  assert.equal(r.code, 124, r.out);
++  assert.ok(Date.now() - started >= 5000, 'the SIGKILL comes 5 s after SIGTERM');
++  const failed = JSON.parse(fs.readFileSync(path.join(signalDir(dir), 'failed'), 'utf8'));
++  assert.equal(failed.reason, 'timeout');
++});
++
++test('run writes the log of the address, and cuts a message at 500 characters', () => {
++  const { dir, address } = externalT5();
++  const script = [
++    "console.log('a'.repeat(600));",
++    'console.log(JSON.stringify({ type: "assistant", message: { id: "m1", model: "test-model-a",',
++    '  usage: { input_tokens: 10, cache_creation_input_tokens: 2, cache_read_input_tokens: 3, output_tokens: 4 } } }));',
++  ].join(' ');
++  const r = sig(dir, 'run', 'T5', '1', '--', process.execPath, '-e', script);
++  assert.equal(r.code, 0, r.out);
++
++  const lines = logLines(dir, address);
++  assert.deepEqual(lines.map((l) => l.kind), ['state', 'message', 'message', 'tokens', 'state']);
++  assert.deepEqual(lines[0].text, 'started');
++  assert.equal(lines[1].text.length, 500);
++  assert.equal(lines[3].text, '19');
++  assert.equal(lines[4].text, 'done');
++  for (const l of lines) assert.ok(!Number.isNaN(Date.parse(l.t)), JSON.stringify(l));
++
++  const done = JSON.parse(fs.readFileSync(path.join(signalDir(dir), 'done'), 'utf8'));
++  assert.deepEqual(done.usage, [{ model: 'test-model-a', input: 10, cacheRead: 3, cacheCreation: 2, output: 4 }]);
++});
++
++test('the run log and its folder are private: mode 0600 and 0700', () => {
++  const { dir, address } = externalT5();
++  const r = sig(dir, 'run', 'T5', '1', '--', process.execPath, '-e', "console.log('x')");
++  assert.equal(r.code, 0, r.out);
++
++  const file = path.join(dir, '.guilda', 'logs', `${address}.jsonl`);
++  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
++  assert.equal(fs.statSync(path.join(dir, '.guilda', 'logs')).mode & 0o777, 0o700);
++});
++
++test('a bad usage, tokens or busy-until is refused and writes no signal', () => {
++  const { dir } = externalT5();
++  for (const name of ['usage-negative.json', 'usage-no-model.json', 'usage-object.json']) {
++    const file = path.join(FIXTURES, name);
++    const done = sig(dir, 'done', 'T5', '1', '--usage', file);
++    assert.equal(done.code, 1, `${name}: ${done.out}`);
++    assert.equal(done.out, 'signal: bad usage file\n', name);
++    const failed = sig(dir, 'failed', 'T5', '1', '--reason', 'error', '--usage', file);
++    assert.equal(failed.code, 1, `${name}: ${failed.out}`);
++    assert.equal(failed.out, 'signal: bad usage file\n', name);
++  }
++  const missing = sig(dir, 'done', 'T5', '1', '--usage', path.join(FIXTURES, 'no-such-file.json'));
++  assert.equal(missing.code, 1, missing.out);
++  assert.equal(missing.out, 'signal: bad usage file\n');
++
++  for (const value of ['-1', 'abc', '1.5']) {
++    const r = sig(dir, 'heartbeat', 'T5', '1', '--tokens', value);
++    assert.equal(r.code, 1, r.out);
++    assert.equal(r.out, 'signal: bad --tokens\n');
++  }
++  const busy = sig(dir, 'heartbeat', 'T5', '1', '--busy-until', 'not-a-date');
++  assert.equal(busy.code, 1, busy.out);
++  assert.equal(busy.out, 'signal: bad --busy-until\n');
++
++  for (const kind of ['done', 'failed', 'heartbeat']) {
++    assert.equal(fs.existsSync(path.join(signalDir(dir), kind)), false, `${kind} is not written`);
++  }
++});
++
++test('an ID with a slash exits 1 and writes nothing', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  const marker = path.join(dir, 'ran');
++  const r1 = sig(dir, 'started', '../x', '1');
++  assert.equal(r1.code, 1);
++  assert.match(r1.out, /invalid ID/);
++  const r2 = sig(dir, 'run', '../x', '1', '--', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(marker)}, '1')`);
++  assert.equal(r2.code, 1);
++  assert.match(r2.out, /invalid ID/);
++  const r3 = sig(dir, 'heartbeat', 'T1', '../1');
++  assert.equal(r3.code, 1);
++  assert.match(r3.out, /invalid ID/);
++  assert.equal(fs.existsSync(marker), false, 'the command does not run');
++  assert.deepEqual(fs.readdirSync(dir), ['.guilda']);
++  assert.deepEqual(fs.readdirSync(path.join(dir, '.guilda')).sort(), ['config.json']);
++});
++
++test('no .guilda folder: refused and no folder', () => {
++  const dir = tempProject();
++  const marker = path.join(dir, 'ran');
++  const r1 = sig(dir, 'started', 'T1', '1');
++  assert.equal(r1.code, 1);
++  assert.match(r1.out, /^refused: guilda is not set up/);
++  const r2 = sig(dir, 'run', 'T1', '1', '--', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(marker)}, '1')`);
++  assert.equal(r2.code, 1);
++  assert.match(r2.out, /^refused: guilda is not set up/);
++  assert.equal(fs.existsSync(marker), false, 'the command does not run');
++  assert.deepEqual(fs.readdirSync(dir), []);
++});

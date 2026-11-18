@@ -23,27 +23,39 @@ async function pool(jobs, n = 3) {
   await Promise.all(Array.from({ length: n }, async () => {
     while (i < jobs.length) {
       const [arm, c, k] = jobs[i++];
-      for (let t = 0; t < 12; t++) {
+      // exit 75 = usage limit: wait and retry. Any other non-zero exit with no result.json is an infra error
+      // (clone, spawn, disk): it is not a model result. Retry 3 times, then mark it infra. It never counts in a drop.
+      let infra = 0;
+      for (let t = 0; t < 15; t++) {
         const code = await run(arm, c, k);
         if (code === 75) { log(`limit ${arm} ${c}-${k} wait 10 min`); await sleep(600000); continue; }
+        if (code !== 0 && !existsSync(join(LAB_DIR, 'runs', arm, `${c}-${k}`, 'result.json'))) {
+          infra++;
+          log(`infra-error exit=${code} ${arm} ${c}-${k} try ${infra}`);
+          if (infra >= 3) { log(`INFRA-FAILED ${arm} ${c}-${k}`); break; }
+          await sleep(60000);
+          continue;
+        }
         log(`exit=${code} ${arm} ${c}-${k}`);
         break;
       }
     }
   }));
 }
+// null = a run of the case has no result.json (infra error): the case is left out of the drop rule.
 const passOf = (arm, c) => {
   let ok = 0;
   for (const k of [1, 2]) {
     const d = join(LAB_DIR, 'runs', arm, `${c}-${k}`);
-    if (!existsSync(join(d, 'result.json'))) return 0;
+    if (!existsSync(join(d, 'result.json'))) return null;
     const r = readJson(join(d, 'result.json'));
     const rp = join(d, 'rescore.json');
     if ((existsSync(rp) ? readJson(rp).after.pass : r.pass)) ok++;
   }
   return ok === 2 ? 1 : 0;
 };
-const share = (arm, list) => list.reduce((s, c) => s + passOf(arm, c), 0) / list.length;
+const valid = (arm, list) => list.filter((c) => passOf(arm, c) !== null);
+const share = (arm, list) => { const v = valid(arm, list); return v.length ? v.reduce((s, c) => s + passOf(arm, c), 0) / v.length : null; };
 
 const jobsFor = (arm, list) => list.flatMap((c) => [1, 2].map((k) => [arm, c, k]));
 const stage = arms.filter((a) => a !== 'B2');
@@ -51,11 +63,13 @@ const first = cases.slice(0, 10), second = cases.slice(10);
 const drops = {};
 if (stage.length) {
   await pool(stage.flatMap((a) => jobsFor(a, first)));
-  const bar = share('B1', first);
   for (const a of stage) {
+    const v = valid(a, first);
     const s = share(a, first);
-    log(`mid-set ${a}: pass^2 ${s.toFixed(2)} vs B1 ${bar.toFixed(2)} on cases 01-10`);
-    if (s < bar - 0.25) { drops[a] = { arm_pass2: s, b1_pass2: bar, cases: first }; log(`DROP ${a}`); }
+    const bar = share('B1', v); // the B1 bar on the same valid cases
+    if (v.length < 5 || s === null) { log(`mid-set ${a}: only ${v.length} of 10 cases valid; no drop decision, arm continues`); continue; }
+    log(`mid-set ${a}: pass^2 ${s.toFixed(2)} vs B1 ${bar.toFixed(2)} on ${v.length} valid cases of 01-10`);
+    if (s < bar - 0.25) { drops[a] = { arm_pass2: s, b1_pass2: bar, valid_cases: v }; log(`DROP ${a}`); }
   }
   writeJson(join(LAB_DIR, 'runs', 'drops.json'), drops);
   await pool(stage.filter((a) => !drops[a]).flatMap((a) => jobsFor(a, second)));
