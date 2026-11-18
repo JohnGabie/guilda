@@ -1,0 +1,152 @@
+{
+  "arm": "B1",
+  "case": "03-T9",
+  "k": 1,
+  "task": "T9",
+  "kind": "script with tests",
+  "base": "89c1435",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 60,
+        "output": 35529,
+        "cache_read": 2148816,
+        "cache_write": 95342
+      },
+      "weighted_tokens": 176721,
+      "usd": 0.95166,
+      "cli_cost_usd": 0.9516595999999999,
+      "wall_s": 272.9,
+      "turns": 50,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 44884,
+      "final_text": "**Status: done.** Commit `58f7b7f` (\"feat(T9): status --agent …\"). HEAD was detached, so it is not on `task/0.3.0-W4`; the branch name was not checked.\n\n- **Fail first, on the base commit:** `node --test tests/status.test.mjs` gave 7 pass and 6 fail. The six new tests failed because `--agent` is unknown (usage error, exit 1).\n- **Pass after the change:**\n  - `tests/status.test.mjs`: 13 of 13 pass.\n  - `npm test`: 915 of 915 pass.\n  - `node scripts/lint-rules.mjs`: passes (`&& echo` printed `lint-ok`).\n\n**Spec gaps, my choices (EXE4):**\n- The `now` hash in `blocks` comes from `.guilda/trace/index.json`, with an in-memory `buildIndex` fallback. A stale index would show a stale hash.\n- A key that is not in the index prints `(now UNKNOWN)`.\n- Blocks are separated by a blank line.\n- A non-final attempt shows the state it ended in (the `from` of its reject/retry).\n- Other choices: `1 commit` is singular, a run with no brief prints `brief: none; base commit none`, and no agent end prints `transcript: none`.\n- The `outside` target is left out of the files list.\n\n**Not done:** I did not run the mutants. Nothing was pushed. I left no temp files."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 3292,
+        "cache_read": 304337,
+        "cache_write": 30059
+      },
+      "weighted_tokens": 29749,
+      "usd": 0.18363,
+      "cli_cost_usd": 0.18362969999999998,
+      "wall_s": 33.9,
+      "turns": 13,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 25724,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T9 — status.mjs --agent prints the facts of one named agent (D32)\nRejection count: 0 of 3\n\nProblems: none\n\nEvidence:\n- `node --test tests/status.test.mjs` exit 0. 13 pass, 0 fail, and the six T9 tests are among them.\n- `node scripts/lint-rules.mjs` printed nothing. The controller's run at this head gave exit 0. I did not record my own exit code.\n- The diff touches only the four allowed paths (R8).\n- S23 compares the output to `expected.txt` character for character, for the four forms `T3-exe-7f2a`, `a1b2c3`, `executor T3` and `executor`, `T3`. The unknown name exits 1 with `status: no agent T9-exe-0000`.\n- `git rev-list --count` runs through `execFileSync` with no shell. A bad hash or no repository gives `commits: not measured`.\n- The fixtures hold no absolute machine path and no personal data.\n\nMutants (read from the code and the tests, not run):\n- Role form reads one word: killed by the `executor T3` and `executor`, `T3` forms in 'name an agent'.\n- Only the last attempt: killed by `blocks.length === 2`.\n- Empty agent part: killed by the exact `no agent ID` line.\n- `(copy: null)`: killed by the exact last line of 'no copy'.\n- Script throws with no git repository: killed by the `status === 0` check.\n\nSecurity: not applicable\nQA: not yet — not yet\n\nNot verified:\n- Fail-first (EXE2): the commit holds tests and code together, so I could not see the failing run on the base commit. `mktemp -d` needs approval in this environment, so I could not rebuild the base. The Executor report must show that run.\n- Mutants: not applied in a temp copy, for the same reason. The kill claims come from reading the assertions.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2580,
+      "cache_read": 658,
+      "cache_write": 30168
+    },
+    "weighted_tokens": 25846,
+    "usd": 0.14654,
+    "cli_cost_usd": 0.1465418,
+    "wall_s": 20.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30828,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, only allowed files change, and all six named tests plus the three-form S23 equality and the exit-1 unknown name are present. The eight-line output matches the KEY's format, with git via execFileSync and no shell. Minor divergences from the KEY: '1 tool calls' is not singularized, a reviewer block lists all check runs of the attempt, and block hashes are read from a cached index.json. None of these is required by the brief.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/status.test.mjs",
+        "exit": 0,
+        "tail": "✔ status prints the state (174.179192ms)\n✔ no queue yet (82.162856ms)\n✔ no .guilda folder: refused and no folder (82.465416ms)\n✔ queue writes status.md (624.285134ms)\n✔ record lines only with cswap (1446.445259ms)\n✔ a record line has no path and a 16-hex project hash (448.523639ms)\n✔ a bad state.json folds the journal in memory (86.371638ms)\n✔ name an agent (739.108203ms)\n✔ two attempts give two blocks (254.006798ms)\n✔ no agent event (173.788616ms)\n✔ no copy (127.890867ms)\n✔ no git repository: commits not measured (86.557919ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (1047.556393ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5491.811042\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/status.test.mjs",
+      "exit": 0,
+      "tail": "✔ status prints the state (174.179192ms)\n✔ no queue yet (82.162856ms)\n✔ no .guilda folder: refused and no folder (82.465416ms)\n✔ queue writes status.md (624.285134ms)\n✔ record lines only with cswap (1446.445259ms)\n✔ a record line has no path and a 16-hex project hash (448.523639ms)\n✔ a bad state.json folds the journal in memory (86.371638ms)\n✔ name an agent (739.108203ms)\n✔ two attempts give two blocks (254.006798ms)\n✔ no agent event (173.788616ms)\n✔ no copy (127.890867ms)\n✔ no git repository: commits not measured (86.557919ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (1047.556393ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5491.811042\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "scripts/lib/status.mjs",
+    "scripts/status.mjs",
+    "tests/fixtures/status-agent/audit.jsonl",
+    "tests/fixtures/status-agent/expected.txt",
+    "tests/fixtures/status-agent/index.json",
+    "tests/fixtures/status-agent/journal.jsonl",
+    "tests/status.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0, only allowed files change, and all six named tests plus the three-form S23 equality and the exit-1 unknown name are present. The eight-line output matches the KEY's format, with git via execFileSync and no shell. Minor divergences from the KEY: '1 tool calls' is not singularized, a reviewer block lists all check runs of the attempt, and block hashes are read from a cached index.json. None of these is required by the brief."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 206470,
+      "usd": 1.13529,
+      "wall_s": 306.8
+    },
+    "judge": {
+      "weighted_tokens": 25846,
+      "usd": 0.14654,
+      "wall_s": 20.5
+    }
+  }
+}

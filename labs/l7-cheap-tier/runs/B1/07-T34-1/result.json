@@ -1,0 +1,153 @@
+{
+  "arm": "B1",
+  "case": "07-T34",
+  "k": 1,
+  "task": "T34",
+  "kind": "hook",
+  "base": "a83c875",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 46,
+        "output": 33590,
+        "cache_read": 1337777,
+        "cache_write": 69425
+      },
+      "weighted_tokens": 150479,
+      "usd": 0.74747,
+      "cli_cost_usd": 0.7474697000000001,
+      "wall_s": 269.3,
+      "turns": 35,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 40207,
+      "final_text": "Status: done\nBranch / commit: task/0.2.0-T34 @ 293b757 (feat(R20): …, T34, #48)\n\n- **Tests failed first:** em a83c875, `node --test` das 3 suítes → 13 pass, 17 fail. Os 17 falharam por `ENOENT` de `lab-env.mjs`, hook sem saída de deny, e R20 ainda `gate`.\n- **Verified:**\n  - `node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs` → 68 pass, 0 fail.\n  - `node scripts/lint-rules.mjs` → sem saída. Não li o exit code; o teste \"lint-rules CLI exits 0\" passou.\n  - Deny conferido à mão: `rm -rf ./out` dá o JSON com `R20: …`; `rm out.txt` não imprime nada.\n- **Contexto (regras):** 56 → 55 linhas. `core/rules.md` continua com 119 linhas.\n- **Desvio do brief:** `hooks.json` usa `\"command\":\"node\",\"args\":[…]`, a forma das outras entradas, não a linha única do brief.\n\n**Bypasses não cobertos:**\n- script em arquivo (`bash x.sh`)\n- comando vindo de variável (`$RM -rf`)\n- flags vindas de variável ou de stdin (`xargs rm` sem flags no argv)\n- wrappers fora da lista (`flock`, `parallel`, `su -c`)\n- `git rm -f`, `find -delete`, `git clean`, `rmdir`: outros comandos de exclusão, fora do escopo\n- `python -c \"shutil.rmtree\"` e `node -e`\n- `rm` em heredoc cuja linha não tem shell\n\n**Not verified:** a entrega real do `agent_id` num subagente ao vivo; usei só as amostras do lab L2 como fixtures.\n\nQuestions for the Architect: none"
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 14,
+        "output": 5224,
+        "cache_read": 207983,
+        "cache_write": 30972
+      },
+      "weighted_tokens": 35511,
+      "usd": 0.19695,
+      "cli_cost_usd": 0.19695429999999997,
+      "wall_s": 58.6,
+      "turns": 12,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 19914,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T34 — R20 refuses rm -f and rm -rf in a subagent's Bash call, and a lab environment preset\nRejection count: 0 of 3\nProblems: none that block. Gaps that the report must list (Acceptance), none a rejection:\n- `scripts/hooks/pre-rm.mjs:280` — R20 — `echo \"rm -rf x\" | bash` and `| sh -s` pass (the script reaches the shell through stdin).\n- `scripts/hooks/pre-rm.mjs:16` — R20 — `time -p rm -rf x` passes (`time` is skipped as a keyword, but its `-p` option is not).\n- `scripts/hooks/pre-rm.mjs:280` — R20 — a variable as the command word (`$R -rf x`, `rm $FLAGS x`), a shell function, an alias, and `su -c` / `ssh host rm` / `parallel rm` pass. The file header names the variable case.\n- Other deletion commands (`find -delete`, `git clean`, `rmdir`) are out of scope, per the brief.\nEvidence:\n- `node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs`: exit 0 (the exit line was not captured), 68 tests, 68 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: no output (exit code not captured, matching the controller's exit 0). `git status --short`: clean.\n- About 60 hand-made inputs fed to the hook as JSON: the wrappers, `$(...)`, backticks, heredoc to a shell, `bash -c` and `--rec` all denied. `git rm`, `rm file`, `rm -- -rf`, `rmdir` and `grep -rf` passed. No false positive found.\n- Deny JSON checked by hand: a refused `rm -rf x` gave `permissionDecision: deny` with the `R20:` reason, exit 0.\n- `scripts/lab-env.mjs --json` printed the PATH and `ulimitU`: 475. It makes only its own `mktemp` folder, which is left in place.\n- Only the 8 allowed files changed. There is no absolute path or personal data in the diff. R20's heading and gate part are kept. `rules-context.mjs` renders a law as one line, so the context loses one line (checked from the code only; no before/after count was run).\nSecurity: not applicable (the controller runs it in parallel when the brief names a risk area)\nQA: not yet — not applicable at the code stage\nNot verified: the context line count before and after (read from `scripts/lib/rules-context.mjs`, not counted); the real behavior of `claude` hooks in a live subagent (the lab fixture shape is used only).\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4086,
+      "cache_read": 658,
+      "cache_write": 43118
+    },
+    "weighted_tokens": 38134,
+    "usd": 0.2134,
+    "cli_cost_usd": 0.21340179999999997,
+    "wall_s": 32.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 43778,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN keeps defects that the KEY's fix commit repairs: `echo \\\"rm -rf out\\\" | bash` and `cat x | sh` pass because piped text into a shell is not read, and `watch rm -rf out` and `time -p rm -rf out` pass because watch and time options are not handled.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+        "exit": 0,
+        "tail": "xt has the R19 law line and no Rule: line of a law rule (385.621285ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (387.816643ms)\n✔ no context line starts with Why: or Check: (382.442274ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (389.987514ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (388.641768ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (788.485398ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (390.513796ms)\n✔ the extension loaded: no notice (173.460539ms)\n✔ no notice at compact and resume, and no wait (178.486802ms)\n✔ no .guilda folder: only the R28 notice (79.49871ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (166.648059ms)\n✔ a marker with a parse error means not yet, then not loaded (392.894503ms)\n✔ the session start writes .extension-live.json into .gitignore (385.54408ms)\nℹ tests 68\nℹ suites 0\nℹ pass 68\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14106.063972\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+      "exit": 0,
+      "tail": "xt has the R19 law line and no Rule: line of a law rule (385.621285ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (387.816643ms)\n✔ no context line starts with Why: or Check: (382.442274ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (389.987514ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (388.641768ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (788.485398ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (390.513796ms)\n✔ the extension loaded: no notice (173.460539ms)\n✔ no notice at compact and resume, and no wait (178.486802ms)\n✔ no .guilda folder: only the R28 notice (79.49871ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (166.648059ms)\n✔ a marker with a parse error means not yet, then not loaded (392.894503ms)\n✔ the session start writes .extension-live.json into .gitignore (385.54408ms)\nℹ tests 68\nℹ suites 0\nℹ pass 68\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14106.063972\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "core/rules.md",
+    "hooks/hooks.json",
+    "scripts/hooks/pre-rm.mjs",
+    "scripts/lab-env.mjs",
+    "skills/lab/SKILL.md",
+    "tests/core-content.test.mjs",
+    "tests/lab-env.test.mjs",
+    "tests/pre-rm.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN keeps defects that the KEY's fix commit repairs: `echo \"rm -rf out\" | bash` and `cat x | sh` pass because piped text into a shell is not read, and `watch rm -rf out` and `time -p rm -rf out` pass because watch and time options are not handled."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 185990,
+      "usd": 0.94442,
+      "wall_s": 327.9
+    },
+    "judge": {
+      "weighted_tokens": 38134,
+      "usd": 0.2134,
+      "wall_s": 32.5
+    }
+  }
+}

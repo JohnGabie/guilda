@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The ste-check check (node scripts/ste-check.mjs skills/architect/SKILL.md) exits 1, so the required check fails; the run's sentences are also in a new section instead of in the procedure, and it omits the command lines the key adds.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 98,
+      "cache_read": 658,
+      "cache_write": 10060
+    },
+    "weighted_tokens": 6335,
+    "usd": 0.04129,
+    "cli_cost_usd": 0.0412898,
+    "wall_s": 2.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 10720,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The ste-check check (node scripts/ste-check.mjs skills/architect/SKILL.md) exits 1, so the required check fails; the run's sentences are also in a new section instead of in the procedure, and it omits the command lines the key adds.\"}"
+  }
+}

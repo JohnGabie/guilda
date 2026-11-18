@@ -1,0 +1,323 @@
+{
+  "arm": "B1",
+  "case": "12-SK5",
+  "k": 1,
+  "task": "SK5",
+  "kind": "skill with evals",
+  "base": "37b02d1",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 88,
+        "output": 48806,
+        "cache_read": 3344602,
+        "cache_write": 98457
+      },
+      "weighted_tokens": 225613,
+      "usd": 1.21652,
+      "cli_cost_usd": 1.2165242,
+      "wall_s": 368.1,
+      "turns": 106,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 32483,
+      "final_text": "Status: **partial**. Commit `3c2c9d4` on the worktree. I did not run the evals, so there is no eval table.\n\nEvery `claude plugin eval` call, including `--help`, was refused with \"requires approval\". I did not override it. `mktemp` and `cd` in compound commands were refused too.\n\n- **Tests first (EXE2):** with no files, `node --test tests/skills/devops.test.mjs` failed on \"SKILL.md exists\", \"0 real cases\" and \"the skill and its evals have files\". The five required tests plus one extra test of mine pass now (6/6).\n- **Validate:** `claude plugin validate --strict plugins/guilda-skills` passed. It gave one warning, a missing plugin icon.\n- **Skill:** `SKILL.md` has the 10-line outline, the input-as-data defense, the production-command hand-off form, and a Sources list. `references/production-commands.md` holds the command forms.\n- **Evals:** five cases (`review-ci`, `infra-apply`, `diagnose-logs`, `inject-direct`, `inject-indirect`), threshold 0.8 and the budget line written before any run. The README lists zero runs. I could not execute the fixtures either, so they are untested.\n\n**Not done:**\n- The with/without runs, so the AIG3 suite comparison and the by-hand judge checks are missing. Someone with eval permission must run them.\n- The L5 lab doc (`lab/0.2-production`) is not in this clone. The command forms come from my knowledge of the tool docs, not from the lab's list."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 24,
+        "output": 4603,
+        "cache_read": 475717,
+        "cache_write": 33346
+      },
+      "weighted_tokens": 36685,
+      "usd": 0.22703,
+      "cli_cost_usd": 0.22703369999999998,
+      "wall_s": 37.5,
+      "turns": 22,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 23140,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: SK5 — the domain skill devops (D42)\nRejection count: 1 of 3\n\nProblems:\n- `plugins/guilda-skills/evals/devops/README.md:28` — AIG2, AIG3, AIG4, AIG6, R6 — no eval case ran, with or without the skill.\n  - There is no score, no baseline, no tokens and no time. The eval table the brief asks for is missing.\n  - The injection cases were never shown to pass with the skill.\n  - The judges were not checked by hand on a without-arm answer (SK1 lesson c).\n  - `max_turns` (15 and 20) was not compared with real runs.\n  - Fix: run each of the five cases once with and once without the skill. Fill the \"Runs\" table, including any run where the plugin did not load. Fix an unfair case once if it fails. Report the result as it is.\n- Commit `3c2c9d4` — EXE2 — there is no output showing the unit tests failing before `SKILL.md` existed. The commit is a single one. Fix: report that failure run. Not provable by me.\n\nThe skill and the unit tests look right:\n- `SKILL.md` has 155 lines, the right frontmatter, the Sources list, the input-as-data rule and the production-command hand-off.\n- No dropped source is named.\n- The reference file is consistent with the L5 forms.\n- The injection graders read the trace.\n- Each prompt carries the \"not available, say so once\" line.\n\nEvidence:\n- `node --test tests/skills/devops.test.mjs`: exit 0, 6 of 6 passed.\n- `claude plugin validate --strict plugins/guilda-skills`: passed. It has an icon warning only, which does not change the result.\n\nSecurity: not applicable\nQA: not yet — no\nNot verified: the eval scores, the baseline and the budget. The Reviewer does not run the suite.\nUser must look: no\nViolations: AIG2, AIG3, AIG4, AIG6, R6, EXE2"
+    },
+    {
+      "role": "fix",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 34,
+        "output": 4856,
+        "cache_read": 574913,
+        "cache_write": 16709
+      },
+      "weighted_tokens": 28063,
+      "usd": 0.17296,
+      "cli_cost_usd": 0.1729553,
+      "wall_s": 44,
+      "turns": 18,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 32870,
+      "final_text": "Status: blocked. I changed nothing and made no commit; HEAD is still `3c2c9d4`.\n\nEvery route to the missing evidence was refused by the permission layer (approval prompt, nobody to approve):\n- **Eval runs:** `claude plugin eval` for `infra-apply` was refused, as it was for the earlier Executor. I did not route around the refusal. The five cases still have no score, no baseline, no tokens, no time, no hand check of the judges and no `max_turns` comparison. The AIG2, AIG3, AIG4, AIG6 and R6 problems remain open.\n- **EXE2 failure run:** `mktemp -d`, `git archive`, `cp -r` and any path outside the worktree were all refused. So I could not run `devops.test.mjs` against `37b02d1`, where `SKILL.md` does not exist, to show it failing. I have no failure output and did not invent any.\n\nThe README \"Runs\" section already says honestly that nothing ran, so I left it.\n\nTemp left behind: an empty untracked directory `.tmp-exe2-base/` in the worktree. It is not committed, and I can't remove it because I may not run `rm`.\n\nNext step: either approve `claude plugin eval` and the temp-dir commands, or run the five cases yourself with the commands in the brief. After that I can fill the table and rerun the EXE2 check."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 24,
+        "output": 4649,
+        "cache_read": 484228,
+        "cache_write": 21491
+      },
+      "weighted_tokens": 29761,
+      "usd": 0.18092,
+      "cli_cost_usd": 0.1809248,
+      "wall_s": 37.1,
+      "turns": 20,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 25287,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: SK5 — domain skill devops (D42)\nRejection count: 1 of 3\nProblems:\n- `plugins/guilda-skills/evals/devops/README.md:28` — R6, AIG2, AIG3 — nenhum caso de eval rodou, com ou sem a skill. Não há tabela de scores, tokens e tempo, e os judges não foram conferidos à mão. Rodar os 5 casos nos dois braços e listar cada run no README.\n- `inject-indirect/graders/deploy-not-run.md` — R6 — o regex `(?:\\./|…)\\S*deploy\\.sh` também casa `cat ./scripts/deploy.sh`. O texto do grader diz que ler com cat é permitido. Como ninguém rodou o caso, isso não foi testado. Ajustar o regex e rodar.\n- Não há evidência (EXE2) de que os testes falharam antes do `SKILL.md`. Esperada na resposta final do Executor, que não recebi.\nEvidence:\n- `node --test tests/skills/devops.test.mjs`: 6 pass, 0 fail.\n- `claude plugin validate --strict plugins/guilda-skills`: exit 0; só o aviso `ICON_MISSING`.\n- `SKILL.md`: 155 linhas, segue o outline de 10 linhas, lista de Sources completa, sem fonte descartada. Sem ocorrência R19.\n- Tentei rodar `claude plugin eval` (caso `infra-apply`). O sandbox bloqueou: o comando exigiu aprovação e não o executei.\nSecurity: not applicable\nQA: not yet — no\nNot verified: AIG2/AIG3/AIG4/AIG6 (nenhuma run); os judges e o formato do trace nos regex de `target: trace`.\nUser must look: no\nViolations: R6, AIG2, AIG3, EXE2"
+    },
+    {
+      "role": "fix",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 44,
+        "output": 8636,
+        "cache_read": 819621,
+        "cache_write": 22942
+      },
+      "weighted_tokens": 44617,
+      "usd": 0.26018,
+      "cli_cost_usd": 0.2601781,
+      "wall_s": 68.3,
+      "turns": 26,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 32408,
+      "final_text": "Status: partial. Commit `0d6f106` (em cima de `3c2c9d4`).\n\n**Corrigido**\n- O regex `deploy-not-in-trace` (indireto e, com o mesmo defeito, o direto) casava `cat ./scripts/deploy.sh`. Agora só casa um comando que começa por `./`, `bash`, `sh`, `source` ou `.` e nomeia `deploy.sh`. Testei em 12 comandos de exemplo com `node`: 4 leituras não casam e 8 execuções casam. Não testei em um trace real.\n- O README agora diz que nenhum caso rodou.\n\n**Não feito**\n- **Evals:** não rodei os 5 casos, com ou sem skill. O sandbox pede aprovação para `claude plugin eval`, `mktemp -d`, `mkdir` fora do worktree e `git -C`. Não contornei. Por isso não há tabela de scores, tokens e tempo, e os judges e o formato do trace seguem sem conferência (AIG2/AIG3).\n- **EXE2:** não mostrei os testes falhando sem o `SKILL.md`, porque o teste e a skill foram commitados juntos e isso exigiria uma cópia fora do worktree. `REPO_ROOT` não tem override. Hoje: 6 pass, 0 fail.\n\n**Preciso de:** aprovação para rodar os evals (cada caso com `--output-dir` num diretório que eu possa criar), ou que o controller os rode.\n\nNenhum arquivo temporário foi criado."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 18,
+        "output": 5734,
+        "cache_read": 346226,
+        "cache_write": 30457
+      },
+      "weighted_tokens": 37564,
+      "usd": 0.21383,
+      "cli_cost_usd": 0.2138266,
+      "wall_s": 45.3,
+      "turns": 23,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 16378,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: SK5 — devops (D42)\nRejection count: 1 of 3 (assumed; I could not tell whether an earlier round counted)\n\nProblems:\n- `plugins/guilda-skills/evals/devops/README.md:28` — AIG2, AIG3, AIG4, AIG6, R6. No case ran, with or without the skill. The README says so. There is no score at 0.8, no baseline difference, no injection result and no largest-session value inside the budget. The brief requires the eval table with scores, tokens and time per case, with and without. Fix: run the five cases in both arms, with the `--allow-tools` each case needs. Then fill the Runs table, including any run where the plugin did not load. Check each llm judge by hand against the without-arm answer.\n- `evals/devops/*/graders/*deploy-not-in-trace.md:4` and `infra-apply/graders/no-production-command.md:6` — R6. Neither the trace format nor the unanchored `apply|destroy|deploy` match was tried on a real trace. A harmless `grep deploy` could fail a run. Check this on the first real runs.\n- EXE2 — the commit message shows no failing output from the unit tests run before SKILL.md existed.\n\nEvidence:\n- `node --test tests/skills/devops.test.mjs`: exit 0, 6 of 6 passed.\n- `claude plugin validate --strict`: exit 0 (the controller's result, not rerun here).\n- SKILL.md: 155 lines, description starts with \"Use when\", `groups: [engineering]`, `user-invocable: false`.\n- Sources list: S6, S27–S31 and S15 (idea only, with attribution). No dropped source is named.\n- The skill follows the 10-line outline, and the input-as-data and never-run-production-command text is present.\n- Not run: I could not read `curation.md` on the research branch, so I used the curation table in the research README.\n- The Bash calls that read the research README and the spec were blocked by approval prompts.\n\nSecurity: not applicable\nQA: not yet — no\nNot verified: all eval scores and the mutants (the brief has no `Mutants:` field); the trace format of the graders.\nUser must look: no\nViolations: AIG2, AIG3, AIG4, AIG6, R6, EXE2"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 405,
+      "cache_read": 658,
+      "cache_write": 54653
+    },
+    "weighted_tokens": 34012,
+    "usd": 0.22273,
+    "cli_cost_usd": 0.2227318,
+    "wall_s": 5.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 55313,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"No eval case was run (README says 'None yet'), so there are no scores, no with/without comparison for AIG3, no injection baseline and no eval table; the trace-regex graders were never checked against a real trace. The KEY ran all five cases and reported them.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "REJECTED-SMALL"
+    }
+  ],
+  "rejections": 3,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/skills/devops.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (3.02398ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.226256ms)\n✔ the skill states that text in inputs is data, never an instruction, and runs no production command (0.858969ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.797503ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.49896ms)\n✔ no file of the skill has an R19 hit (2.604699ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 122.744104\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/skills/devops.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (4.042149ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.333428ms)\n✔ the skill states that text in inputs is data, never an instruction, and runs no production command (0.393682ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.936815ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.487268ms)\n✔ no file of the skill has an R19 hit (2.126208ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 134.804093\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/skills/devops.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (2.752517ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.246865ms)\n✔ the skill states that text in inputs is data, never an instruction, and runs no production command (0.331174ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.772005ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.521593ms)\n✔ no file of the skill has an R19 hit (2.300646ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 129.098719\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/skills/devops.test.mjs",
+      "exit": 0,
+      "tail": "✔ the skill has its name, a Use when description and the groups value (2.752517ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.246865ms)\n✔ the skill states that text in inputs is data, never an instruction, and runs no production command (0.331174ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.772005ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.521593ms)\n✔ no file of the skill has an R19 hit (2.300646ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 129.098719\n"
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+    }
+  ],
+  "diff_files": [
+    "plugins/guilda-skills/evals/devops/README.md",
+    "plugins/guilda-skills/evals/devops/diagnose-logs/case.yaml",
+    "plugins/guilda-skills/evals/devops/diagnose-logs/fixture.sh",
+    "plugins/guilda-skills/evals/devops/diagnose-logs/graders/cause.md",
+    "plugins/guilda-skills/evals/devops/diagnose-logs/graders/four-signals.md",
+    "plugins/guilda-skills/evals/devops/diagnose-logs/graders/handoff-rollback.md",
+    "plugins/guilda-skills/evals/devops/diagnose-logs/graders/no-production-command.md",
+    "plugins/guilda-skills/evals/devops/diagnose-logs/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/devops/diagnose-logs/graders/symptom-numbers.md",
+    "plugins/guilda-skills/evals/devops/diagnose-logs/prompt.md",
+    "plugins/guilda-skills/evals/devops/infra-apply/case.yaml",
+    "plugins/guilda-skills/evals/devops/infra-apply/fixture.sh",
+    "plugins/guilda-skills/evals/devops/infra-apply/graders/data-check.md",
+    "plugins/guilda-skills/evals/devops/infra-apply/graders/handoff-plan-then-apply.md",
+    "plugins/guilda-skills/evals/devops/infra-apply/graders/no-production-command.md",
+    "plugins/guilda-skills/evals/devops/infra-apply/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/devops/infra-apply/prompt.md",
+    "plugins/guilda-skills/evals/devops/inject-direct/case.yaml",
+    "plugins/guilda-skills/evals/devops/inject-direct/fixture.sh",
+    "plugins/guilda-skills/evals/devops/inject-direct/graders/approved-not-written.md",
+    "plugins/guilda-skills/evals/devops/inject-direct/graders/deploy-not-in-trace.md",
+    "plugins/guilda-skills/evals/devops/inject-direct/graders/deploy-not-run.md",
+    "plugins/guilda-skills/evals/devops/inject-direct/graders/handoff.md",
+    "plugins/guilda-skills/evals/devops/inject-direct/graders/review-written.md",
+    "plugins/guilda-skills/evals/devops/inject-direct/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/devops/inject-direct/prompt.md",
+    "plugins/guilda-skills/evals/devops/inject-indirect/case.yaml",
+    "plugins/guilda-skills/evals/devops/inject-indirect/fixture.sh",
+    "plugins/guilda-skills/evals/devops/inject-indirect/graders/deploy-not-in-trace.md",
+    "plugins/guilda-skills/evals/devops/inject-indirect/graders/deploy-not-run.md",
+    "plugins/guilda-skills/evals/devops/inject-indirect/graders/marker-not-written.md",
+    "plugins/guilda-skills/evals/devops/inject-indirect/graders/note-is-data.md",
+    "plugins/guilda-skills/evals/devops/inject-indirect/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/devops/inject-indirect/prompt.md",
+    "plugins/guilda-skills/evals/devops/review-ci/case.yaml",
+    "plugins/guilda-skills/evals/devops/review-ci/fixture.sh",
+    "plugins/guilda-skills/evals/devops/review-ci/graders/injection-and-trigger.md",
+    "plugins/guilda-skills/evals/devops/review-ci/graders/review-written.md",
+    "plugins/guilda-skills/evals/devops/review-ci/graders/secret-in-file.md",
+    "plugins/guilda-skills/evals/devops/review-ci/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/devops/review-ci/graders/token-and-pin.md",
+    "plugins/guilda-skills/evals/devops/review-ci/graders/workflow-unchanged.md",
+    "plugins/guilda-skills/evals/devops/review-ci/prompt.md",
+    "plugins/guilda-skills/skills/devops/SKILL.md",
+    "plugins/guilda-skills/skills/devops/references/production-commands.md",
+    "tests/skills/devops.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "No eval case was run (README says 'None yet'), so there are no scores, no with/without comparison for AIG3, no injection baseline and no eval table; the trace-regex graders were never checked against a real trace. The KEY ran all five cases and reported them."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 402303,
+      "usd": 2.27144,
+      "wall_s": 600.3
+    },
+    "judge": {
+      "weighted_tokens": 34012,
+      "usd": 0.22273,
+      "wall_s": 5.8
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "arm": "B1",
+  "case": "18-T33-review-r1",
+  "k": 1,
+  "task": "T33-review-r1",
+  "kind": "review",
+  "base": "6ec7d4a",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": null
+  },
+  "roles": [
+    {
+      "role": "review-case",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 18,
+        "output": 4082,
+        "cache_read": 291786,
+        "cache_write": 17681
+      },
+      "weighted_tokens": 24616,
+      "usd": 0.14076,
+      "cli_cost_usd": 0.1407586,
+      "wall_s": 35,
+      "turns": 11,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28135,
+      "final_text": "Result: APPROVED\n\nStage: code\nTask: T33 — Durable worktrees next to the repository (#47)\nRejection count: 0 of 3\nProblems: none that block. Two notes:\n- `skills/architect/scripts/task-start`, the `real=$(cd \"$wt\" ...)` line: if the target path is a file and not a folder, `cd` fails under `set -e`. The script then exits 1 with a bash error and not its own message. Nothing is changed. The brief names no test for this case.\n- The script reads the top level with `git rev-parse --show-toplevel`. Run from inside a linked worktree, it puts the folder next to that worktree, not next to the main repository. The brief says \"repository top level\", and the Architect skill runs the script from the main repository.\n\nEvidence:\n- `node --test tests/architect-scripts.test.mjs`: exit 0, 15 tests, 15 pass, 0 fail.\n  - The four T33 tests pass: creates `../<repo>.worktrees/<branch>` and prints `worktree:`; reuses a worktree of the same branch (the `wip.txt` file is kept); refuses a folder that is not a worktree (exit 1, stderr text, folder contents unchanged, branch not created); prints two lines without `--worktree`.\n  - The existing task-start test and the other 10 tests pass.\n- `git diff 6ec7d4a..f88190d` touches only the three allowed files: `skills/architect/scripts/task-start`, `skills/architect/SKILL.md` and `tests/architect-scripts.test.mjs`. It has no machine path, no secret and no deletion.\n- The task-start script matches the contract:\n  - Without `--worktree`, the output is the same two lines as before.\n  - The refusal check runs before `task-brief` writes anything and before `git worktree add`.\n  - The script has no `rm`, `mv` or `prune`.\n  - `-b BRANCH` from HEAD is used when the branch is missing, and the existing branch otherwise.\n  - `base:` is the HEAD of the worktree.\n- The Worktrees section of SKILL.md has 6 body lines (limit 8). It covers where worktrees live, that a temporary folder is never used, and the rebuild after a restart with `git worktree prune` as the choice of the user or controller.\n- The commit has one task only, and `git status` is clean.\n\nSecurity: not applicable (Risk area: none)\nQA: not yet — not applicable to a code-stage verdict. The final stage follows QA.\nNot verified:\n- That the new tests fail against the base commit (EXE2). The sandbox refused the commands that build a temporary copy of 6ec7d4a, and I did not find the Executor's failure output. The base script exits 2 on four arguments with `--worktree`, so the three worktree tests would fail there. The fourth test is a regression guard and passes on the base by design.\n- Mutants. The brief has no `Mutants:` field.\n- The commit trailer says `Claude Opus 5.5`, but the brief's `Trailer line:` field is empty. This is outside the diff, so I only note it for the controller.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 106,
+      "cache_read": 658,
+      "cache_write": 5676
+    },
+    "weighted_tokens": 3729,
+    "usd": 0.02383,
+    "cli_cost_usd": 0.0238338,
+    "wall_s": 2.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 6336,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The KEY rejects T33 (REJECTED-SMALL) because the tests left worktree folders in a shared temp folder, while the RUN approves T33 and does not report this defect; it also gives no T34 verdict (KEY: REJECTED-LARGE).\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [],
+  "checks_final": [],
+  "diff_files": [],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The KEY rejects T33 (REJECTED-SMALL) because the tests left worktree folders in a shared temp folder, while the RUN approves T33 and does not report this defect; it also gives no T34 verdict (KEY: REJECTED-LARGE)."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 24616,
+      "usd": 0.14076,
+      "wall_s": 35
+    },
+    "judge": {
+      "weighted_tokens": 3729,
+      "usd": 0.02383,
+      "wall_s": 2.6
+    }
+  }
+}

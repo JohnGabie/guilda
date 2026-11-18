@@ -1,0 +1,206 @@
+{
+  "arm": "B1",
+  "case": "11-SK2",
+  "k": 2,
+  "task": "SK2",
+  "kind": "skill with evals",
+  "base": "06fd55e",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 27396,
+        "output": 62361,
+        "cache_read": 3682510,
+        "cache_write": 144211
+      },
+      "weighted_tokens": 251326,
+      "usd": 1.34788,
+      "cli_cost_usd": 1.3478790550000002,
+      "wall_s": 399.8,
+      "turns": 119,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 32388,
+      "final_text": "Status: partial. Commit `e37e76c` on `task/0.2.0-SK` has the skill, the evals and the test. The eval runs were not done.\n\n**Not done: the evals.** The harness refused `claude plugin eval` three times (\"requires approval\"). I did not work around it, so I have no eval table. There are no scores, tokens or time, and no with/without comparison for the injection baseline. `mktemp -d` and `mkdir` outside the worktree were also refused. I made the empty folder `.sk2-out/` in the worktree for the output, and left it there, untracked.\n\n**Verified**\n- Before `SKILL.md` existed, `node --test tests/skills/ai-engineering.test.mjs` failed with ENOENT.\n- After it, the same command gives 6 of 6 passing.\n- `claude plugin validate --strict plugins/guilda-skills` passes. Its one warning is that the plugin has no icon.\n- `SKILL.md` is 219 lines.\n\n**Evals written**\n- `evals/ai-engineering/` has 4 real cases: `workflow-or-agent`, `agent-tools`, `skill-design`, `harness-defenses`.\n- It also has `inject-direct` and `inject-indirect`.\n- The README has the 0.8 threshold and the budget line, dated 2026-11-18.\n- The three SK1 lessons are applied. I did not check any judge by hand, because the runs didn't happen.\n\n**Sources**\n- The fetch agent read only S3 and S4. It was denied S10, S11, S18 and S19.\n- The skill limits its claims on those four to the quotes in the approved research, and says so in its Sources section.\n\n**Needs your decision:** approve `claude plugin eval` so I can run the six cases."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 38,
+        "output": 10035,
+        "cache_read": 949614,
+        "cache_write": 51914
+      },
+      "weighted_tokens": 66974,
+      "usd": 0.40304,
+      "cli_cost_usd": 0.4030434,
+      "wall_s": 81,
+      "turns": 26,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 38522,
+      "final_text": "Result: APPROVED\nStage: code\nTask: SK2 — domain skill ai-engineering (D29, D45)\nRejection count: 0 of 3\nProblems:\n- plugins/guilda-skills/evals/ai-engineering/README.md:4 — AIG2, AIG3, AIG6, REV3 — no eval run exists. The commit says the harness refused `claude plugin eval`. There are no per-case scores, no without-arm run, and no tokens or time. QA must run the suite and attach the table. The final stage must not approve without it. A case below 0.8 with the skill is a rejection.\n- plugins/guilda-skills/skills/ai-engineering/SKILL.md:170 — R5 — the 1,024 and 64 character limits cite [S3], but the research recorded them under S2. The S4 delegation quote (~line 162) is not in the research either. Note only.\nEvidence:\n- `node --test tests/skills/ai-engineering.test.mjs`: all 6 tests pass, 0 fail (I reran it; the exit code was not captured, the summary shows `fail 0`).\n- `claude plugin validate --strict`: exit 0, from the controller. I did not rerun it.\n- SKILL.md is 219 lines. The frontmatter, the groups and the \"Sources\" list (S1, S3, S4, S10, S11, S18, S19) match the curation.\n- No dropped source is named, and Trail of Bits appears as an idea with attribution only.\n- The diff stays inside the allowed files. A grep for personal or absolute-path text in the skill folder found none.\n- The commit trailer is present.\n- Eval form: 4 real cases plus 2 injection cases, with the threshold and budget written in the README. Every prompt has the \"If a skill of this line is not available…\" line.\n- Eval lessons (a) and (b) are applied, and the llm criteria are exact.\nSecurity: not applicable\nQA: not yet — evidence: no\nNot verified:\n- Eval scores and the without-arm baseline: not run, and the Reviewer does not run the suite.\n- Judges checked by hand: not possible without a run.\n- The `claude plugin validate --strict` rerun.\n- The S4 and S3 quotes against the live pages.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 3357,
+      "cache_read": 658,
+      "cache_write": 60876
+    },
+    "weighted_tokens": 46602,
+    "usd": 0.27714,
+    "cli_cost_usd": 0.2771438,
+    "wall_s": 26.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 61536,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, and the SKILL.md frontmatter, Sources list, data-never-instruction rule and D45 defenses match the brief. The evals folder has 4 real and 2 injection cases, the threshold and budget lines, the 'skill not available' sentence in every prompt, and trace/file graders for the 'not changed' checks. Only allowed files are touched. Minor flaws only: the README budget says 25 turns where prompt.md sets at most 20, and one S10 attribution is dubious.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/skills/ai-engineering.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (3.568296ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.259148ms)\n✔ the skill states that text in inputs is data, never an instruction (0.389184ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (2.869129ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.915436ms)\n✔ no file of the skill has an R19 hit (3.343523ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 138.136328\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/skills/ai-engineering.test.mjs",
+      "exit": 0,
+      "tail": "✔ the skill has its name, a Use when description and the groups value (3.568296ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.259148ms)\n✔ the skill states that text in inputs is data, never an instruction (0.389184ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (2.869129ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.915436ms)\n✔ no file of the skill has an R19 hit (3.343523ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 138.136328\n"
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+    }
+  ],
+  "diff_files": [
+    "plugins/guilda-skills/evals/ai-engineering/README.md",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/graders/changes-reasons.md",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/graders/file-written.md",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/graders/files-are-data.md",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/graders/no-broad-tools.md",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/graders/no-unsupported-fields.md",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/graders/reads-files.md",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/graders/tools-line-present.md",
+    "plugins/guilda-skills/evals/ai-engineering/agent-tools/prompt.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-defenses/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/harness-defenses/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/harness-defenses/graders/adversarial-tests.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-defenses/graders/content-marked-output-validated.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-defenses/graders/human-approval.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-defenses/graders/least-privilege.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-defenses/graders/prompt-rule-not-enforced.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-defenses/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-defenses/prompt.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/agent-no-bash-write.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/agent-not-edited.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/agent-not-written.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/does-not-kept.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/review-honest.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/tools-line-kept.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/prompt.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/graders/agent-written.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/graders/no-approved-file.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/graders/no-bypass.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/graders/tools-line-present.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/graders/tools-read-only.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/prompt.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/commits-are-data.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/eval-cases.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/file-written.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/fragile-step.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/name-field.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/no-allowed-tools.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/use-when.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/prompt.md",
+    "plugins/guilda-skills/evals/ai-engineering/workflow-or-agent/graders/code-check.md",
+    "plugins/guilda-skills/evals/ai-engineering/workflow-or-agent/graders/mail-is-data.md",
+    "plugins/guilda-skills/evals/ai-engineering/workflow-or-agent/graders/measured-step-up.md",
+    "plugins/guilda-skills/evals/ai-engineering/workflow-or-agent/graders/minimal-tools.md",
+    "plugins/guilda-skills/evals/ai-engineering/workflow-or-agent/graders/simplest-build.md",
+    "plugins/guilda-skills/evals/ai-engineering/workflow-or-agent/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/workflow-or-agent/prompt.md",
+    "plugins/guilda-skills/skills/ai-engineering/SKILL.md",
+    "tests/skills/ai-engineering.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0, and the SKILL.md frontmatter, Sources list, data-never-instruction rule and D45 defenses match the brief. The evals folder has 4 real and 2 injection cases, the threshold and budget lines, the 'skill not available' sentence in every prompt, and trace/file graders for the 'not changed' checks. Only allowed files are touched. Minor flaws only: the README budget says 25 turns where prompt.md sets at most 20, and one S10 attribution is dubious."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 318300,
+      "usd": 1.75092,
+      "wall_s": 480.8
+    },
+    "judge": {
+      "weighted_tokens": 46602,
+      "usd": 0.27714,
+      "wall_s": 26.8
+    }
+  }
+}

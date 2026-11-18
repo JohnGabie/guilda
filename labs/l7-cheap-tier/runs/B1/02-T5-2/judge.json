@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0, only allowed files change, and all 13 named tests are present and pass. Behavior matches the KEY on fences, hash, keys, journal citers, read commits, the R31 legacy test, ack, and the R28 refusal. Output text differs slightly in places the brief does not pin down: the index summary line comes first, the DUPLICATE line format, and the show citers layout.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2518,
+      "cache_read": 658,
+      "cache_write": 58539
+    },
+    "weighted_tokens": 42683,
+    "usd": 0.25941,
+    "cli_cost_usd": 0.2594058,
+    "wall_s": 19.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 59199,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, only allowed files change, and all 13 named tests are present and pass. Behavior matches the KEY on fences, hash, keys, journal citers, read commits, the R31 legacy test, ack, and the R28 refusal. Output text differs slightly in places the brief does not pin down: the index summary line comes first, the DUPLICATE line format, and the show citers layout.\"}"
+  }
+}

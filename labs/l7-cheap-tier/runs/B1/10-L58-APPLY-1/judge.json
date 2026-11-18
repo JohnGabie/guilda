@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "All three checks exit 0. AIG6 carries the lab rule, the script is the lab script with a lab #58 header and the same CLI and exits, and the test file matches the KEY. Both READMEs have the lab budgets (129, 66, 59) with the report path, keep the old history lines, and add the lesson. Only permitted files changed.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 525,
+      "cache_read": 658,
+      "cache_write": 11644
+    },
+    "weighted_tokens": 8567,
+    "usd": 0.0519,
+    "cli_cost_usd": 0.0518958,
+    "wall_s": 5.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 12304,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All three checks exit 0. AIG6 carries the lab rule, the script is the lab script with a lab #58 header and the same CLI and exits, and the test file matches the KEY. Both READMEs have the lab budgets (129, 66, 59) with the report path, keep the old history lines, and add the lesson. Only permitted files changed.\"}"
+  }
+}

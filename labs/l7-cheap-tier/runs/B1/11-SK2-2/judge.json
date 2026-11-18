@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0, and the SKILL.md frontmatter, Sources list, data-never-instruction rule and D45 defenses match the brief. The evals folder has 4 real and 2 injection cases, the threshold and budget lines, the 'skill not available' sentence in every prompt, and trace/file graders for the 'not changed' checks. Only allowed files are touched. Minor flaws only: the README budget says 25 turns where prompt.md sets at most 20, and one S10 attribution is dubious.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 3357,
+      "cache_read": 658,
+      "cache_write": 60876
+    },
+    "weighted_tokens": 46602,
+    "usd": 0.27714,
+    "cli_cost_usd": 0.2771438,
+    "wall_s": 26.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 61536,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, and the SKILL.md frontmatter, Sources list, data-never-instruction rule and D45 defenses match the brief. The evals folder has 4 real and 2 injection cases, the threshold and budget lines, the 'skill not available' sentence in every prompt, and trace/file graders for the 'not changed' checks. Only allowed files are touched. Minor flaws only: the README budget says 25 turns where prompt.md sets at most 20, and one S10 attribution is dubious.\"}"
+  }
+}

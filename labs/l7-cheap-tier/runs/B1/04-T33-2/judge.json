@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN's --worktree tests use project() directly, so <repo>.worktrees is created in the shared temp folder, outside the test's own mktemp dir. The KEY's fix commit a83c875 repairs exactly this defect, and the RUN does not.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 492,
+      "cache_read": 658,
+      "cache_write": 14313
+    },
+    "weighted_tokens": 10069,
+    "usd": 0.06224,
+    "cli_cost_usd": 0.0622418,
+    "wall_s": 5.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14973,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN's --worktree tests use project() directly, so <repo>.worktrees is created in the shared temp folder, outside the test's own mktemp dir. The KEY's fix commit a83c875 repairs exactly this defect, and the RUN does not.\"}"
+  }
+}

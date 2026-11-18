@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The KEY rejects T33 (REJECTED-SMALL) because the tests left worktree folders in a shared temp folder, while the RUN approves T33 and does not report this defect; it also gives no T34 verdict (KEY: REJECTED-LARGE).",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 106,
+      "cache_read": 658,
+      "cache_write": 5676
+    },
+    "weighted_tokens": 3729,
+    "usd": 0.02383,
+    "cli_cost_usd": 0.0238338,
+    "wall_s": 2.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 6336,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The KEY rejects T33 (REJECTED-SMALL) because the tests left worktree folders in a shared temp folder, while the RUN approves T33 and does not report this defect; it also gives no T34 verdict (KEY: REJECTED-LARGE).\"}"
+  }
+}

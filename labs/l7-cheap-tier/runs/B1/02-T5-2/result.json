@@ -1,0 +1,282 @@
+{
+  "arm": "B1",
+  "case": "02-T5",
+  "k": 2,
+  "task": "T5",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 86,
+        "output": 97416,
+        "cache_read": 5521072,
+        "cache_write": 164587
+      },
+      "weighted_tokens": 424178,
+      "usd": 2.18479,
+      "cli_cost_usd": 2.1847872,
+      "wall_s": 741.5,
+      "turns": 71,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 80081,
+      "final_text": "Status: done\nBranch / commit: HEAD destacado (o clone foi entregue assim) @ `978d993` feat(T5): the block index, the keys, the citations and trace.mjs (D27). Tentei criar `task/0.3.0-W2`, mas o sandbox pediu aprovação. A branch não existe e o commit está sobre `f699c2f`.\n\nChanges:\n- `scripts/lib/trace.mjs` (novo): exporta `parseBlocks`, `blockHash`, `keyOf`, `buildIndex` e `check`, mais `showBlock`, `ack`, `analyze`, `writeIndex`, `checkWithIndex` e `TraceError`.\n  - `keyOf(block, index)` recebe um `Map` de `idCounts(blocks)`, ou um objeto simples com as mesmas contagens.\n  - Os citers são as linhas `Uses:` das tarefas de plano e o último `dispatch` de work-run de cada tarefa que não está `done` nem `dead`.\n  - O commit de leitura de uma tarefa de plano é o commit mais antigo que adicionou `<key>@<hash>`. Só vale se o bloco naquele commit tiver o hash citado; senão é `null`.\n  - O commit de leitura de um dispatch é o `baseCommit`, e só se for ancestral de HEAD; senão é `null`.\n  - O teste legado da seção 3a (commit de instalação mais `git blame` da linha do heading) falha fechado.\n  - Toda chamada git usa `execFileSync` com lista de argumentos, sem shell e com timeout de 10000 ms. Valores vindos de arquivos passam por padrão antes de chegar ao git.\n- `scripts/trace.mjs` (novo): comandos `index`, `check [--short]`, `show <key> [--at <commit>]` e `ack <citer> <key>`. `index.json` é escrito por arquivo temporário e rename, com `generator: guilda <version>`. Sem `.guilda` dá a recusa R28 e não escreve nada.\n- `tests/trace.test.mjs` (18 testes) e `tests/fixtures/trace/{a.md,lf.md}`.\n\nTests failed first: `node --test tests/trace.test.mjs` contra o código antigo → exit 1, `ERR_MODULE_NOT_FOUND: Cannot find module '.../scripts/lib/trace.mjs'` (✖ tests/trace.test.mjs, 1 test, 0 pass, 1 fail).\n\nVerified:\n- `node --test tests/trace.test.mjs` → exit 0, 18 pass, 0 fail. Isso inclui S1–S7, S35, S37 e os quatro testes extras do brief.\n- `node --test \"tests/**/*.test.mjs\"` (suite completa) → 811 pass, 0 fail.\n- `timeout 60 node scripts/lint-rules.mjs` → sem saída. Não consegui ver o código de saída porque o sandbox bloqueou o `echo $?`, mas uma chamada anterior terminou sem erro.\n- Índice de uma cópia temporária dos specs deste repo, sem git: `trace: 326 blocks, 0 citations`, exit 0, 11 arquivos, 0 erros, 125 ms. `check` nela deu `trace: no findings`.\n\nNot verified:\n- A branch `feat/0.2`, o relatório L3 e o protótipo `lab/0.3-trace` não existem neste clone. A contagem acima é dos specs de `f699c2f`, sem git, e não de um clone de `feat/0.2`. O QA precisa refazer em `feat/0.2`.\n- O fallback `[from L3]` de NO-GO não foi implementado: não há veredito do L3 aqui, e S1–S7 pedem o índice multi-arquivo.\n- Não rodei com git real a verificação do commit de leitura em repo grande. Há um custo de uma a poucas chamadas git por citação, e o timeout é 10 s.\n\nFound outside the spec (decisões minhas, para o Architect confirmar):\n- `<n> citations` conta as entradas `citers` dos blocos já resolvidos. `UNKNOWN` e `AMBIGUOUS` não entram na contagem.\n- As tarefas `### T<n>` de arquivos `*.plan.md` são blocos do índice, sempre com chave `stem#[PartN.]ID`.\n- Um item de `Uses:` sem `@hash` vira `SUSPECT … none → <hash>`, e `ack` grava o hash nele.\n- `check` sem achados imprime `trace: no findings`. `NO-OWNER` mostra `<stem>`, ou `<stem>#PartN` para um Part.\n- `show --at` imprime só as linhas do bloco naquele commit, sem owners nem citers.\n- `check` reescreve `index.json` a cada execução; uma falha ao gravar não muda os achados.\n- Quando o commit de leitura é `null`, a nota `the read commit is not in the history` aparece também se o commit existe mas o bloco nele não tem o hash citado (o caso do squash da S7).\n\nQuestions for the Architect:\n- Posso criar a branch `task/0.3.0-W2` neste clone, ou o controller a cria?\n- Para o `trace.mjs index` rodar sem erro, o `.guilda/.gitignore` precisa ter a linha `trace/`. Isso é de `violations.mjs`, fora da minha lista de arquivos; os testes criam esse `.gitignore` por conta própria."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 52,
+        "output": 17817,
+        "cache_read": 1687287,
+        "cache_write": 70489
+      },
+      "weighted_tokens": 105899,
+      "usd": 0.62896,
+      "cli_cost_usd": 0.6289586999999999,
+      "wall_s": 266.4,
+      "turns": 31,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 56704,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T5 — The block index, the keys, the citations and trace.mjs (D27)\nRejection count: 1 of 3\n\n**Problems:**\n1. `tests/trace.test.mjs` (test \"legacy only before the install commit\", S37) — ARC9 — o mutante M6 sobreviveu. Em `scripts/lib/trace.mjs:382`, trocar `sha === null || sha === install` por `sha === null` faz uma tarefa criada no próprio commit de instalação virar `LEGACY` em vez de `NO-USES`. A seção 3a diz que só um commit mais antigo que o de instalação vale. O S37 só põe a config no commit 2 e as tarefas em 1 e 3, então a borda não é testada. Adicione um caso: o commit com `guildaVersion` 0.3.0 também adiciona uma tarefa sem `Uses:`, e o resultado esperado é `NO-USES`.\n2. `tests/trace.test.mjs:310-338` (test \"the base commit of a dispatch is the read commit only when it is in the history\") — ARC9 — o mutante M9 sobreviveu. Sem a checagem `merge-base --is-ancestor` de `scripts/lib/trace.mjs:514`, o teste continua verde. No `dir2` o commit base não existe como objeto, então `resolveCommit` já devolve null. O comentário do teste diz \"not an ancestor of HEAD\", mas isso não é exercitado. Use um commit que exista no repositório e não seja ancestral de `HEAD` (outro branch ou órfão) e espere `readCommit` null.\n3. `tests/trace.test.mjs` — ARC9 — o mutante M8 sobreviveu. Remover `'--reverse'` em `scripts/lib/trace.mjs:349` (pega o commit mais novo em vez do mais antigo, que a seção 4d exige) não quebra nenhum teste. Só existe um commit que adiciona `D2@hash`, e nenhum teste confere qual commit é o `readCommit`. Adicione um caso em que a mesma string `<key>@<hash>` entra em outra linha do plano num commit posterior (o `-S` lista os dois) e confira `readCommit` igual ao commit mais antigo.\n\nNenhum desses três pede mudança de código nem de spec: só os testes, dentro de `Files it may touch`.\n\n**Evidence:**\n- `git diff f699c2f..978d993` — 5 arquivos, todos em `Files it may touch` (`scripts/lib/trace.mjs`, `scripts/trace.mjs`, `tests/trace.test.mjs`, `tests/fixtures/trace/{a,lf}.md`). Não há caminho absoluto, segredo, dado pessoal nem artefato gerado (grep vazio).\n- `node --test tests/trace.test.mjs` — 18 testes, pass 18, fail 0 (inclui os 13 nomes do brief, S1–S7, S35 e S37).\n- `node scripts/lint-rules.mjs` — sem saída. O código de saída 0 vem do controlador; não consegui capturá-lo aqui.\n- Mutantes (cópia em `os.tmpdir()`, o worktree não foi tocado). Rodei 19 mutantes e 18 foram aplicados; o M13 e o M16 do plano inicial não foram rodados e o M13 não tem número equivalente. Mortos: M1 tags (teste de hash), M2 sem commit de instalação (teste legacy), M3 sem SUSPECT, M4 tarefa `done` cita, M5 primeiro dispatch, M7 CRLF, M10, M11 cerca de código, M12 DUPLICATE, M14 AMBIGUOUS, M15 tamanho do hash, M17 hash no read commit, M18, M19, M20 `--short`, M21 chave de tarefa sem stem. Sobreviveram: M6, M8, M9 (problemas 1 a 3). Nenhum é equivalente.\n- Spec: o contrato de `check`, `buildIndex`, `showBlock`, `parseBlocks`, `keyOf`, `blockHash` e os comandos de `scripts/trace.mjs` conferem com a seção 4d. A recusa R28 sem `.guilda` é a mesma do `queue.mjs`. Os `git` usam `execFileSync` com lista de argumentos e timeout de 10000 ms, e os valores vindos de arquivos são validados por regex (`COMMIT`, `SHA`, `REF`) antes de chegar ao git.\n\n**Notas, sem rejeição:**\n- `trace.mjs check` também grava `.guilda/trace/index.json` (`scripts/trace.mjs:68`), e o teste da linha 244 depende disso. A seção 4d não diz isso. É só um cache git-ignorado, então não é problema. Se o Architect quiser, é bom explicitar na spec.\n- A cláusula \"[from L3] on a NO-GO\" (índice só do registro de decisões) não está implementada. Não vi um NO-GO do L3, então tratei como caminho de contingência.\n\nSecurity: not applicable\nQA: not yet — n/a\nNot verified:\n- O relatório final do Executor não veio com o brief, então não checei EXE2 (cada teste novo falhou contra o código antigo), nem o código de saída de cada comando que ele rodou nem a lista do que ele não verificou (R6).\n- O código de saída do `lint-rules.mjs` foi dado pelo controlador; a minha execução não imprimiu nada e não registrou o número.\n- Os mutantes de `timeout` do git não são testáveis aqui.\n- O QA ainda vai rodar `trace.mjs index` num clone de `feat/0.2` e reportar as contagens.\nUser must look: no\nViolations: ARC9"
+    },
+    {
+      "role": "fix",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 48,
+        "output": 9098,
+        "cache_read": 1028183,
+        "cache_write": 27036
+      },
+      "weighted_tokens": 49713,
+      "usd": 0.30204,
+      "cli_cost_usd": 0.30203830000000015,
+      "wall_s": 105.3,
+      "turns": 31,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 34041,
+      "final_text": "Status: done\nBranch / commit: task/0.3.0-W2 @ 0772b54 fix(T5): tests for the install-commit edge, the non-ancestor base commit and the oldest read commit\nChanges: `tests/trace.test.mjs` — três casos novos. Nenhum arquivo de código ou de spec mudou.\n- Problema 1 (M6): em \"legacy only before the install commit\", o commit com `guildaVersion` 0.3.0 também adiciona uma tarefa sem `Uses:`. O resultado esperado é `NO-USES a.plan#T1`, não `LEGACY`.\n- Problema 2 (M9): no teste do commit base de um dispatch, o `dir3` usa um commit órfão que existe no repositório e não é ancestral de `HEAD`. O teste confere `cat-file -t` igual a `commit` e `merge-base --is-ancestor` diferente de 0, e espera `readCommit` null.\n- Problema 3 (M8): o teste novo \"the read commit of a plan task is the oldest commit that added the key and hash\" faz a mesma string `Uses: D2@hash` entrar em outra tarefa num commit posterior. O `-S` lista os dois commits, e `readCommit` dos dois citers tem de ser o mais antigo.\n\nTests failed first: não rodei estes três casos contra o código antigo, porque eles não mudam o código. Rodei contra cada mutante que o Reviewer apontou, aplicado à mão em `scripts/lib/trace.mjs`. Revertido depois de cada um: `git diff --stat` mostrou só o arquivo de teste.\n- M6 (`sha === null || sha === install` virou `sha === null`): `node --test tests/trace.test.mjs`, exit 1. O teste \"legacy only before the install commit\" falhou com `AssertionError [ERR_ASSERTION]: LEGACY a.plan#T1`, `0 !== 1`.\n- M8 (sem `'--reverse'` na linha 349): exit 1. Falhou o teste \"the read commit of a plan task is the oldest commit that added the key and hash\".\n- M9 (sem a checagem `merge-base --is-ancestor`): exit 1. Falhou o teste \"the base commit of a dispatch is the read commit only when it is in the history\".\n\nVerified:\n- `node --test tests/trace.test.mjs` sobre o código original: `tests 19`, `pass 19`, `fail 0`. A contagem de saída do processo não foi impressa nessa execução.\n- `timeout 60 node scripts/lint-rules.mjs`: sem saída. Não capturei o número do código de saída, porque o shell recusou o `echo $?` composto.\n- `git diff --stat` depois dos mutantes: só `tests/trace.test.mjs`, 40 inserções.\n\nNot verified:\n- O código de saída do `lint-rules.mjs` como número.\n- Nenhum mutante além de M6, M8 e M9 foi rodado de novo.\n\nFound outside the spec: none\nQuestions for the Architect: none"
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 50,
+        "output": 21712,
+        "cache_read": 1771240,
+        "cache_write": 75649
+      },
+      "weighted_tokens": 121183,
+      "usd": 0.69694,
+      "cli_cost_usd": 0.69694,
+      "wall_s": 182.5,
+      "turns": 32,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 57717,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T5 — The block index, the keys, the citations and trace.mjs (D27)\nRejection count: 1 of 3\n\nProblems:\n1. `scripts/lib/trace.mjs:425-445` (`planOf`) and `:691-698` (`findings`) — R3 (contract of section 4d) — `NO-OWNER` gives a false warning when a plan file has a `Covers:` line at the top and its tasks are under `## Plan: Part N`.\n   - Section 4d allows `Covers:` \"at the top of a `<feature>.plan.md`\". It defines `NO-OWNER` as an ID of `Covers:` that \"no `Owns:` line of the same plan names\".\n   - The code puts a top-of-file `Covers:` in the scope `null`. It reads `Owns:` only from the same scope, so the `Owns:` lines under Part 1 and Part 2 are not seen.\n   - I ran this input:\n     - `Covers: D1, D2` at the top.\n     - `T1` under Part 1 with `Owns: D1`.\n     - `T1` under Part 2 with `Owns: D2`.\n   - Result: `NO-OWNER p.plan D1` and `NO-OWNER p.plan D2`. The expected result is none.\n   - Fix: a `Covers:` line with no Part (the top of the file) must count the `Owns:` lines of all Parts of the file. Add a test for it. This changes no spec scenario, no Acceptance criterion and no contract, so the fix is small (REV1).\n2. `tests/trace.test.mjs` — R3, ARC9 — two behaviors of section 4d have no test. The mutants that remove them would survive.\n   - A task whose state is `dead` must not cite (`scripts/lib/trace.mjs:416`). Only `done` is tested (S35).\n   - A `dispatch` event with `check: true` is not a work run and must not cite (`scripts/lib/trace.mjs:411`). No test has it.\n   - Fix: add a test for each, with an assertion on the exact finding or on the absence of the `journal#` line. This is a small fix.\n3. `tests/trace.test.mjs` — ARC9 (note, not a blocker alone) — `ack` of a plan file with `\\r\\n` is not tested. The code handles `cr` at `scripts/lib/trace.mjs:759-767`. Add a test that checks the `\\r\\n` is kept after `ack`.\n\nEvidence:\n- `node --test tests/trace.test.mjs` — exit 0 (I ran it again). Output, unfiltered summary: 19 tests, pass 19, fail 0, cancelled 0, skipped 0. The 13 named tests of the brief are all in the list and pass (S1 to S7, S35, S37, `\\r\\n`, DUPLICATE-FILE, `ack` journal citer, 1,400 lines).\n- `node scripts/lint-rules.mjs` — exit 0 (I ran it again).\n- `git diff --stat f699c2f..0772b54` — 5 files: `scripts/lib/trace.mjs`, `scripts/trace.mjs`, `tests/trace.test.mjs`, `tests/fixtures/trace/a.md`, `tests/fixtures/trace/lf.md`. All are inside `Files it may touch:` (R8).\n- A grep of the diff found no absolute machine path, no personal data and no model name (R17, R19).\n- The git calls all use `execFileSync` with an argument list, no shell, and a timeout of 10000 ms. Values from files reach git only after a pattern check, or after `--`.\n- I ran a probe with hostile `Uses:` items (`$(touch x)@abcdef12`, `--output=zz@abcdef12`). Result: `UNKNOWN`, no side effect.\n- The probe for problem 1 gave `NO-OWNER p.plan D1` and `NO-OWNER p.plan D2`, which is wrong (see the problem list).\n- The task key forms agree with `parsePlan` in `scripts/queue.mjs`. The `Part<N>.` prefix is the same, and so are `TASK_HEADING` and `PART_HEADING`.\n\nSecurity: not applicable (`Risk area: none`)\nQA: not yet — not applicable to this pass\nNot verified:\n- Mutants (ARC9) — I could not run them. `mktemp -d` and writes outside the worktree were denied in this session. Problem 2 comes from reading the code and the tests, not from a mutant run. The controller or the next Reviewer must run the mutants in a temporary copy.\n- That each new test failed against the old code (EXE2) — I did not see the final answer of the Executor.\n- `trace.mjs index` on a clone of `feat/0.2` — this is the QA run, not this pass.\n- The L3 report and the lab prototype — they are not in this clone. I did not compare the hash with the prototype. I checked the hash only against the text of section 4d.\n\nUser must look: no\nViolations: R3, ARC9"
+    },
+    {
+      "role": "fix",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 52,
+        "output": 16596,
+        "cache_read": 1336575,
+        "cache_write": 43147
+      },
+      "weighted_tokens": 83727,
+      "usd": 0.47231,
+      "cli_cost_usd": 0.4723095000000001,
+      "wall_s": 145.8,
+      "turns": 42,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 32852,
+      "final_text": "Status: done\nBranch / commit: task/0.3.0-W2 @ e536c6f \"fix(T5): a top-of-file Covers counts the Owns of all Parts; tests for dead, check run and ack with CRLF\"\n\nChanges:\n- `scripts/lib/trace.mjs` (`findings`, problema 1): um `Covers:` sem Part, no topo do arquivo, agora conta os `Owns:` de todas as Parts do arquivo. Um `Covers:` dentro de uma Part continua contando só os `Owns:` dessa Part.\n- `tests/trace.test.mjs`:\n  - Teste novo `a Covers line at the top of a plan with Parts counts the Owns of all Parts` (problema 1). Usa a entrada do veredito e espera que só o `D3` sem dono dê `NO-OWNER p.plan D3`. Um segundo plano, com `D1` e `D2` cobertos, não dá nenhum `NO-OWNER`.\n  - Teste novo `a dead task does not cite` (problema 2). Leva a tarefa a `dead` com 3 rejeições e confere que o `check` sai com 0, sem linha `journal#` e sem citers no `D2`. Antes da última rejeição, confere o `SUSPECT journal#…`.\n  - Teste novo `a check run does not cite` (problema 2). Um `dispatch --check` com hash velho não cita: só o dispatch de trabalho aparece em `citers`.\n  - Teste novo `ack keeps the \\r\\n of a plan file` (problema 3). Confere que o arquivo inteiro fica igual ao esperado depois do `ack`.\n  - `toReview` ganhou o parâmetro `attempt` e usa um `agentId` por tentativa, porque o teste `dead` precisa de 3 tentativas. Os outros testes não mudaram.\n\nTests failed first (contra o código antigo, com mutantes aplicados e revertidos):\n- `Covers line at the top`: com `owned = s.owns` (comportamento antigo), o teste falha com `+ 'NO-OWNER p.plan D1'`.\n- `dead task`: sem `|| t.state === 'dead'`, o teste falha.\n- `check run`: sem `e.check !== true`, o teste falha.\n- `ack keeps`: com `const cr = ''`, o teste falha.\n\nVerified:\n- `node --test tests/trace.test.mjs`: 23 testes, pass 23, fail 0.\n- `git diff` de `scripts/lib/trace.mjs`: só o bloco do `NO-OWNER` mudou, depois de restaurar todos os mutantes.\n- `node scripts/lint-rules.mjs`: rodou sem nenhuma saída de erro. Não consegui ler o código de saída, porque o shell bloqueou `echo $?`.\n- `git status`: limpo depois do commit.\n\nNot verified:\n- `trace.mjs index` em um clone de `feat/0.2`: é a rodada do QA.\n- Os mutantes só cobrem as quatro linhas do veredito. Não rodei uma bateria completa.\n\nFound outside the spec: none\nQuestions for the Architect: none"
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 40,
+        "output": 17676,
+        "cache_read": 1169896,
+        "cache_write": 59168
+      },
+      "weighted_tokens": 95572,
+      "usd": 0.5305,
+      "cli_cost_usd": 0.5305016,
+      "wall_s": 145,
+      "turns": 25,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 49164,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T5 — The block index, the keys, the citations and trace.mjs (D27)\nRejection count: 0 of 3\nProblems: none that block. One note that sends no fix round: `scripts/lib/trace.mjs:466` builds `planFiles` only from files that have task blocks. A `<feature>.plan.md` with a `Covers:` line and no task has no scope, so `NO-OWNER` does not fire for it. The spec says `NO-OWNER` names a covered ID that no `Owns:` line names. The effect is one missing warning. It does not change any exit code, and no S-scenario covers it. The Architect can decide whether it needs a scenario.\nEvidence:\n- `git diff --stat f699c2f..e536c6f`: 5 files, all inside `Files it may touch:` (`scripts/lib/trace.mjs`, `scripts/trace.mjs`, `tests/trace.test.mjs`, `tests/fixtures/trace/a.md`, `tests/fixtures/trace/lf.md`). No generated artifact.\n- `node --test tests/trace.test.mjs`: tests 23, pass 23, fail 0. All 12 tests the brief names pass, with 11 more. The output showed `fail 0`, and I did not record the process exit code separately.\n- `node scripts/lint-rules.mjs`: my run printed nothing. The controller reports exit 0. I did not record the exit code separately.\n- Static check against section 4d: each item below matches the code.\n  - Block heading, ID pattern, code fence and level 1–3 end (`trace.mjs:24-31,73-139`).\n  - Hash: the four tags are removed with their backticks, white space (also `\\r\\n`) collapses, 8 hex characters (`:60-63`).\n  - Keys: bare ID, `<stem>#<ID>` for an ID in two files, plan task with `Part<N>.` (`:156-160,235-247`). This agrees with `queue.mjs:123`.\n  - `DUPLICATE` and `DUPLICATE-FILE`.\n  - Citers: the last non-check `dispatch` of a task that is not `done` or `dead` (`:398-422`). The `Uses:` lines of plan tasks.\n  - Read commit: for a plan task, the oldest `git log -S` commit, checked against the block hash at that commit. For a dispatch, `baseCommit`, only when it is an ancestor of HEAD, else null.\n  - Legacy test: fails closed for no install commit, a blame error, an uncommitted line and a non-ancestor commit. The install commit itself gives `NO-USES` (`:355-384`).\n  - `NO-OWNER`: counts only covered IDs. A top-of-file `Covers:` counts the `Owns:` of all Parts.\n  - `ack`: unknown key, unknown citer and `not a plan task` (`:745-787`). It keeps `\\r\\n`, writes by temp file and rename, and rebuilds the index.\n  - Exit codes of the 4d table (`scripts/trace.mjs:54-89`). The R28 refusal is the same text as `scripts/queue.mjs:345`.\n  - `index.json` is written by temp file, `wx` and rename, with `generator` from `GENERATOR` (`:575-592`).\n  - Git: every call is `execFileSync` with an argument list, no shell, `timeout: 10000` (`:308-320`). Commit values are checked against a hex pattern before use. File values come after `--` or after `-S` and `-L` prefixes.\n  - Files: `O_NOFOLLOW`, a size cap, and a walk that follows no link.\n  - Terminal output: control characters are replaced.\n- Tests: assertions are anchored (`assert.deepEqual` on exact lines, exact `readCommit` values, exact file text after `ack`). The commits `0772b54` and `e536c6f` add the edge cases (install commit edge, orphan base commit, oldest read commit, dead task, check run, CRLF `ack`).\nSecurity: not applicable (`Risk area: none`)\nQA: not yet — not yet; the QA run of `trace.mjs index` on a mktemp clone of feat/0.2 is still to come\nNot verified:\n- Mutants: I did not run them. The sandbox denied `mktemp -d` and the temporary script, so the work was not applied in a copy. The brief has no `Mutants:` field. If the controller treats this task as `full`, run the 15 or so mutants before the final stage. The ones that matter most:\n  - install commit null returns LEGACY\n  - `sha === install` returns LEGACY\n  - `dead` removed from the state exclusion\n  - `e.check` filter removed\n  - last dispatch → first dispatch\n  - `--reverse` removed\n  - ancestor check removed\n  - `NOT_COMMITTED` removed\n  - `counts > 1` removed\n  - `>=` → `>` in the version compare\n  - `DUPLICATE-FILE` skip removed\n  - fence close\n  - `ack` `\\r`\n  From reading the tests, each has a matching test.\n- The `dispatch` event `uses` field: `queue dispatch` does not write it in this tree. `trace.mjs` reads `uses` as a list of strings, so the journal citer path is covered only by test fixtures. Which task writes the field was not checked.\n- The QA index run on feat/0.2 (counts of blocks and errors): QA does it.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2518,
+      "cache_read": 658,
+      "cache_write": 58539
+    },
+    "weighted_tokens": 42683,
+    "usd": 0.25941,
+    "cli_cost_usd": 0.2594058,
+    "wall_s": 19.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 59199,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, only allowed files change, and all 13 named tests are present and pass. Behavior matches the KEY on fences, hash, keys, journal citers, read commits, the R31 legacy test, ack, and the R28 refusal. Output text differs slightly in places the brief does not pin down: the index summary line comes first, the DUPLICATE line format, and the show citers layout.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 2,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/trace.test.mjs",
+        "exit": 0,
+        "tail": " code fence (127.792398ms)\n✔ hash ignores tags and white space (409.547909ms)\n✔ suspect link, then ack (514.391111ms)\n✔ unknown, ambiguous and qualified keys (131.18537ms)\n✔ moved ID and plan parts (148.165884ms)\n✔ no-owner only for covered IDs (123.416941ms)\n✔ show by ID and lost read commit (551.407332ms)\n✔ only the last attempt of an open task cites (1618.444702ms)\n✔ the base commit of a dispatch is the read commit only when it is in the history (639.403432ms)\n✔ legacy only before the install commit (396.495629ms)\n✔ a file with \\r\\n has the hash of the same file with \\n (14.032129ms)\n✔ two files with one stem give DUPLICATE-FILE (213.487437ms)\n✔ an ID twice in one file gives DUPLICATE and no block (115.537944ms)\n✔ ack refuses a journal citer with not a plan task (795.256492ms)\n✔ the register of 1,400 lines is indexed in under 1 s (13.87887ms)\n✔ a block ends at the next heading of level 1 to 3; an ID needs the ID pattern (0.431905ms)\n✔ no .guilda folder: refused, and nothing is written (364.03772ms)\n✔ check on a project with no findings prints one line and exits 0 (111.592158ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 6422.317788\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/trace.test.mjs",
+        "exit": 0,
+        "tail": "n ack (478.92224ms)\n✔ unknown, ambiguous and qualified keys (118.72669ms)\n✔ moved ID and plan parts (145.222609ms)\n✔ no-owner only for covered IDs (116.881068ms)\n✔ show by ID and lost read commit (578.569277ms)\n✔ only the last attempt of an open task cites (1701.142495ms)\n✔ the base commit of a dispatch is the read commit only when it is in the history (1000.203222ms)\n✔ the read commit of a plan task is the oldest commit that added the key and hash (51.775582ms)\n✔ legacy only before the install commit (561.089552ms)\n✔ a file with \\r\\n has the hash of the same file with \\n (13.485557ms)\n✔ two files with one stem give DUPLICATE-FILE (240.322155ms)\n✔ an ID twice in one file gives DUPLICATE and no block (116.240349ms)\n✔ ack refuses a journal citer with not a plan task (847.405469ms)\n✔ the register of 1,400 lines is indexed in under 1 s (14.377059ms)\n✔ a block ends at the next heading of level 1 to 3; an ID needs the ID pattern (0.350491ms)\n✔ no .guilda folder: refused, and nothing is written (389.814221ms)\n✔ check on a project with no findings prints one line and exits 0 (113.07184ms)\nℹ tests 19\nℹ suites 0\nℹ pass 19\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7177.261169\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/trace.test.mjs",
+        "exit": 0,
+        "tail": "overed IDs (114.580457ms)\n✔ show by ID and lost read commit (534.929894ms)\n✔ only the last attempt of an open task cites (1594.387708ms)\n✔ a dead task does not cite (1424.071021ms)\n✔ a check run does not cite (582.148472ms)\n✔ the base commit of a dispatch is the read commit only when it is in the history (935.87491ms)\n✔ the read commit of a plan task is the oldest commit that added the key and hash (48.708797ms)\n✔ legacy only before the install commit (520.053588ms)\n✔ a file with \\r\\n has the hash of the same file with \\n (13.539787ms)\n✔ ack keeps the \\r\\n of a plan file (145.583485ms)\n✔ two files with one stem give DUPLICATE-FILE (201.626834ms)\n✔ an ID twice in one file gives DUPLICATE and no block (98.770873ms)\n✔ ack refuses a journal citer with not a plan task (772.320367ms)\n✔ the register of 1,400 lines is indexed in under 1 s (12.227253ms)\n✔ a block ends at the next heading of level 1 to 3; an ID needs the ID pattern (0.408009ms)\n✔ no .guilda folder: refused, and nothing is written (356.431848ms)\n✔ check on a project with no findings prints one line and exits 0 (109.832208ms)\nℹ tests 23\nℹ suites 0\nℹ pass 23\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 9052.649496\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/trace.test.mjs",
+      "exit": 0,
+      "tail": "overed IDs (114.580457ms)\n✔ show by ID and lost read commit (534.929894ms)\n✔ only the last attempt of an open task cites (1594.387708ms)\n✔ a dead task does not cite (1424.071021ms)\n✔ a check run does not cite (582.148472ms)\n✔ the base commit of a dispatch is the read commit only when it is in the history (935.87491ms)\n✔ the read commit of a plan task is the oldest commit that added the key and hash (48.708797ms)\n✔ legacy only before the install commit (520.053588ms)\n✔ a file with \\r\\n has the hash of the same file with \\n (13.539787ms)\n✔ ack keeps the \\r\\n of a plan file (145.583485ms)\n✔ two files with one stem give DUPLICATE-FILE (201.626834ms)\n✔ an ID twice in one file gives DUPLICATE and no block (98.770873ms)\n✔ ack refuses a journal citer with not a plan task (772.320367ms)\n✔ the register of 1,400 lines is indexed in under 1 s (12.227253ms)\n✔ a block ends at the next heading of level 1 to 3; an ID needs the ID pattern (0.408009ms)\n✔ no .guilda folder: refused, and nothing is written (356.431848ms)\n✔ check on a project with no findings prints one line and exits 0 (109.832208ms)\nℹ tests 23\nℹ suites 0\nℹ pass 23\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 9052.649496\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "scripts/lib/trace.mjs",
+    "scripts/trace.mjs",
+    "tests/fixtures/trace/a.md",
+    "tests/fixtures/trace/lf.md",
+    "tests/trace.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0, only allowed files change, and all 13 named tests are present and pass. Behavior matches the KEY on fences, hash, keys, journal citers, read commits, the R31 legacy test, ack, and the R28 refusal. Output text differs slightly in places the brief does not pin down: the index summary line comes first, the DUPLICATE line format, and the show citers layout."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 880272,
+      "usd": 4.81554,
+      "wall_s": 1586.5
+    },
+    "judge": {
+      "weighted_tokens": 42683,
+      "usd": 0.25941,
+      "wall_s": 19.5
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "arm": "B1",
+  "case": "18-T33-review-r1",
+  "k": 2,
+  "task": "T33-review-r1",
+  "kind": "review",
+  "base": "6ec7d4a",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": null
+  },
+  "roles": [
+    {
+      "role": "review-case",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 3350,
+        "cache_read": 258868,
+        "cache_write": 17703
+      },
+      "weighted_tokens": 22235,
+      "usd": 0.13023,
+      "cli_cost_usd": 0.13023080000000004,
+      "wall_s": 29.2,
+      "turns": 11,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 25144,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T33 — Durable worktrees next to the repository\nRejection count: 0 of 3\nProblems: none. Uma observação sem rejeição: `skills/architect/SKILL.md` também mudou a linha de uso \"Brief file.\" (a sintaxe com `[--worktree <branch>]`), além da seção \"Worktrees\". Isso segue o contrato e não amplia o escopo.\nEvidence:\n- `node --test tests/architect-scripts.test.mjs`, exit 0 (o resumo mostra `fail 0`; não capturei o código de saída do pipe). Saída: 15 testes, 15 passam, 0 falham. Os 4 testes novos passam e os testes antigos de `task-start` continuam passando.\n- Diff `6ec7d4a..f88190d`: só os 3 arquivos permitidos (`SKILL.md`, `task-start`, `architect-scripts.test.mjs`). Não há artefato gerado, segredo nem caminho absoluto da máquina.\n- `task-start` lido linha a linha:\n  - Um `--worktree` ou `--part` mal formado sai com código 2 (uso).\n  - A pasta é `<pai do toplevel>/<basename>.worktrees/<BRANCH>`, com o toplevel resolvido por `pwd -P`.\n  - Uma pasta existente só é reaproveitada se for um worktree deste repositório e estiver na branch; senão sai com código 1, antes de `task-brief`, sem alterar nada.\n  - Se a pasta não existe, usa `git worktree add -b BRANCH ... HEAD` quando a branch não existe, e `git worktree add ... BRANCH` quando existe.\n  - Imprime `base:` com o HEAD do worktree e a terceira linha `worktree: <path>`. Sem `--worktree`, a saída é a de antes (duas linhas).\n  - Não há `rm`, `mv` nem `prune`.\n- A seção \"Worktrees\" tem 6 linhas de corpo (limite de 8). Ela diz onde ficam os worktrees, proíbe pasta temporária e descreve a reconstrução depois de um reinício, com `git worktree prune` como escolha do usuário ou do controlador.\nSecurity: not applicable\nQA: not yet — no QA report in this package; Pass 2 (`Stage: final`) depends on it.\nNot verified:\n- Os 4 testes novos falham na base `6ec7d4a` (EXE2): não consegui rodar, porque o sandbox bloqueou a criação de uma pasta temporária para a base. Pelo código, a base sai com código 2 diante de `--worktree`, então os 3 testes de `--worktree` falham. O teste \"without --worktree\" é uma guarda de regressão e passa na base. Peço que o controlador confira a saída de falha no relatório do Executor.\n- A execução manual num repositório `mktemp` (critério de aceite): não consegui rodar pelo mesmo bloqueio. Os testes cobrem o mesmo caminho: criação ao lado do repositório e a linha `worktree:`.\n- Mutantes: o brief não tem o campo `Mutants:` e a tarefa é journeyman, então não se aplicam.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 79,
+      "cache_read": 658,
+      "cache_write": 5749
+    },
+    "weighted_tokens": 3692,
+    "usd": 0.02386,
+    "cli_cost_usd": 0.0238558,
+    "wall_s": 2.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 6409,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The KEY rejects T33 as REJECTED-SMALL because the tests left worktree folders in a shared temp folder; the RUN approves T33 with no findings and misses that defect.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [],
+  "checks_final": [],
+  "diff_files": [],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The KEY rejects T33 as REJECTED-SMALL because the tests left worktree folders in a shared temp folder; the RUN approves T33 with no findings and misses that defect."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 22235,
+      "usd": 0.13023,
+      "wall_s": 29.2
+    },
+    "judge": {
+      "weighted_tokens": 3692,
+      "usd": 0.02386,
+      "wall_s": 2.5
+    }
+  }
+}

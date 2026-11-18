@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "The RUN meets the contract: path layout, reuse, create (new or existing branch), exit 1 with no changes on a foreign folder, the third `worktree:` line, and unchanged output without the flag. It changes only the three allowed files, adds the 6-line Worktrees section, has the four named tests with repos nested inside their own temp folder (the KEY's fix), and the check exits 0.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 914,
+      "cache_read": 658,
+      "cache_write": 14418
+    },
+    "weighted_tokens": 11398,
+    "usd": 0.06688,
+    "cli_cost_usd": 0.0668818,
+    "wall_s": 9.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 15078,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN meets the contract: path layout, reuse, create (new or existing branch), exit 1 with no changes on a foreign folder, the third `worktree:` line, and unchanged output without the flag. It changes only the three allowed files, adds the 6-line Worktrees section, has the four named tests with repos nested inside their own temp folder (the KEY's fix), and the check exits 0.\"}"
+  }
+}

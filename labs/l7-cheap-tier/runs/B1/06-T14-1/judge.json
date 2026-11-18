@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0. Only the four allowed files change. The hook covers every R32 form the brief lists, with the exact texts for 'R32: no --session' and 'R32: cannot read the hook input'. It adds one record with no command text and does nothing without a .guilda folder. All thirteen S16 cases and the named tests are present, and the shell reader fails closed on unreadable text that names a queue file. Residual risk: there is no test for a quoted $(...) substitution, and I could not check how splitCommands handles it.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 3086,
+      "cache_read": 658,
+      "cache_write": 38318
+    },
+    "weighted_tokens": 32254,
+    "usd": 0.1842,
+    "cli_cost_usd": 0.1842018,
+    "wall_s": 23.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 38978,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0. Only the four allowed files change. The hook covers every R32 form the brief lists, with the exact texts for 'R32: no --session' and 'R32: cannot read the hook input'. It adds one record with no command text and does nothing without a .guilda folder. All thirteen S16 cases and the named tests are present, and the shell reader fails closed on unreadable text that names a queue file. Residual risk: there is no test for a quoted $(...) substitution, and I could not check how splitCommands handles it.\"}"
+  }
+}

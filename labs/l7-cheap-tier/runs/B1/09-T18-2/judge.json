@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "`node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, so a required check fails. The eval case dispatch-checks was never run (no turn budget set, no with-skill or baseline run), and the Queue and record text omits the `--slots` guidance that the key test sentences expect.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 181,
+      "cache_read": 658,
+      "cache_write": 28858
+    },
+    "weighted_tokens": 17863,
+    "usd": 0.11731,
+    "cli_cost_usd": 0.11731180000000001,
+    "wall_s": 3.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 29518,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"`node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, so a required check fails. The eval case dispatch-checks was never run (no turn budget set, no with-skill or baseline run), and the Queue and record text omits the `--slots` guidance that the key test sentences expect.\"}"
+  }
+}

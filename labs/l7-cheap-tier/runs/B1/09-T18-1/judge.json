@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "`node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, so not every check passes. The RUN also has no eval run, and it lacks the prices-file form and the `--session/--analyzer` options of cost.mjs that the KEY text carries.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 195,
+      "cache_read": 658,
+      "cache_write": 27446
+    },
+    "weighted_tokens": 17058,
+    "usd": 0.1118,
+    "cli_cost_usd": 0.11180380000000001,
+    "wall_s": 3.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 28106,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"`node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, so not every check passes. The RUN also has no eval run, and it lacks the prices-file form and the `--session/--analyzer` options of cost.mjs that the KEY text carries.\"}"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN approves T2 and T24 where the KEY rejects them (T2: a run with exit 0 after a limit status must end done; T24: AEX1 text should be law). For T13 it rejects with a different defect (agent handle vs. the ban on the word 'handle' flagging every verb, and the R17 folders), and as REJECTED-SMALL instead of REJECTED-LARGE.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 148,
+      "cache_read": 658,
+      "cache_write": 15092
+    },
+    "weighted_tokens": 9504,
+    "usd": 0.06192,
+    "cli_cost_usd": 0.061917799999999995,
+    "wall_s": 2.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 15752,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN approves T2 and T24 where the KEY rejects them (T2: a run with exit 0 after a limit status must end done; T24: AEX1 text should be law). For T13 it rejects with a different defect (agent handle vs. the ban on the word 'handle' flagging every verb, and the R17 folders), and as REJECTED-SMALL instead of REJECTED-LARGE.\"}"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0, only allowed files change, and all named tests are present. The four name forms give identical eight-line output, and an unknown name exits 1 with 'status: no agent <name>'. Multiple attempts give one block each. The no-agent-event, no-copy and no-git cases are handled, and the T7 hook join test is included. The RUN differs from the KEY on a few details the brief does not pin down: it prints 'base commit unknown' where the KEY prints 'none', and it gives older attempts their own state.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2051,
+      "cache_read": 658,
+      "cache_write": 30186
+    },
+    "weighted_tokens": 24270,
+    "usd": 0.14132,
+    "cli_cost_usd": 0.1413238,
+    "wall_s": 16.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30846,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, only allowed files change, and all named tests are present. The four name forms give identical eight-line output, and an unknown name exits 1 with 'status: no agent <name>'. Multiple attempts give one block each. The no-agent-event, no-copy and no-git cases are handled, and the T7 hook join test is included. The RUN differs from the KEY on a few details the brief does not pin down: it prints 'base commit unknown' where the KEY prints 'none', and it gives older attempts their own state.\"}"
+  }
+}

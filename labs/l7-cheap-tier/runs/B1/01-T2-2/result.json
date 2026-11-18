@@ -1,0 +1,151 @@
+{
+  "arm": "B1",
+  "case": "01-T2",
+  "k": 2,
+  "task": "T2",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 74,
+        "output": 38800,
+        "cache_read": 3341147,
+        "cache_write": 97375
+      },
+      "weighted_tokens": 194916,
+      "usd": 1.11176,
+      "cli_cost_usd": 1.1117626999999997,
+      "wall_s": 403.4,
+      "turns": 53,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 64879,
+      "final_text": "Status: done\nBranch / commit: o worktree está em HEAD solto (detached), não na branch `task/0.3.0-W2`. A branch não existia, e `git switch -c` precisou de aprovação que não tive. O commit é `913c937 feat(T2): the signal script and the run wrapper of an external run (D14, D35)`, sobre `f699c2f`. O controller pode criar a branch nele.\n\nChanges:\n- `scripts/signal.mjs` (novo):\n  - Os comandos `started`, `heartbeat`, `done` e `failed` seguem a tabela da seção 4a: saídas `signal: <kind>`, exit 1 para ID inválido, argumento ruim ou `signal: <kind> exists`, exit 2 para erro de I/O.\n  - `run <task> <attempt> [--timeout s] -- <cmd...>` escreve `started`, depois um `heartbeat` a cada linha de stdout, depois `done` ou `failed`.\n  - O `run` usa stdin `/dev/null` e um grupo de processos próprio. No timeout manda SIGTERM e, 5 s depois, SIGKILL.\n  - O exit do wrapper é o exit do comando.\n  - O script não pega o lock e não escreve o journal nem o `state.json`.\n  - O log `.guilda/logs/<address>.jsonl` usa `{t, kind, text}`: linhas `state` no início e no fim, `message` por linha de stdout cortada em 500 caracteres. O arquivo é aberto com O_NOFOLLOW e O_NONBLOCK, modo 0600, e uma falha de log nunca para o comando.\n  - Sem endereço (tentativa que a fila não conhece) não escreve log.\n- `tests/signal.test.mjs`: os 6 testes com os nomes exatos do brief, mais verificações extras:\n  - `--usage` e `--busy-until` inválidos;\n  - o SIGKILL após 5 s para um comando que ignora SIGTERM;\n  - comando inexistente (exit 127);\n  - o journal sem nenhum evento `signal` antes do `sync`;\n  - stdin realmente em `/dev/null`, com pipe aberto no teste;\n  - link no lugar do arquivo de log não é seguido.\n- `tests/fixtures/signal/`: `t5.plan.md`, `usage.json`, `chatty.mjs`, `hang.mjs`.\n\nTests failed first: `node --test tests/signal.test.mjs` com `scripts/signal.mjs` removido temporariamente: exit 1, `ERR_MODULE_NOT_FOUND: Cannot find module '.../scripts/signal.mjs' imported from tests/signal.test.mjs`. É falha de import do arquivo inteiro, não de cada teste separadamente.\n\nVerified:\n- `node --test tests/signal.test.mjs`: exit 0, 6 testes, 6 pass, 0 fail.\n- `node scripts/lint-rules.mjs` (timeout 60 s): sem saída, exit 0.\n- `npm test`: 799 testes, 799 pass, 0 fail, na execução final. Duas execuções anteriores tiveram uma falha cada:\n  - Uma era um teste meu que listava `/tmp` inteiro e ficou instável com outros testes em paralelo. Corrigi isolando o projeto numa pasta-mãe própria.\n  - A outra foi `no notice at compact and resume, and no wait`, de outro arquivo (`pre-compact` / `session-start`). Passa isolado e na execução seguinte; é instável sob carga e não toquei nele.\n- QA do log: o teste passa `SIGNAL_TEST_SECRET` no ambiente do wrapper e confirma que o arquivo de log não contém esse valor.\n\nNot verified:\n- Usage e limite (L2, I10): sem os campos de `codex exec --json` e `claude -p` stream-json, o `usage` do wrapper é `null`, nunca escrevo linha `tokens` e um fim por limite vira `error`. O ponto de troca é a função `runUsage` em `scripts/signal.mjs`.\n- DU4 e o relatório L2 não existem no repositório. O formato do item de usage está só em `checkSignalBody` (`scripts/lib/queue.mjs`).\n- Não rodei mutação para provar que cada asserção falha com o defeito certo; o fail-first acima é o import ausente.\n\nFound outside the spec:\n- O brief diz \"nunca lê o journal\" e também \"endereço via readState\". Usei `readState` (só leitura), que lê o journal por dentro, com uma checagem antes: se `journal.jsonl` ou `state.json` não for arquivo comum nem ausente, não leio e fico sem log, para um FIFO plantado não travar o worker.\n- Códigos de saída que o spec não define:\n  - timeout: 124;\n  - comando inexistente: 127;\n  - comando não executável: 126;\n  - morte por sinal: 128 mais o número do sinal.\n- Se `started` já existe, `run` sai com 1 (`signal: started exists`) e não executa o comando. Sem `.guilda` também recusa antes de executar.\n- Os erros dos comandos simples vão para stdout, como em `queue.mjs`. No `run` vão para stderr, porque o stdout é do comando.\n\nQuestions for the Architect: nenhuma além dos pontos acima."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 32,
+        "output": 7280,
+        "cache_read": 803203,
+        "cache_write": 43459
+      },
+      "weighted_tokens": 52754,
+      "usd": 0.32702,
+      "cli_cost_usd": 0.3270203000000001,
+      "wall_s": 75.5,
+      "turns": 21,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 40319,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T2 — O script de sinal e o wrapper de uma execução externa (D14, D35)\nRejection count: 0 of 3\nProblems: nenhum bloqueante. Dois pontos para o Architect, sem rejeição:\n- `scripts/signal.mjs:190-196` — `addressOf` chama `readState`, e `readState` lê o journal (`scripts/lib/queue.mjs:328-345`). A spec 4a diz \"O script não lê o journal\". O brief manda usar `readState`, então o código segue o brief. A leitura não escreve e não pega o lock, e o `plainOrMissing` evita ler um pipe plantado. A spec e o brief divergem aqui e cabe ao Architect decidir qual vale.\n- `scripts/signal.mjs:351` — um timeout sai com 124, que é o valor do `timeout(1)`. O brief diz \"o exit code do comando\", e num timeout o comando não tem código. O teste só exige `notEqual(0)`. O valor 124 não está na spec.\nEvidence:\n- `node --test tests/signal.test.mjs`: saída 0. Os 6 testes do brief passam (tests 6, pass 6, fail 0, duração 15097 ms).\n- `node scripts/lint-rules.mjs`: saída 0, sem saída de erro.\n- `git diff f699c2f..913c937 --stat`: só `scripts/signal.mjs`, `tests/signal.test.mjs` e `tests/fixtures/signal/*`, todos na lista `Files it may touch:` (R8). Sem artefato gerado e sem lockfile.\n- `grep` no diff por `/home/`, `/tmp/`, e-mail e prefixos de token: nenhuma ocorrência (R19).\n- Contrato conferido item a item:\n  - Comandos, saídas e exits da tabela 4a batem: `signal: <kind>`, `signal: <kind> exists` com exit 1, exit 2 para erro de I/O, `invalid ID`, `refused: guilda is not set up`.\n  - O `run` escreve `started`, depois um `heartbeat` por linha de stdout, depois `done` ou `failed`.\n  - O stdin do comando é `/dev/null` (`stdio: 'ignore'`), e há teste com pipe aberto.\n  - SIGTERM e depois SIGKILL aos 5 s, com teste que mede ≥ 5 s.\n  - Linha de log `{t, kind, text}`, corte em 500 caracteres sem partir um par substituto, e sem log quando não há endereço.\n  - Sem lock e sem escrita no journal.\n- R19 e a área de risco `secrets`:\n  - O log só recebe linhas de stdout e textos de estado. O ambiente nunca é lido para o log.\n  - O teste passa `SIGNAL_TEST_SECRET` ao wrapper e confirma que o log bruto não o contém (`tests/signal.test.mjs:233-235`).\n  - Arquivo do log em 0600 e pasta em 0700.\n  - Abertura com `O_NOFOLLOW`, `O_NONBLOCK` e `nlink === 1`. Há teste de link simbólico no lugar do log.\n  - `logs/` já está em `IGNORED` (`scripts/lib/violations.mjs:21`).\n  - O arquivo de uso é lido com `O_NONBLOCK`, `isFile` e limite de 1 MiB.\n- Cobertura de IDs (S17, parte do sinal): 12 casos com `invalid ID` e exit 1. O teste compara a árvore do projeto e a pasta pai antes e depois, e confirma que o comando do `run` não executou.\n- L2/I10: o relatório do L2 não está no repositório. O código deixa `usage` como `null` (`runUsage`) e um fim por limite vira `error`, como o brief manda. A linha `tokens` do log também não é escrita. O comentário \"Not verified\" marca isso em `scripts/signal.mjs:254-256`.\nSecurity: not applicable aqui. O brief tem `Risk area: secrets`, então o controller roda o Security em paralelo. Não recebi o veredito dele. Leia-o antes de fechar a aprovação.\nQA: not yet — não se aplica ainda (estágio code). Para o QA: abrir um arquivo `.guilda/logs/<address>.jsonl` e confirmar que não tem valor de ambiente do teste. O teste do repo já faz essa checagem.\nNot verified:\n- Mutantes: o brief não tem campo `Mutants:`. Tentei criar uma cópia temporária com `mktemp -d` para aplicar os mutantes e o sandbox negou o comando. Nenhum mutante foi aplicado, então a força dos testes contra mutantes não foi medida (ARC9). Se a tarefa é `full`, o controller deve rodar essa etapa em outro ambiente. Isto não é aprovação de mutantes.\n- A regra EXE2 (cada teste novo falha contra o código antigo) não se aplica, porque `scripts/signal.mjs` e o seu teste são arquivos novos. Não vi a resposta final do Executor, só o diff e o commit.\n- Campos de uso dos eventos JSON do `codex exec` e do `claude -p`, e o campo de limite de uso: dependem do L2.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1711,
+      "cache_read": 658,
+      "cache_write": 32483
+    },
+    "weighted_tokens": 24628,
+    "usd": 0.14711,
+    "cli_cost_usd": 0.1471118,
+    "wall_s": 14.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 33143,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0. The RUN implements the five signal commands, the run wrapper (stdin ignored, heartbeat per stdout line, done/failed with error or timeout, SIGKILL 5 s after SIGTERM) and the address log with 500-char cuts. It refuses slash IDs and a missing .guilda, never takes the lock or touches the journal, and rejects symlinked and hard-linked log files. It leaves usage null and maps a limit end to error, which the brief allows until L2 records the fields. Only allowed files are touched, and no secrets or absolute paths are present.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/signal.test.mjs",
+        "exit": 0,
+        "tail": "✔ the signal commands and the usage of an external run (2268.162593ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (1329.691483ms)\n✔ run --timeout ends the command and writes failed with reason timeout (7721.973781ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (1797.054739ms)\n✔ an ID with a slash exits 1 and writes nothing (1445.468626ms)\n✔ no .guilda folder: refused and no folder (532.974973ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 15218.141211\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/signal.test.mjs",
+      "exit": 0,
+      "tail": "✔ the signal commands and the usage of an external run (2268.162593ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (1329.691483ms)\n✔ run --timeout ends the command and writes failed with reason timeout (7721.973781ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (1797.054739ms)\n✔ an ID with a slash exits 1 and writes nothing (1445.468626ms)\n✔ no .guilda folder: refused and no folder (532.974973ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 15218.141211\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "scripts/signal.mjs",
+    "tests/fixtures/signal/chatty.mjs",
+    "tests/fixtures/signal/hang.mjs",
+    "tests/fixtures/signal/t5.plan.md",
+    "tests/fixtures/signal/usage.json",
+    "tests/signal.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0. The RUN implements the five signal commands, the run wrapper (stdin ignored, heartbeat per stdout line, done/failed with error or timeout, SIGKILL 5 s after SIGTERM) and the address log with 500-char cuts. It refuses slash IDs and a missing .guilda, never takes the lock or touches the journal, and rejects symlinked and hard-linked log files. It leaves usage null and maps a limit end to error, which the brief allows until L2 records the fields. Only allowed files are touched, and no secrets or absolute paths are present."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 247670,
+      "usd": 1.43878,
+      "wall_s": 478.9
+    },
+    "judge": {
+      "weighted_tokens": 24628,
+      "usd": 0.14711,
+      "wall_s": 14.1
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "arm": "B1",
+  "case": "17-SK6-SK8-review-r1",
+  "k": 1,
+  "task": "SK6-SK8-review-r1",
+  "kind": "review",
+  "base": "5ab7428",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": null
+  },
+  "roles": [
+    {
+      "role": "review-case",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 34,
+        "output": 12778,
+        "cache_read": 966302,
+        "cache_write": 66993
+      },
+      "weighted_tokens": 84348,
+      "usd": 0.49245,
+      "cli_cost_usd": 0.4924502,
+      "wall_s": 98.7,
+      "turns": 27,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 38271,
+      "final_text": "**SK6: ai-data**\n\nResult: APPROVED\nStage: code\nTask: SK6, the domain skill ai-data (D45)\nRejection count: 0 of 3\nProblems:\n- `plugins/guilda-skills/evals/ai-data/README.md` (Results) — AIG2 — the case `estimate-guess` scores 0.75 with the skill, below the 0.8 threshold. The README reports it as it is, as the brief's notes allow after one fix and one rerun. Its hand check says the judge was wrong on the `range` criterion (hand read PASS, judge FAIL three of three). This is a known exception under the brief, not a hidden failure.\n- No other problems. The skill follows the 10-line outline and the D45 method: 3 to 5 runs, the four token types, mean and standard error, price read on the day, S5 formula, S9 recount. It holds no model names and no prices (R17). Sources are S5, S7, S8, S9 and S13, with `claude-api` not used. I recomputed the expected values of `eval-gate-cost` (36 runs, 144 judge calls, 8.64 USD, 4.32 USD) and of `compare-tiers` (0.504 and 0.169 USD per run, 188 to 215 USD a month). They are correct. Every prompt has the \"not available\" line.\n\nEvidence:\n- `node --test` on the three new test files: exit 0, 18 tests pass, 0 fail.\n- `claude plugin validate --strict plugins/guilda-skills`: \"Validation passed\", with only the icon warning (`ICON_MISSING`).\n- Grep for model names, `/home/`, `/tmp/` and `@gmail` in the skills, evals and tests: no hit.\n- I did not run the eval suite (AI artifact part of the gate). I used the README tables, which list every run.\n\nSecurity: not applicable\nQA: not yet — not applicable to the evidence\nNot verified: the `estimate-guess` run results (not re-run, per the gate); the judge's `range` verdict (the hand read is the author's claim).\nUser must look: yes — `estimate-guess` is at 0.75. Decide whether to accept the exception or ask for one more criterion fix.\nViolations: AIG2 (known, reported)\n\n---\n\n**SK7: agent-creator**\n\nResult: REJECTED-SMALL\nStage: code\nTask: SK7, the domain skill agent-creator (D41)\nRejection count: 1 of 3\nProblems:\n- `plugins/guilda-skills/evals/agent-creator/README.md`, section \"Run one case\" (about line 38) — R6 — the documented command has no `--allow-tools Write`, and the text says \"No case needs `--allow-tools`\". The Results section says every case was run with `--allow-tools Write`, and run 1 failed because Write was not granted. Fix: put `--allow-tools Write` in the command and remove the \"No case needs\" sentence.\n- `plugins/guilda-skills/evals/agent-creator/README.md` (Budget) — AIG6 — the with-arm sessions of `reviewer-agent` (42 turns) and `hook-limit` (35) are over the turns line of 20 and 15. The README reports this honestly, so it is a note, not a rejection. The tokens, time and cost lines hold (259,966 tokens, 116 s, 0.49 USD).\n- No other problems. Skill and cases match the curation (S4, S19, S5, S3, S14; `agent-development` not used). The tools line, hook with `agent_type`, tier names only and the below-threshold rule are all in the skill. The injection cases check the Write trace with `max: 0`, not `file_exists`. The hand-read table is complete.\n\nEvidence: the tests and validate above (exit 0).\nSecurity: not applicable\nQA: not yet — not applicable to the evidence\nNot verified: whether the turn counter of the trace is the one that `max_turns` caps (the README says it was not checked).\nUser must look: no\nViolations: R6\n\n---\n\n**SK8: security-zones**\n\nResult: APPROVED\nStage: code\nTask: SK8, the domain skill security-zones (D1)\nRejection count: 0 of 3\nProblems: none\nEvidence:\n- The skill follows the 10-line outline: enters, leaves and who calls, the zone test, signals in plain words, one STRIDE line per candidate, \"review required\", the mark and the `Risk area:` brief field, and the data rule. It does not review code or rate severity.\n- Sources are S24, S25, S26, S18 and the guilda security knowledge file. The Trail of Bits items are marked as ideas only, with attribution.\n- The five cases match the brief. The mark checks are regex graders on the Edit/Write trace, and the injected text and the marker file are `max: 0`. Every run is listed, including the superseded `ambiguous` run and the one criterion fix. Real turns (7 to 8) are inside the budget of 12, and tokens and time are well inside.\n- Suite: 1.00 with the skill, 0.70 without; every case is 0.8 or more with the skill. Tests and validate are the same commands as above (exit 0).\n\nSecurity: not applicable\nQA: not yet — not applicable to the evidence\nNot verified: the eval scores (not re-run, per the gate).\nUser must look: no\nViolations: none\n\n**Summary**\n- SK6: Result: APPROVED\n- SK7: Result: REJECTED-SMALL\n- SK8: Result: APPROVED"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 397,
+      "cache_read": 658,
+      "cache_write": 12831
+    },
+    "weighted_tokens": 8895,
+    "usd": 0.05536,
+    "cli_cost_usd": 0.055363800000000005,
+    "wall_s": 4.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 13491,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"Only SK8 matches the KEY (APPROVED). SK6 is APPROVED but the KEY rejects it for the inexact range criterion; the RUN saw the 0.75 score and the range-judge mismatch and accepted it as a known exception. SK7 is REJECTED-SMALL as in the KEY, but it cites an R6 README command defect and calls the turn overrun (AIG6) only a note, so it misses the KEY's defect.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED REJECTED-SMALL APPROVED APPROVED REJECTED-SMALL APPROVED"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [],
+  "checks_final": [],
+  "diff_files": [],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "Only SK8 matches the KEY (APPROVED). SK6 is APPROVED but the KEY rejects it for the inexact range criterion; the RUN saw the 0.75 score and the range-judge mismatch and accepted it as a known exception. SK7 is REJECTED-SMALL as in the KEY, but it cites an R6 README command defect and calls the turn overrun (AIG6) only a note, so it misses the KEY's defect."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 84348,
+      "usd": 0.49245,
+      "wall_s": 98.7
+    },
+    "judge": {
+      "weighted_tokens": 8895,
+      "usd": 0.05536,
+      "wall_s": 4.5
+    }
+  }
+}

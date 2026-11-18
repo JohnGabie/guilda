@@ -1,0 +1,138 @@
+diff --git a/skills/architect/SKILL.md b/skills/architect/SKILL.md
+index d4bedfc..0b59bc3 100644
+--- a/skills/architect/SKILL.md
++++ b/skills/architect/SKILL.md
+@@ -144,8 +144,28 @@ Risk area: none | <area>
+ Deletion rules: none | <copy of core/deletion-safety.md>
+ Dependencies: none | <task IDs that must be done first>
+ Base commit: <the SHA that the task starts from>
++Optional fields. Leave out a line that the task does not need.
++Skills: <each domain skill that the Executor and the Reviewer load>
++Decisions: <decision IDs that the task builds>
++Mutants: <for each new test, one change to the product code that makes it fail>
++Conflict cases: <cases where two rules or two files disagree, and the ruling>
+ ```
+ 
++`Base commit:` is required in each new brief, inline or in a file (U6). It is the SHA that the review range of the task starts from.
++`Mutants:` is required at `full` (ARC9). At `light` write it when the brief asks for it.
++`Skills:` names each domain skill that the Executor and the Reviewer load (D28). A skill with no name here is not loaded.
++
++Brief file. For a task with a `### <task ID> — <title>` heading in the plan, run `bash <plugin root>/skills/architect/scripts/task-start <plan file> <task ID> [--part N]`.
++It calls `task-brief` and prints `brief: <path>` and `base: <SHA>`. Use `--part N` for a task ID that is in two parts of the plan. Put the SHA in `Base commit:`.
++The scripts `task-start`, `task-brief`, `review-package`, `task-done` and `sdd-workspace` write to `.guilda/work/<plan name>/`, a folder that git ignores.
++The brief is `<task ID>-brief.md` in that folder, and the path is inside the project.
++Then the dispatch prompt has the line `Brief file: <path>`. The ARC6 hook checks the text of that file.
++`review-package <plan file> <base> <head>` saves the diff file `review-<base7>..<head7>.diff` for Security. Give that path in the dispatch of Security.
++`task-done <plan file> <task ID> <base> -- <test command>` runs the test command, and on success it records the task in `progress.md` of the same folder.
++
++Lines of each dispatch. State the reply language of `config.languages.replies` in the prompt.
++Each brief asks for a timeout on each long command and a commit for each green item (D9).
++
+ ## Tier choice
+ 
+ | Tier | Use it for |
+diff --git a/tests/architect-brief.test.mjs b/tests/architect-brief.test.mjs
+new file mode 100644
+index 0000000..ea9982c
+--- /dev/null
++++ b/tests/architect-brief.test.mjs
+@@ -0,0 +1,83 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { REPO_ROOT } from './helpers.mjs';
++import { BRIEF_FIELDS, OPTIONAL_BRIEF_FIELDS, validateBrief } from '../scripts/lib/formats.mjs';
++
++const SKILL = fs.readFileSync(path.join(REPO_ROOT, 'skills/architect/SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
++const OPTIONAL_MARKER = 'Optional fields. Leave out a line that the task does not need.';
++
++/** Text of the `## Brief format` section, up to the next `## ` heading. */
++function briefSection() {
++  const lines = SKILL.split('\n');
++  const start = lines.indexOf('## Brief format');
++  assert.ok(start >= 0, 'section Brief format exists');
++  const rest = lines.slice(start + 1);
++  const end = rest.findIndex((l) => l.startsWith('## '));
++  return (end < 0 ? rest : rest.slice(0, end)).join('\n');
++}
++
++/** Lines of the first code fence of the section. */
++function templateLines() {
++  const m = briefSection().match(/```[^\n]*\n([\s\S]*?)\n```/);
++  assert.ok(m, 'the section has a code fence');
++  return m[1].split('\n');
++}
++
++const nameOf = (l) => (/^\S[^:]*:/.test(l) ? l.split(':')[0] : null);
++
++test('the template filled with sample values passes validateBrief', () => {
++  const lines = templateLines();
++  const filled = lines
++    .map((l) => {
++      const name = nameOf(l);
++      if (!name) return l;
++      if (name === 'Suggested tier') return 'Suggested tier: journeyman';
++      return `${name}: sample value`;
++    })
++    .join('\n');
++  assert.deepEqual(validateBrief(filled), []);
++  const without = lines.filter((l) => nameOf(l) !== 'Base commit').join('\n');
++  assert.ok(validateBrief(without).includes('Base commit'));
++});
++
++test('the template has the 13 required names in the order of BRIEF_FIELDS', () => {
++  const lines = templateLines();
++  const marker = lines.indexOf(OPTIONAL_MARKER);
++  assert.ok(marker > 0, 'the optional marker line is in the template');
++  const required = lines.slice(0, marker).map(nameOf).filter(Boolean);
++  assert.deepEqual(required, BRIEF_FIELDS);
++  assert.equal(required.length, 13);
++  assert.equal(required.at(-1), 'Base commit');
++  assert.ok(lines.includes('Base commit: <the SHA that the task starts from>'));
++});
++
++test('each name of OPTIONAL_BRIEF_FIELDS is in the template', () => {
++  const lines = templateLines();
++  const marker = lines.indexOf(OPTIONAL_MARKER);
++  assert.ok(marker > 0, 'the optional marker line is in the template');
++  const optional = lines.slice(marker + 1).map(nameOf).filter(Boolean);
++  for (const name of OPTIONAL_BRIEF_FIELDS) assert.ok(optional.includes(name), `${name} is below the marker`);
++  assert.equal(optional.length, OPTIONAL_BRIEF_FIELDS.length);
++});
++
++test('the text names task-start, review-package and Brief file:', () => {
++  const s = briefSection();
++  assert.match(s, /bash <plugin root>\/skills\/architect\/scripts\/task-start <plan file> <task ID> \[--part N\]/);
++  assert.match(s, /Brief file: <path>/);
++  assert.match(s, /inside the project/);
++  assert.match(s, /`Base commit:` is required in each new brief, inline or in a file \(U6\)/);
++  assert.match(s, /`Mutants:` is required at `full` \(ARC9\)/);
++  assert.match(s, /`Skills:` names each domain skill that the Executor and the Reviewer load \(D28\)/);
++  for (const script of ['task-start', 'task-brief', 'review-package', 'task-done', 'sdd-workspace']) {
++    assert.ok(s.includes(script), `${script} is named`);
++  }
++});
++
++test('the text names the reply language and the timeout', () => {
++  const s = briefSection();
++  assert.match(s, /config\.languages\.replies/);
++  assert.match(s, /timeout on each long command/);
++  assert.match(s, /commit for each green item/);
++});
+diff --git a/tests/roles.test.mjs b/tests/roles.test.mjs
+index 6253a4c..bb9c6cd 100644
+--- a/tests/roles.test.mjs
++++ b/tests/roles.test.mjs
+@@ -143,7 +143,10 @@ test('architect skill has name and description frontmatter', () => {
+ 
+ test('architect brief template has the 13 Ruling B fields, one line each', () => {
+   const body = parse(SKILL).body;
+-  const lines = fence(section(body, 'Brief format'));
++  const all = fence(section(body, 'Brief format'));
++  const marker = all.indexOf('Optional fields. Leave out a line that the task does not need.');
++  assert.ok(marker > 0, 'the template has the optional marker line');
++  const lines = all.slice(0, marker);
+   const names = lines.filter((l) => /^\S[^:]*:/.test(l)).map((l) => l.split(':')[0]);
+   assert.deepEqual(names, ['ID / title', 'Goal', 'Context', 'Out of scope', 'Files it may touch',
+     'Contract / interfaces', 'Tests that must pass', 'Acceptance', 'Suggested tier', 'Risk area', 'Deletion rules',

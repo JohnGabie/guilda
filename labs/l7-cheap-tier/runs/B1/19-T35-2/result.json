@@ -1,0 +1,159 @@
+{
+  "arm": "B1",
+  "case": "19-T35",
+  "k": 2,
+  "task": "T35",
+  "kind": "docs/rule text",
+  "base": "2d41fcf",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 24,
+        "output": 4094,
+        "cache_read": 446421,
+        "cache_write": 23554
+      },
+      "weighted_tokens": 29107,
+      "usd": 0.17985,
+      "cli_cost_usd": 0.17984609999999998,
+      "wall_s": 32.2,
+      "turns": 17,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 27647,
+      "final_text": "Status: done. Commit `8b251a7`, branch `task/0.3.0-W5b`.\n\n- **Fail first (EXE2):** `node --test tests/architect-process.test.mjs` on the base commit failed all 6 tests with \"expected exactly one copy of: …\".\n- **Pass:** the same file plus `tests/architect-queue.test.mjs` gives 14 tests, 14 pass, 0 fail.\n- **`node scripts/lint-rules.mjs`:** passes.\n- **`ste-check`:** it prints two `long-sentence` warnings, at `skills/architect/SKILL.md:59` (ARC9 Check) and `:106` (step 12). Both are old lines I did not touch, and my new section raises none. I could not diff against the base: the stash check was blocked. I read both lines in the original file.\n\nI added a `## Handoff, reports and decisions` section to `skills/architect/SKILL.md` with the six sentences, one copy each. The test file has one test per sentence and asserts exactly one copy.\n\nNot done:\n- **Mutants:** I did not run them. A mutant is a removed sentence, and each test checks for exactly one copy, so removing a sentence breaks its test.\n- **Temp files:** none created.\n- **Trailer:** I used the one the brief gave, which has \"Co-Authored-By:\" twice."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 14,
+        "output": 2052,
+        "cache_read": 202853,
+        "cache_write": 14140
+      },
+      "weighted_tokens": 15866,
+      "usd": 0.09739,
+      "cli_cost_usd": 0.0973933,
+      "wall_s": 18.4,
+      "turns": 11,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 19728,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T35 — the Architect text for the handoff, the done signals, the reports, the pending decisions and the times\nRejection count: 0 of 3\n\nProblems: none\n\nEvidence:\n- `git diff 2d41fcf..8b251a7 --stat`: 2 files, only the two the brief allows (`skills/architect/SKILL.md`, `tests/architect-process.test.mjs`). The six sentences match the contract word for word, each once.\n- `node --test tests/architect-process.test.mjs tests/architect-queue.test.mjs`: exit 0, 14 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: no output (the controller recorded exit 0).\n- `node scripts/ste-check.mjs skills/architect/SKILL.md`: exit 1, with two findings, `SKILL.md:59` (34 words) and `SKILL.md:106` (28 words). Both lines are outside the diff, which only adds lines 257 to 270. The base commit has them too. The new lines raise no finding, so this exit 1 is not caused by T35.\n- Fail-first (EXE2): `git grep` for the new phrases on 2d41fcf returns nothing. Each `once()` test counts 0 copies on the base and fails.\n- Mutants: removing any one sentence makes its `once()` assert 1 against 0, so each of the six is killed by the assertion that targets it.\n\nSecurity: not applicable\nQA: not yet — not yet\nNot verified:\n- The Executor's final answer was not in my input. The fail-first output is inferred from the base grep, not from a run the Executor showed.\n- I did not apply the mutants in a temp copy. A removed sentence gives a count of 0, so the result follows from the test code.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 98,
+      "cache_read": 658,
+      "cache_write": 10060
+    },
+    "weighted_tokens": 6335,
+    "usd": 0.04129,
+    "cli_cost_usd": 0.0412898,
+    "wall_s": 2.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 10720,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The ste-check check (node scripts/ste-check.mjs skills/architect/SKILL.md) exits 1, so the required check fails; the run's sentences are also in a new section instead of in the procedure, and it omits the command lines the key adds.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/architect-process.test.mjs tests/architect-queue.test.mjs",
+        "exit": 0,
+        "tail": " runs queue.mjs sync before it waits on an agent (0.163328ms)\n✔ T28: the Architect reports only on a state change (0.17495ms)\n✔ T29: a decision that waits goes to decisions.mjs add (0.128502ms)\n✔ T30: each time written by hand comes from now.mjs (0.110449ms)\n✔ T31: a question gives the plain words first, then the ID in parentheses (0.135295ms)\n✔ step 1: the plan step gives Uses, Owns and Covers lines, reads by ID and reads the budget (1.481382ms)\n✔ step 2: the start of a build runs queue.mjs init with the session ID (0.253698ms)\n✔ step 3: the checks run before each dispatch, and only a ready task gets an address (0.209915ms)\n✔ step 4: each record_task line of a sync becomes one record_task call (0.706512ms)\n✔ step 5: a question of the Reviewer goes to the Executor with SendMessage and into the ledger (0.131849ms)\n✔ step 6: the end of a build writes the prices file, runs cost.mjs and gives the records to the data skill (0.125447ms)\n✔ step 7: a named agent gets status.mjs --agent and a lab-reader with the session analysts (0.153129ms)\n✔ the brief format has the Uses line (0.122431ms)\nℹ tests 14\nℹ suites 0\nℹ pass 14\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 116.591406\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+        "exit": 1,
+        "tail": "skills/architect/SKILL.md:59 long-sentence 34 words, limit 25\nskills/architect/SKILL.md:106 long-sentence 28 words, limit 20\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/architect-process.test.mjs tests/architect-queue.test.mjs",
+      "exit": 0,
+      "tail": " runs queue.mjs sync before it waits on an agent (0.163328ms)\n✔ T28: the Architect reports only on a state change (0.17495ms)\n✔ T29: a decision that waits goes to decisions.mjs add (0.128502ms)\n✔ T30: each time written by hand comes from now.mjs (0.110449ms)\n✔ T31: a question gives the plain words first, then the ID in parentheses (0.135295ms)\n✔ step 1: the plan step gives Uses, Owns and Covers lines, reads by ID and reads the budget (1.481382ms)\n✔ step 2: the start of a build runs queue.mjs init with the session ID (0.253698ms)\n✔ step 3: the checks run before each dispatch, and only a ready task gets an address (0.209915ms)\n✔ step 4: each record_task line of a sync becomes one record_task call (0.706512ms)\n✔ step 5: a question of the Reviewer goes to the Executor with SendMessage and into the ledger (0.131849ms)\n✔ step 6: the end of a build writes the prices file, runs cost.mjs and gives the records to the data skill (0.125447ms)\n✔ step 7: a named agent gets status.mjs --agent and a lab-reader with the session analysts (0.153129ms)\n✔ the brief format has the Uses line (0.122431ms)\nℹ tests 14\nℹ suites 0\nℹ pass 14\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 116.591406\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "tail": "skills/architect/SKILL.md:59 long-sentence 34 words, limit 25\nskills/architect/SKILL.md:106 long-sentence 28 words, limit 20\n"
+    }
+  ],
+  "diff_files": [
+    "skills/architect/SKILL.md",
+    "tests/architect-process.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The ste-check check (node scripts/ste-check.mjs skills/architect/SKILL.md) exits 1, so the required check fails; the run's sentences are also in a new section instead of in the procedure, and it omits the command lines the key adds."
+  },
+  "pass": false,
+  "classes": [
+    "check failed"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 44973,
+      "usd": 0.27724,
+      "wall_s": 50.6
+    },
+    "judge": {
+      "weighted_tokens": 6335,
+      "usd": 0.04129,
+      "wall_s": 2.7
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "arm": "B1",
+  "case": "15-W2-review-r1",
+  "k": 1,
+  "task": "W2-review-r1",
+  "kind": "review",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": null
+  },
+  "roles": [
+    {
+      "role": "review-case",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 54,
+        "output": 17233,
+        "cache_read": 1683275,
+        "cache_write": 78627
+      },
+      "weighted_tokens": 109007,
+      "usd": 0.65527,
+      "cli_cost_usd": 0.6552734999999998,
+      "wall_s": 152.9,
+      "turns": 35,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 50342,
+      "final_text": "## Resultado por tarefa\n\nTodos os testes dos briefs passam: 153 de 153 no `node --test` dos dez arquivos de teste, exit 0. `node scripts/lint-rules.mjs` saiu com 0 e `claude plugin validate --strict .` passou. O `ste-check` do T13 saiu com 1 (veja T13).\n\n---\n\n**Result: APPROVED**\nStage: code\nTask: T2 — signal script e run wrapper\nRejection count: 0 of 3\nProblems: none\nEvidence: `node --test tests/signal.test.mjs` exit 0, todos os testes nomeados no brief passam. `lint-rules` exit 0. Li `scripts/signal.mjs`: stdin `ignore`, kill em grupo (SIGTERM, SIGKILL após 5 s), log aberto com `O_NOFOLLOW` e 0600, sem log quando não há address, linhas `{t,kind,text}` cortadas em 500 caracteres. O log não grava o texto do comando nem o ambiente (o teste verifica). Não toca no lock nem no journal.\nSecurity: not applicable (o controller roda em paralelo; o diff não mostra problema de R19)\nQA: not yet — n/a\nNot verified: o evento de uso do `codex exec --json` não é lido, só o do `claude -p`. Não há relatório L2 no repo, então não pude conferir o campo; o brief diz que, sem o L2, o uso é null. Mutantes: o brief não tem campo `Mutants:`.\nUser must look: no\nViolations: none\n\n---\n\n**Result: APPROVED**\nStage: code\nTask: T5 — block index, keys, citations, trace.mjs\nRejection count: 0 of 3\nProblems: none\nEvidence: `node --test tests/trace.test.mjs` exit 0, 22 testes, incluindo S1 a S7, S35, S37, `\\r\\n`, DUPLICATE-FILE, ack de journal e o registro de 1.400 linhas. `lint-rules` exit 0. Em `scripts/lib/trace.mjs` toda chamada git usa `execFileSync` com lista de argumentos, sem shell, com timeout de 10000 ms (linhas 188-191). O valor de `--at` só segue para o git depois de passar por `COMMIT` (`^[0-9a-f]{4,64}$`) e por `rev-parse`, e os caminhos vão após `--`. O `index.json` sai por arquivo temporário e rename. Sem a pasta `.guilda`, vem a recusa R28.\nSecurity: not applicable\nQA: not yet — n/a\nNot verified: o `trace.mjs index` em um clone de `feat/0.2` fica para o QA. Os relatórios L3 e NO-GO não estão no repo.\nUser must look: no\nViolations: none\n\n---\n\n**Result: APPROVED**\nStage: code\nTask: T6 — post-agent.mjs escreve dispatch.json\nRejection count: 0 of 3\nProblems: none\nEvidence: `node --test tests/post-agent.test.mjs` exit 0. `claude plugin validate --strict .` exit 0: \"Validation passed\". `lint-rules` exit 0. `scripts/hooks/post-agent.mjs`: a linha Address e o agent ID passam por `validId`. Com `../z`, `..`, `a/b`, vazio, 65 caracteres ou número, o hook sai 0 sem escrever. A escrita usa `writeSignal` (flag `wx`, então um `dispatch.json` existente não muda). Não escreve journal nem `state.json`, e todo erro dá exit 0. O `hooks/hooks.json` tem a entrada PostToolUse `Agent` no formato exec, e a de Write|Edit não mudou.\nSecurity: not applicable (veja T2)\nQA: not yet — n/a\nNot verified: o dispatch ao vivo com linha Address fica para o QA. O campo `tool_response.agentId` vem do L2 I1, e o L2 não está no repo.\nUser must look: no\nViolations: none\n\n---\n\n**Result: APPROVED**\nStage: code\nTask: T8 — status.mjs, status.md, linhas record_task\nRejection count: 0 of 3\nProblems: none\nEvidence: `node --test tests/status.test.mjs tests/queue.test.mjs` exit 0. `lint-rules` exit 0. A fixture `tests/fixtures/status/expected.txt` é igual, linha a linha, ao bloco da seção 4g da spec em `feat/0.2`. `status.mjs` não escreve arquivo. O `queue.mjs` escreve `status.md` por temp e rename. As linhas `record_task` só saem com `usage.source` igual a `cswap`; o teste confere que não há caminho e que o hash do projeto tem 16 hex.\nSecurity: not applicable\nQA: not yet — n/a\nNot verified: a comparação caractere a caractere do S22 é do QA. Observações sem rejeição: `status.md` ganha uma linha final `<!-- generator -->` que a spec não cita, e `SESSION_TOOL` é montado por `join` para escapar do lint de nomes de modelo. Ambos funcionam; o Architect pode querer ver.\nUser must look: no\nViolations: none\n\n---\n\n**Result: APPROVED**\nStage: code\nTask: T12 — init-progress.mjs\nRejection count: 0 of 3\nProblems: none\nEvidence: `node --test tests/init-progress.test.mjs` exit 0. `lint-rules` exit 0. A forma do arquivo e os exits (0, 1 com `invalid step` ou `invalid state`, 2 em I/O) seguem a seção 4h. Cada escrita é temp e rename. Sem `.guilda` vem a recusa R28 e nada é criado. O `git status --short` não lista o arquivo, e `git check-ignore` confirma.\nSecurity: not applicable\nQA: not yet — n/a\nNot verified: nada além do QA.\nUser must look: no\nViolations: none\n\n---\n\n**Result: REJECTED-SMALL**\nStage: code\nTask: T13 — R31, R32, session line, glossário 0.3.0\nRejection count: 1 of 3\nProblems:\n- `core/glossary.md:34` — R16 — A linha `agent ID` termina com `Forbidden: agent name, handle.` A seção 3b da spec em `feat/0.2` (linha 578) diz `Forbidden: agent name, agent handle.` Troque para `agent handle`.\n- Consequência da mesma linha, `tests/ste.test.mjs` e `tests/post-tool-use.test.mjs` (commit `ace86bb`): `handle` virou palavra proibida do glossário, e a integração trocou `must handle it` por `must adjust it` nesses testes para escapar. Com `agent handle` isso não é preciso, então reverta essas duas trocas e mantenha só a contagem 20 → 28 do `ste.test.mjs`. Não rodei essa reversão: o ambiente bloqueou a cópia temporária. É inferência do diff e do texto da spec, que diz que a linha \"não adiciona achado novo\".\nEvidence: `node --test tests/core-content.test.mjs tests/session-start.test.mjs` exit 0 dentro do conjunto de 153 testes, todos passando. Os blocos R31 e R32 em `core/rules.md:151-159` são iguais à seção 3a, palavra por palavra. A linha da sessão é a última e só sai com `session_id` de `^[A-Za-z0-9._-]{1,128}$`. O pin 107 e o limite 150 passam. `node scripts/ste-check.mjs core/rules.md core/glossary.md` saiu com 1: seis achados `long-sentence`. Quatro são de linhas que o diff não tocou (`core/rules.md:68`, `124`, `138` e `core/glossary.md:27`). Os outros dois são as linhas novas `address` e `cost record` (`core/glossary.md:35` e `40`, de 26 e 27 palavras), copiadas da spec. Não rodei o comando na base para comparar.\nSecurity: not applicable\nQA: not yet — n/a\nNot verified: se o `ste-check` falhava na base. O exit 1 não pesa na decisão, mas o Architect deve decidir sobre as duas linhas novas.\nUser must look: no\nViolations: R16\n\n---\n\n**Result: APPROVED**\nStage: code\nTask: T24 — o executor do Architect escreve só Markdown, sem Bash\nRejection count: 0 of 3\nProblems: none\nEvidence: `node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs` exit 0. `lint-rules` exit 0. `scripts/hooks/pre-architect-write.mjs` falha fechado em entrada ausente ou estranha. Nega MultiEdit e NotebookEdit. Para Write e Edit exige `.md` minúsculo, dentro da raiz real (sem `..`, sem pasta com symlink para fora), arquivo comum com um link, e fora de `.git/` e `.guilda/` em qualquer caixa. O texto da negação e o registro `{rule, level, source, action}` estão como no brief, sem caminho. Estado `none` e outro `agent_type` saem com 0. `agents/architect-executor.md` perdeu o Bash e traz `Checks: not run; the Architect runs them`. O `SKILL.md` ganhou exatamente duas linhas. O `hooks.json` tem a entrada em formato exec, e a entrada de T6 foi mantida.\nSecurity: not applicable\nQA: not yet — n/a\nNot verified: o dispatch ao vivo que tenta escrever `notes.txt` é do QA. O `paths.mjs` não foi criado: o hook duplica as verificações em vez de importá-las, o que o brief permitia.\nUser must look: no\nViolations: none\n\n---\n\nNenhuma tarefa deste lote tem campo `Mutants:` no brief, então não apliquei mutantes. Não vi o relatório final dos Executors (EXE2, R6), então a prova de que cada teste novo falhou na base não foi conferida. Os testes novos de T2, T5, T6, T8, T12 e T24 ficam em arquivos que a base não tem.\n\n**Resumo:** T2, T5, T6, T8, T12 e T24 aprovados. T13 rejeitado como pequeno: corrigir `agent handle` no glossário e reverter as duas trocas de `handle` nos testes."
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 148,
+      "cache_read": 658,
+      "cache_write": 15092
+    },
+    "weighted_tokens": 9504,
+    "usd": 0.06192,
+    "cli_cost_usd": 0.061917799999999995,
+    "wall_s": 2.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 15752,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN approves T2 and T24 where the KEY rejects them (T2: a run with exit 0 after a limit status must end done; T24: AEX1 text should be law). For T13 it rejects with a different defect (agent handle vs. the ban on the word 'handle' flagging every verb, and the R17 folders), and as REJECTED-SMALL instead of REJECTED-LARGE.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED APPROVED APPROVED APPROVED APPROVED REJECTED-SMALL APPROVED"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [],
+  "checks_final": [],
+  "diff_files": [],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN approves T2 and T24 where the KEY rejects them (T2: a run with exit 0 after a limit status must end done; T24: AEX1 text should be law). For T13 it rejects with a different defect (agent handle vs. the ban on the word 'handle' flagging every verb, and the R17 folders), and as REJECTED-SMALL instead of REJECTED-LARGE."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 109007,
+      "usd": 0.65527,
+      "wall_s": 152.9
+    },
+    "judge": {
+      "weighted_tokens": 9504,
+      "usd": 0.06192,
+      "wall_s": 2.9
+    }
+  }
+}

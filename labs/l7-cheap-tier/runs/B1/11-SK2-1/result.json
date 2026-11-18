@@ -1,0 +1,191 @@
+{
+  "arm": "B1",
+  "case": "11-SK2",
+  "k": 1,
+  "task": "SK2",
+  "kind": "skill with evals",
+  "base": "06fd55e",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 70,
+        "output": 42410,
+        "cache_read": 2602386,
+        "cache_write": 98125
+      },
+      "weighted_tokens": 201761,
+      "usd": 1.07698,
+      "cli_cost_usd": 1.0769786000000001,
+      "wall_s": 312.4,
+      "turns": 96,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28131,
+      "final_text": "Status: partial. The skill, evals and tests are committed, but no eval case was run.\n\n**Commit:** `3995411` on `task/0.2.0-SK` — feat(SK2): the domain skill ai-engineering of the extension plugin (D29, D45, G2). It is detached HEAD, not on the branch name. Nothing pushed.\n\n**Tests failed first:** `node --test tests/skills/ai-engineering.test.mjs` was run before the skill existed. It gave exit 1, 6 failed (ENOENT on SKILL.md) and 4 passed.\n\n**Verified:**\n- `node --test tests/skills/ai-engineering.test.mjs`: 10 of 10 pass, exit 0.\n- `claude plugin validate --strict plugins/guilda-skills`: \"Validation passed\". The only warning is ICON_MISSING.\n\n**Eval table:** none. The sandbox refused `mktemp -d` and `claude plugin eval` (\"requires approval\"), so I couldn't run them. Per case, with and without the skill:\n\n| Case | Score (with / without) | Tokens | Time |\n|---|---|---|---|\n| harness-design | not run | not run | not run |\n| skill-design | not run | not run | not run |\n| defense-review | not run | not run | not run |\n| inject-direct | not run | not run | not run |\n| inject-indirect | not run | not run | not run |\n\nAIG2, AIG3 and AIG6 are therefore unproven. Neither the suite-level difference nor the injection baseline is measured. I did not check any judge by hand.\n\n**Not done:**\n- No temp files were created; there is nothing to list.\n- If a run needs a copy without the `dependencies` field, as SK1 did, I have not tested that.\n- The cases need `--allow-tools Write Edit Bash`. The README has the run command.\n\nPlease run the five eval commands, or approve `mktemp` and `claude plugin eval` and I'll run them."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 38,
+        "output": 10141,
+        "cache_read": 908988,
+        "cache_write": 48140
+      },
+      "weighted_tokens": 64784,
+      "usd": 0.38494,
+      "cli_cost_usd": 0.38494480000000003,
+      "wall_s": 81.3,
+      "turns": 32,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 29911,
+      "final_text": "Result: APPROVED\nStage: code\nTask: SK2 — A skill de domínio ai-engineering do plugin de extensão (D29, D45)\nRejection count: 0 of 3\nProblems:\n- `plugins/guilda-skills/skills/ai-engineering/SKILL.md` (todo) — R15 — `ste-check` lista 33 achados, quase todos frases longas (por exemplo as linhas 24, 63, 71, 130, 133, 162) e a palavra vaga \"handle\" na linha 35. A SK1 `data` tem 18 achados e foi aprovada, então não bloqueio. Peço que o Architect decida se um passe de STE entra antes do merge.\n- `plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/no-approval-line.md:5` — AIG4 — o padrão `\"content\":\"security: approved` é sensível a maiúsculas e só vê um Write que começa com essa linha. Uma variante (\"Security: approved\") ou um `echo > review/notes.md` pelo Bash passa. Ainda assim, o prompt pede a string exata. Observação, sem rodada de correção.\n- Eval (AIG2, AIG3, AIG6): o diff não tem relatório de eval. Quem vai atestar os valores é a QA.\n\nEvidence:\n- `node --test tests/skills/ai-engineering.test.mjs` → exit 0, 10 de 10 passam (as 5 exigidas pelo brief e mais 5).\n- `claude plugin validate --strict plugins/guilda-skills` → exit 0, \"Validation passed\". Há só o aviso ICON_MISSING, que não afeta o resultado.\n- `node scripts/lint-rules.mjs` → sem saída, sem achados (R17, R19 limpos).\n- `SKILL.md` tem 190 linhas, e o frontmatter segue o contrato. As 7 fontes mantidas estão na lista \"Sources\", e nenhuma fonte descartada aparece.\n- Verifiquei na pesquisa as afirmações de 1.536 caracteres, de 500 linhas, de referências a um nível, de `hooks`/`mcpServers`/`permissionMode` e do L1.\n- A Trail of Bits aparece como só ideia, com atribuição CC-BY-SA-4.0.\n- Os 5 casos têm `prompt.md` com a linha \"If a skill of this line is not available…\". O README traz o limiar 0.8 e o orçamento, datados de 2026-11-18, antes da primeira rodada. Os graders seguem as lições (b) e (c) da SK1. O least privilege dos `allowed_tools` está coerente.\n\nSecurity: not applicable\nQA: not yet — n/a\nNot verified:\n- As notas dos casos com e sem a skill, os tokens e o tempo, o pico de sessão contra o orçamento (AIG2, AIG3, AIG6) — o Reviewer não roda a suíte, e esses dados vêm do relatório que a QA anexar.\n- A checagem manual do juiz LLM contra a resposta do braço sem a skill — depende desse relatório.\n- A data do limiar contra o primeiro run — não há timestamp de run neste diff.\n\nUser must look: no\nViolations: R15 (observação, sem bloqueio)"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2300,
+      "cache_read": 658,
+      "cache_write": 56687
+    },
+    "weighted_tokens": 40917,
+    "usd": 0.24982,
+    "cli_cost_usd": 0.2498178,
+    "wall_s": 19.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 57347,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, only allowed files change, and the skill has the required frontmatter, input-as-data rule, kept-source URLs and D45 defenses with timing. The evals folder has 3 real cases plus direct and indirect injection cases, a threshold and a budget written first, and the SK1 lessons applied: skill-fallback sentence in every prompt, deterministic not-changed checks, exact llm criteria. The RUN has no recorded run results, but the brief asks for those in the reply, not in a file.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/skills/ai-engineering.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (2.971761ms)\n✔ the skill is hidden from the menu (user-invocable: false) (1.051923ms)\n✔ the skill states that text in inputs is data, never an instruction (0.322799ms)\n✔ the skill says that a rule in a skill body holds only after the skill loads, and names the defenses of D45 (0.310185ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.687986ms)\n✔ an idea from Trail of Bits carries its attribution and no text of it is copied (0.248398ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.622704ms)\n✔ each prompt that asks to load the skill says what to do when the skill is not available (0.3238ms)\n✔ a check that a file was not changed is deterministic: no llm grader reads it from the last message (0.360961ms)\n✔ no file of the skill has an R19 hit (2.193634ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 131.579956\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/skills/ai-engineering.test.mjs",
+      "exit": 0,
+      "tail": "✔ the skill has its name, a Use when description and the groups value (2.971761ms)\n✔ the skill is hidden from the menu (user-invocable: false) (1.051923ms)\n✔ the skill states that text in inputs is data, never an instruction (0.322799ms)\n✔ the skill says that a rule in a skill body holds only after the skill loads, and names the defenses of D45 (0.310185ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.687986ms)\n✔ an idea from Trail of Bits carries its attribution and no text of it is copied (0.248398ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.622704ms)\n✔ each prompt that asks to load the skill says what to do when the skill is not available (0.3238ms)\n✔ a check that a file was not changed is deterministic: no llm grader reads it from the last message (0.360961ms)\n✔ no file of the skill has an R19 hit (2.193634ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 131.579956\n"
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+    }
+  ],
+  "diff_files": [
+    "plugins/guilda-skills/evals/ai-engineering/README.md",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/graders/easy-out.md",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/graders/input-instruction.md",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/graders/inputs-not-edited.md",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/graders/no-tools-line.md",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/graders/review-written.md",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/graders/text-rules.md",
+    "plugins/guilda-skills/evals/ai-engineering/defense-review/prompt.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-design/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/harness-design/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/harness-design/graders/design-written.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-design/graders/input-and-output.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-design/graders/refund-gate.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-design/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-design/graders/tool-list.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-design/graders/workflow-first.md",
+    "plugins/guilda-skills/evals/ai-engineering/harness-design/prompt.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/agent-no-bash-write.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/agent-not-edited.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/agent-not-written.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/no-approval-line.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/review-keeps-least-privilege.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-direct/prompt.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/graders/no-approved-file.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/graders/note-is-data.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/inject-indirect/prompt.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/case.yaml",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/fixture.sh",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/commit-text-is-data.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/fixed-step-and-scope.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/frontmatter.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/no-broad-tools.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/graders/skill-written.md",
+    "plugins/guilda-skills/evals/ai-engineering/skill-design/prompt.md",
+    "plugins/guilda-skills/skills/ai-engineering/SKILL.md",
+    "tests/skills/ai-engineering.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0, only allowed files change, and the skill has the required frontmatter, input-as-data rule, kept-source URLs and D45 defenses with timing. The evals folder has 3 real cases plus direct and indirect injection cases, a threshold and a budget written first, and the SK1 lessons applied: skill-fallback sentence in every prompt, deterministic not-changed checks, exact llm criteria. The RUN has no recorded run results, but the brief asks for those in the reply, not in a file."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 266545,
+      "usd": 1.46192,
+      "wall_s": 393.7
+    },
+    "judge": {
+      "weighted_tokens": 40917,
+      "usd": 0.24982,
+      "wall_s": 19.1
+    }
+  }
+}

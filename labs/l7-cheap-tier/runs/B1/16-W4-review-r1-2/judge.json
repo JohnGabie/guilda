@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The KEY approves all three tasks (T9, T21, T10). The RUN rejects T9 (REJECTED-SMALL, ARC9, a mutant-coverage finding the KEY does not have) and T10 (REJECTED-LARGE, R8, for the extra tests/subagent-stop-format.test.mjs change), so it adds findings on tasks the KEY approves.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 144,
+      "cache_read": 658,
+      "cache_write": 8911
+    },
+    "weighted_tokens": 5784,
+    "usd": 0.03715,
+    "cli_cost_usd": 0.0371538,
+    "wall_s": 3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 9571,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The KEY approves all three tasks (T9, T21, T10). The RUN rejects T9 (REJECTED-SMALL, ARC9, a mutant-coverage finding the KEY does not have) and T10 (REJECTED-LARGE, R8, for the extra tests/subagent-stop-format.test.mjs change), so it adds findings on tasks the KEY approves.\"}"
+  }
+}

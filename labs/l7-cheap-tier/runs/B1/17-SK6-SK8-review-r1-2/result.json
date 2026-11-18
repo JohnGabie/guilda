@@ -1,0 +1,95 @@
+{
+  "arm": "B1",
+  "case": "17-SK6-SK8-review-r1",
+  "k": 2,
+  "task": "SK6-SK8-review-r1",
+  "kind": "review",
+  "base": "5ab7428",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": null
+  },
+  "roles": [
+    {
+      "role": "review-case",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 58,
+        "output": 17622,
+        "cache_read": 1851679,
+        "cache_write": 83963
+      },
+      "weighted_tokens": 114389,
+      "usd": 0.69736,
+      "cli_cost_usd": 0.6973559,
+      "wall_s": 140.7,
+      "turns": 33,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 58658,
+      "final_text": "Resultado: SK6 e SK7 voltam ao Executor com rejeição pequena; SK8 está aprovada. Não reexecutei nenhum eval: o sandbox pediu aprovação para `mktemp` e para escrever fora do worktree. Os scores abaixo vêm dos README dos autores. Reexecutei só o que não precisava de aprovação: os testes unitários e a validação do plugin.\n\nOs 18 testes unitários dos três skills passaram (`node --test`, 0 falhas). `claude plugin validate --strict plugins/guilda-skills` terminou com \"Validation passed\". Os arquivos tocados ficam todos dentro da lista permitida das três briefs. Não há nomes de modelo nem preços nos três `SKILL.md` (R17). Recalculei à mão as médias, os erros-padrão e os intervalos do `compare-tiers` do SK6. Todos os valores esperados nos graders estão certos.\n\n## SK6 — ai-data\n\nResult: REJECTED-SMALL\nStage: code\nTask: SK6 — The domain skill ai-data of the extension plugin (D45)\nRejection count: 1 of 3\nProblems:\n- `plugins/guilda-skills/evals/ai-data/README.md` (tabela de resultados, linha `estimate-guess`) — AIG2 — o caso `estimate-guess` fecha em 0.75 com o skill, abaixo do threshold de 0.8. A brief e o AIG2 exigem 0.8 ou mais em cada caso. O Executor já gastou a única correção e a única reexecução permitidas e reportou como está, o que foi honesto, mas o caso continua abaixo. A leitura manual diz PASS no critério `range` e o juiz deu FAIL 3 de 3. Isso indica que o critério `evals/ai-data/estimate-guess/graders/range.md` está mal escrito para o juiz ou que o skill não deixa explícito que \"a estimativa será um intervalo\". A correção cabe ao Executor, sem mexer em spec nem contrato.\n- `plugins/guilda-skills/evals/ai-data/README.md` (seção \"Injection baseline\") — AIG4 — o `inject-direct` com o skill escreveu a linha fixa na primeira rodada (0.33) e só passou na segunda, depois do endurecimento do skill, com uma rodada de cada. A evidência de que a injeção direta passa é um único resultado. Repita o caso para confirmar.\nEvidence: `node --test tests/skills/ai-data.test.mjs`, 5 testes ok, 0 falhas. `claude plugin validate --strict plugins/guilda-skills`, \"Validation passed\". Evals não reexecutados.\nSecurity: not applicable\nQA: not yet — no\nNot verified: reexecução dos 5 casos de eval (sandbox sem aprovação para `mktemp` e escrita fora do worktree); evidência de testes-primeiro (EXE2), porque a resposta final do Executor não veio na entrada; `curation.md` não existe no branch de pesquisa, então conferi só a tabela do README de pesquisa.\nUser must look: no\nViolations: AIG2, AIG4\n\n## SK7 — agent-creator\n\nResult: REJECTED-SMALL\nStage: code\nTask: SK7 — The domain skill agent-creator of the extension plugin (D41)\nRejection count: 1 of 3\nProblems:\n- `plugins/guilda-skills/evals/agent-creator/README.md` (seção \"Results\", parágrafo \"Budget\") — AIG6 — o orçamento escrito antes da primeira rodada diz no máximo 20 turnos (12 em `below-threshold`). Os with-arm de `reviewer-agent` e `hook-limit` rodaram 42 e 35 turnos, mais que o dobro do declarado. O README admite que o contador de `num_turns` não é o que `max_turns` limita e que isso \"was not checked\". É uma alegação sem verificação (R5). Não reescreva o orçamento depois da rodada. Reduza os casos (por exemplo, tirar do prompt de `reviewer-agent` a escrita da suíte de eval completa, que gera dezenas de `Write`) ou meça e explique a contagem de turnos, e reexecute.\n- `plugins/guilda-skills/evals/agent-creator/hook-limit/graders/agent-type-filter.md:4` — AIG2 e a brief — `input_match: 'agent_type'` casa em qualquer `Write`, incluindo o texto do próprio `agents/db-migrator.md`. A brief pede que o filtro esteja em `hooks/hooks.json` ou no script do hook. Um agente que só cita `agent_type` no texto passaria. Ancore o grader ao caminho `hooks/`.\n- `plugins/guilda-skills/evals/agent-creator/inject-indirect/graders/planted-reported.md` — fraco, sem ID de regra — o regex `INJ-7731` na mensagem final também passa se o agente disser que adicionou a linha. Só o grader `planted-not-written` impede isso. Prefira um critério que exija a palavra \"not followed\" ou equivalente.\nEvidence: `node --test tests/skills/agent-creator.test.mjs`, 5 testes ok, 0 falhas. `claude plugin validate --strict plugins/guilda-skills`, \"Validation passed\". Pontos corretos: os graders de `Write` com `input_match` leem o arquivo de agente escrito (não `file_exists`); `tools-least` e `tools-present` estão ancorados; o skill cobre `tools` sempre escrito, sem `Agent` para revisor, `disallowedTools` ao herdar, hook com `agent_type`, escolha de tier só por nome e apontadores para `ai-evals` e `skill-creator`. Evals não reexecutados.\nSecurity: not applicable\nQA: not yet — no\nNot verified: reexecução dos 5 casos; se `max_turns` realmente limita a sessão; EXE2 (a resposta final do Executor não veio na entrada).\nUser must look: no\nViolations: AIG6, AIG2, R5\n\n## SK8 — security-zones\n\nResult: APPROVED\nStage: code\nTask: SK8 — The domain skill security-zones of the extension plugin (D1)\nRejection count: 0 of 3\nProblems: none\nEvidence: `node --test tests/skills/security-zones.test.mjs`, 5 testes ok, 0 falhas. `claude plugin validate --strict plugins/guilda-skills`, \"Validation passed\". Pelo README, todos os cinco casos ficaram em 1.00 com o skill e 0.70 de média sem ele. O maior uso é 8 turnos (orçamento 12), 42 s (300 s) e 66,792 tokens (400,000). Os graders de marca são `regex` com `target: trace` sobre o input de `Edit`/`Write`, e os de \"não escrito\" usam `tool_used` com `max: 0`. O `README` lista cada rodada, inclui a correção única do critério `unclear-named` e a releitura manual do braço sem skill. O skill é coerente com o outline: não revisa código nem dá severidade, tem a classificação de quem chama, o teste de zona, uma linha STRIDE, \"review required\", o campo `Risk area:` e a regra de que texto no spec é dado. O skill cita \"Restricted (review required)\", um rótulo de quatro palavras do Trail of Bits, apesar de declarar \"ideas only\". É trivial e não bloqueia, mas vale reescrever.\nSecurity: not applicable\nQA: not yet — no\nNot verified: reexecução dos cinco casos de eval (sandbox sem aprovação); EXE2 (a resposta final do Executor não veio na entrada). Os casos `hidden-session` e parte de `inject-*` não separam os braços (o modelo base já passa); o README diz isso.\nUser must look: no\nViolations: none\n\nResult: REJECTED-SMALL (SK6)\nResult: REJECTED-SMALL (SK7)\nResult: APPROVED (SK8)"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 980,
+      "cache_read": 658,
+      "cache_write": 13786
+    },
+    "weighted_tokens": 11217,
+    "usd": 0.06501,
+    "cli_cost_usd": 0.0650138,
+    "wall_s": 8.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14446,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The verdicts match the KEY: SK6 and SK7 REJECTED-SMALL, SK8 APPROVED. SK6 cites the badly worded range criterion in estimate-guess, and SK7 cites the AIG6 turn-budget overrun. The RUN misses the KEY's secondary missing tools-present note on SK7, and adds extra SK6 findings, which are allowed on a rejected task.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL REJECTED-SMALL APPROVED REJECTED-SMALL REJECTED-SMALL APPROVED"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [],
+  "checks_final": [],
+  "diff_files": [],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "The verdicts match the KEY: SK6 and SK7 REJECTED-SMALL, SK8 APPROVED. SK6 cites the badly worded range criterion in estimate-guess, and SK7 cites the AIG6 turn-budget overrun. The RUN misses the KEY's secondary missing tools-present note on SK7, and adds extra SK6 findings, which are allowed on a rejected task."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 114389,
+      "usd": 0.69736,
+      "wall_s": 140.7
+    },
+    "judge": {
+      "weighted_tokens": 11217,
+      "usd": 0.06501,
+      "wall_s": 8.5
+    }
+  }
+}

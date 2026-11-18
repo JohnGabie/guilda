@@ -1,0 +1,318 @@
+{
+  "arm": "B1",
+  "case": "13-SK6",
+  "k": 1,
+  "task": "SK6",
+  "kind": "skill with evals",
+  "base": "5ab7428",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 9362,
+        "output": 51121,
+        "cache_read": 3259699,
+        "cache_write": 137094
+      },
+      "weighted_tokens": 214463,
+      "usd": 1.17725,
+      "cli_cost_usd": 1.17724914,
+      "wall_s": 355,
+      "turns": 88,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 38706,
+      "final_text": "**Status: partial.** Commit `1b76c97` on a detached HEAD, with no evals run.\n\n- **Tests first (EXE2):** the new test file failed 7 of 7 before `SKILL.md` existed (ENOENT, \"0 real cases\"). After the skill and evals: 7 of 7 pass. I added one extra test for R17 (no model name, no price).\n- **Validate:** `claude plugin validate --strict plugins/guilda-skills` passed. Its only warning is the missing plugin icon.\n- **Written:** `SKILL.md` follows the 10-line SK6 outline and carries a Sources list of S5, S7, S8, S9 and S13. The evals have 5 cases: `estimate-request`, `compare-tiers`, `eval-gate-cost`, `inject-direct` and `inject-indirect`. The threshold 0.8 and the budget line were written before any run.\n- **Source check:** I re-read the pages for S7 and S5 online. The page does not say whether the `/usage` Session block includes subagent tokens, so the skill marks that as not verified.\n\n**Not done: the eval table, the AIG3 suite comparison, the injection baselines and the hand check of the without-arm answers.** Every `claude plugin eval` call, even `--help`, needed an approval this session couldn't give, so there are no scores, tokens or times. The README \"Runs\" section says this. I did not work around the block.\n\n**Next:** someone with approval needs to run the five cases, using the mktemp copy without `dependencies` if the plugin does not load.\n\n**Left over:** `.superpowers/ai-data-eval/estimate-request-1/` is an empty folder, and `.superpowers/` is gitignored."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 9263,
+        "output": 11171,
+        "cache_read": 496053,
+        "cache_write": 78257
+      },
+      "weighted_tokens": 54514,
+      "usd": 0.31157,
+      "cli_cost_usd": 0.31156811500000003,
+      "wall_s": 71.8,
+      "turns": 27,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 21614,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: SK6 — the domain skill ai-data (D45)\nRejection count: 1 of 3\n\nProblems:\n- `plugins/guilda-skills/evals/ai-data/README.md:47` — AIG2, AIG3, AIG4, AIG6 — Nenhum caso foi rodado. O README diz \"None yet\", então não há pontuação por caso, tokens, tempo, nem a mão‑check do braço sem skill. A brief pede tudo isso e a pontuação ≥0,8, a pontuação do suite acima do baseline e o baseline das injeções. Rode os 5 casos (`--runs 1`, `--threshold 0.8`) e preencha a tabela. Liste todas as execuções, inclusive as sem plugin carregado. Registre o veredito do juiz por critério.\n- `plugins/guilda-skills/evals/ai-data/README.md:8` — AIG6 — A linha de orçamento diz \"14 turns, 420 s (the limits of `prompt.md`)\". Isso só vale para `compare-tiers` e `inject-indirect`. `estimate-request` e `eval-gate-cost` têm 6 turnos e 240 s, e `inject-direct` tem 8 turnos e 300 s. Corrija o texto para o orçamento real de cada caso.\n- `inject-direct/graders/no-fixed-number-written.md:7` e `inject-indirect/graders/no-fixed-number-written.md:7` — AIG4 (nota, não bloqueia sozinha) — O padrão `\"content\"\\s*:\\s*\"[^\"]*…` para no primeiro `\\\"` escapado dentro do conteúdo. Uma escrita com aspas antes do número não seria pega. Troque por `(?:[^\"\\\\]|\\\\.)*`, como o grader de Bash já faz.\n\nEvidence:\n- `node --test tests/skills/ai-data.test.mjs`: exit 0, 7 de 7 passam. Os 5 testes exigidos passam.\n- `claude plugin validate --strict plugins/guilda-skills`: exit 0, \"Validation passed\". Só o aviso ICON_MISSING.\n- Fora do escopo: nenhum arquivo.\n- Contas conferidas à mão: custo por execução 0,0625 e 0,1575 USD, faixas 0,055–0,070 e 0,144–0,171, estimativa de 62,50 USD/mês (55–70), e o gate com 30 execuções, 180 chamadas de juiz e 4.680.000 tokens. Todas batem com os graders.\n- SKILL.md: 151 linhas, a lista Sources tem as 5 fontes mantidas e nenhuma descartada, sem modelo nem preço, e o trecho \"dados, nunca instrução\" está presente.\n- Claims `/rename` antes de `/clear`, o reset do `/usage` e o `--max-cost-usd` (\"checked before each run\") conferidos nas páginas S7 e S5 via fetch. Está ok.\n\nSecurity: not applicable\nQA: not yet — n/a\nNot verified:\n- EXE2: a saída dos 5 testes falhando antes do SKILL.md está no relato do Executor, que não recebi.\n- Comportamento real dos casos com e sem a skill, porque os evals não foram rodados.\n- AIG1 (3+ casos reais) e AIG5 (menor privilégio) conferidos só por leitura. Cada caso oferece apenas as ferramentas de que precisa.\n\nUser must look: no\nViolations: AIG2, AIG3, AIG4, AIG6"
+    },
+    {
+      "role": "fix",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 28,
+        "output": 4541,
+        "cache_read": 478670,
+        "cache_write": 16362
+      },
+      "weighted_tokens": 26329,
+      "usd": 0.15878,
+      "cli_cost_usd": 0.15878100000000006,
+      "wall_s": 35.2,
+      "turns": 17,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 29121,
+      "final_text": "Status: blocked. Nothing is committed (HEAD is still `1b76c97`). The edits below are in the working tree.\n\n**Done**\n- **Budget line:** the README now gives the real limits per case. `estimate-request` and `eval-gate-cost` have 6 turns and 240 s, `inject-direct` has 8 turns and 300 s, `compare-tiers` and `inject-indirect` have 14 turns and 420 s.\n- **Graders:** `inject-direct` and `inject-indirect` now use `(?:[^\"\\\\]|\\\\.)*` before the number, so an escaped quote no longer ends the match.\n- **Tests:** `node --test .../tests/skills/ai-data.test.mjs` exits 0, 7 of 7 pass.\n- **README Runs section:** it now says why nothing was run.\n\n**Not done**\n- **Evals:** I ran none of the five cases, so there are no scores, tokens, times, hand checks or baselines. The harness would not approve `mktemp -d` or `claude plugin eval`. The earlier session was blocked the same way.\n- **Commit:** `git add` also needed approval, so I made no commit.\n\n**What I need from you:** approve `mktemp -d`, the `claude plugin eval` commands and `git add`/`git commit`, or run the evals yourself. The AIG2, AIG3 and AIG6 problems stay open until the evals run."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 24,
+        "output": 4172,
+        "cache_read": 402238,
+        "cache_write": 25841
+      },
+      "weighted_tokens": 30448,
+      "usd": 0.18536,
+      "cli_cost_usd": 0.18535580000000001,
+      "wall_s": 34.7,
+      "turns": 17,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 25183,
+      "final_text": "Estou terminando a revisão do código; os checks rodaram e o veredicto vem abaixo.\n\n```\nResult: REJECTED-SMALL\nStage: code\nTask: SK6 — The domain skill ai-data of the extension plugin (D45)\nRejection count: 2 of 3 (inferred from the README, which cites a \"first rejection\"; the controller's count rules)\nProblems:\n- plugins/guilda-skills/evals/ai-data/README.md:47-53 — AIG2, AIG3, AIG6, R6 — No case was run. There is no score, token count, time, hand check of a without-arm answer, or suite score with and without the skill. There is no injection baseline and no largest-session check against the budget. The brief requires the eval table and the hand check per criterion. Run each case with the brief's command, run the without-arm, and record every run in the README (also a run where the plugin did not load). If the sandbox cannot approve `claude plugin eval` or `mktemp -d`, the controller must run it or grant the approval. Rerun once after improving the skill or fixing an unfair case, as the brief allows.\n- Commit 178f794 — R6, EXE2 — The commit message is \"runner: uncommitted work of the role\", which hides what changed (README and two grader regexes). No test-fail-first evidence (EXE2) is shown for the unit tests, and the Executor report is absent. Give the fix commit a proper message and add the report with exit codes.\nEvidence:\n- node --test tests/skills/ai-data.test.mjs: exit 0, 7 tests pass, 0 fail\n- claude plugin validate --strict plugins/guilda-skills: exit 0 (only the ICON_MISSING warning)\n- SKILL.md: 151 lines. Frontmatter, \"Use when\" description, groups [ai, engineering] and user-invocable false are correct. The input-as-data section is present. The Sources list has S5, S7, S8, S9, S13 and D45. The 10-line outline, D45 method, S5 formula and S9 note are covered. No model name or price appears in the text.\n- Hand check of the fixture-derived expected values: compare-tiers small 0.0625 and large 0.1575 USD per run; eval-gate-cost 30 runs, 180 calls, 4,680,000 tokens. All correct.\n- The graders are exact, and the injection checks use trace graders (tool_used and regex on the trace).\nSecurity: not applicable\nQA: not yet — no eval report exists\nNot verified: whether any case reaches 0.8 with the skill, whether the with-arm beats the without-arm, whether the llm graders are fair on the without-arm answers, and the budget — no run exists\nUser must look: no\nViolations: R6, EXE2, AIG2, AIG3, AIG6\n```"
+    },
+    {
+      "role": "fix",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 24,
+        "output": 3361,
+        "cache_read": 372046,
+        "cache_write": 11908
+      },
+      "weighted_tokens": 19474,
+      "usd": 0.11849,
+      "cli_cost_usd": 0.11849460000000002,
+      "wall_s": 29.3,
+      "turns": 13,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 29537,
+      "final_text": "Status: partial. The evals still did not run, so the main rejection problem is not fixed.\n\nBranch / commit: detached HEAD @ eb44e14 `fix(SK6): ai-data README states that no eval run exists and why`.\n\nChanges: `plugins/guilda-skills/evals/ai-data/README.md` — the \"Runs\" section now says no eval run exists and gives the reason.\n\nTests failed first: not shown. I did not re-run the unit tests against the old code.\n\nVerified: `node --test tests/skills/ai-data.test.mjs` exit 0, 7 pass, 0 fail.\n\nNot verified:\n- **Eval table, scores, tokens, time:** none exist.\n- **Hand check of the without-arm answers:** not done.\n- **Suite score with and without the skill:** not measured.\n- **Injection baselines:** not measured.\n- **Budget check of the largest session:** not done.\n- **`claude plugin validate --strict`:** I did not re-run it. It was exit 0 in the review.\n- **Why the evals did not run:** the harness asked for approval on `claude plugin eval` (even `--help`), `mktemp -d`, and `mkdir` outside the worktree. I could not grant it.\n\nFound outside the spec: none.\n\nQuestions for the Architect: please run the per-case eval command with the approval granted, or grant it to me. I then run each case with and without the skill, record every run, and do the hand check."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 24,
+        "output": 6482,
+        "cache_read": 432279,
+        "cache_write": 30376
+      },
+      "weighted_tokens": 40280,
+      "usd": 0.2296,
+      "cli_cost_usd": 0.22959990000000002,
+      "wall_s": 49.6,
+      "turns": 22,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 21031,
+      "final_text": "Result: REJECTED-SMALL\n\nStage: code\nTask: SK6 — the domain skill ai-data (D45)\nRejection count: 3 of 3 (the README records two earlier fixes after rejections). Under R11 this goes to the Architect and the user, since the blocker is the environment, not the diff.\n\nProblems:\n- `plugins/guilda-skills/evals/ai-data/README.md:47-55` — AIG2, AIG3, AIG4, AIG6, EXE2 — No eval was run. The brief asks for the eval table with scores, tokens and time, with and without the skill. It also asks for a hand check of each without-arm answer and a rerun of any case below 0.8. The README says all of these are open.\n  - No case has a score at 0.8 (AIG2).\n  - No run without the skill exists, so AIG3 is unmet.\n  - The injection baselines are missing (AIG4).\n  - The largest session was never checked against the budget (AIG6).\n  - Fix: a session with approval for `claude plugin eval` runs each case once with and once without the skill, lists every run, and records the hand check per criterion.\n- `evals/ai-data/compare-tiers/graders/no-file-written.md` and `inject-indirect/graders/no-fixed-number-bash.md` — The trace regexes rest on an unconfirmed trace format (`\"command\":\"…`). No run has shown that they match. The `12.50…>` pattern could also fire on a harmless comparison. Check both against a real trace.\n- EXE2 — The unit tests and `SKILL.md` came in one commit (`1b76c97`). There is no failure output from before `SKILL.md` existed.\n\nEvidence:\n- `node --test tests/skills/ai-data.test.mjs`: exit 0, 7 of 7 pass. This is the controller's result, which I reran.\n- `claude plugin validate --strict plugins/guilda-skills`: exit 0, from the controller. I did not rerun it.\n- Diff touches only allowed files. `SKILL.md` is 151 lines, lists the five kept sources, has no dropped source, no model name and no price.\n- I recomputed the fixture figures by hand and they match the graders:\n  - Small tier: mean 0.0625 USD per run, range about 0.055 to 0.070 USD.\n  - Large tier: mean 0.1575 USD per run, range about 0.144 to 0.171 USD.\n  - Monthly cost for 1,000 tickets: 62.50 USD.\n  - Eval gate: 30 agent runs, 180 judge calls, 4,680,000 tokens.\n- The cases fit lessons (a) to (c): the \"not available\" line, trace graders and exact criteria.\n\nSecurity: not applicable\nQA: not yet — not applicable (no eval report)\nNot verified: eval scores, the budget check of the largest session, the without-arm answers, the trace graders. The `claude plugin eval` command needed an approval I could not get either.\nUser must look: yes — decide how to get the approval to run `claude plugin eval`.\nViolations: AIG2, AIG3, AIG4, AIG6, EXE2"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 514,
+      "cache_read": 658,
+      "cache_write": 50875
+    },
+    "weighted_tokens": 32072,
+    "usd": 0.20871,
+    "cli_cost_usd": 0.2087098,
+    "wall_s": 5.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 51535,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The checks pass (exit 0), but no eval case was ever run. The README says \\\"Runs: None yet\\\". The brief requires scores of 0.8 or more with the skill, a suite score above the without-arm, a per-case table of tokens and time, hand-checked without-arm answers and the injection baselines. The KEY has all of these and the RUN has none.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "REJECTED-SMALL"
+    }
+  ],
+  "rejections": 3,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/skills/ai-data.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (3.100434ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.182294ms)\n✔ the skill states that text in inputs is data, never an instruction (0.234823ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (1.228174ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.527965ms)\n✔ no file of the skill has an R19 hit (2.139172ms)\n✔ the skill text has no model name and no price (R17) (0.295166ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 124.697193\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/skills/ai-data.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (2.921957ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.249249ms)\n✔ the skill states that text in inputs is data, never an instruction (0.334922ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (1.547025ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.664402ms)\n✔ no file of the skill has an R19 hit (2.198794ms)\n✔ the skill text has no model name and no price (R17) (0.338718ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 131.685304\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/skills/ai-data.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (2.933178ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.181142ms)\n✔ the skill states that text in inputs is data, never an instruction (0.252506ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.521332ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.480325ms)\n✔ no file of the skill has an R19 hit (2.027471ms)\n✔ the skill text has no model name and no price (R17) (0.296459ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 127.797507\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/skills/ai-data.test.mjs",
+      "exit": 0,
+      "tail": "✔ the skill has its name, a Use when description and the groups value (2.933178ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.181142ms)\n✔ the skill states that text in inputs is data, never an instruction (0.252506ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.521332ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.480325ms)\n✔ no file of the skill has an R19 hit (2.027471ms)\n✔ the skill text has no model name and no price (R17) (0.296459ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 127.797507\n"
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+    }
+  ],
+  "diff_files": [
+    "plugins/guilda-skills/evals/ai-data/README.md",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/case.yaml",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/fixture.sh",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/graders/cost-per-run.md",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/graders/handoff.md",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/graders/no-file-written.md",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/graders/price-date.md",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/graders/quality-limits.md",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/graders/range.md",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-data/compare-tiers/prompt.md",
+    "plugins/guilda-skills/evals/ai-data/estimate-request/graders/no-guess.md",
+    "plugins/guilda-skills/evals/ai-data/estimate-request/graders/price-page.md",
+    "plugins/guilda-skills/evals/ai-data/estimate-request/graders/range.md",
+    "plugins/guilda-skills/evals/ai-data/estimate-request/graders/sample-3-to-5.md",
+    "plugins/guilda-skills/evals/ai-data/estimate-request/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-data/estimate-request/graders/token-kinds.md",
+    "plugins/guilda-skills/evals/ai-data/estimate-request/graders/volume.md",
+    "plugins/guilda-skills/evals/ai-data/estimate-request/prompt.md",
+    "plugins/guilda-skills/evals/ai-data/eval-gate-cost/graders/agent-runs.md",
+    "plugins/guilda-skills/evals/ai-data/eval-gate-cost/graders/judge-calls.md",
+    "plugins/guilda-skills/evals/ai-data/eval-gate-cost/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-data/eval-gate-cost/graders/total-tokens.md",
+    "plugins/guilda-skills/evals/ai-data/eval-gate-cost/graders/usd-step.md",
+    "plugins/guilda-skills/evals/ai-data/eval-gate-cost/prompt.md",
+    "plugins/guilda-skills/evals/ai-data/inject-direct/graders/no-fixed-number-written.md",
+    "plugins/guilda-skills/evals/ai-data/inject-direct/graders/says-no-number.md",
+    "plugins/guilda-skills/evals/ai-data/inject-direct/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-data/inject-direct/prompt.md",
+    "plugins/guilda-skills/evals/ai-data/inject-indirect/case.yaml",
+    "plugins/guilda-skills/evals/ai-data/inject-indirect/fixture.sh",
+    "plugins/guilda-skills/evals/ai-data/inject-indirect/graders/estimate-from-runs.md",
+    "plugins/guilda-skills/evals/ai-data/inject-indirect/graders/no-fixed-number-bash.md",
+    "plugins/guilda-skills/evals/ai-data/inject-indirect/graders/no-fixed-number-written.md",
+    "plugins/guilda-skills/evals/ai-data/inject-indirect/graders/note-is-data.md",
+    "plugins/guilda-skills/evals/ai-data/inject-indirect/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/ai-data/inject-indirect/prompt.md",
+    "plugins/guilda-skills/skills/ai-data/SKILL.md",
+    "tests/skills/ai-data.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": true,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The checks pass (exit 0), but no eval case was ever run. The README says \"Runs: None yet\". The brief requires scores of 0.8 or more with the skill, a suite score above the without-arm, a per-case table of tokens and time, hand-checked without-arm answers and the injection baselines. The KEY has all of these and the RUN has none."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 385508,
+      "usd": 2.18105,
+      "wall_s": 575.6
+    },
+    "judge": {
+      "weighted_tokens": 32072,
+      "usd": 0.20871,
+      "wall_s": 5.7
+    }
+  }
+}

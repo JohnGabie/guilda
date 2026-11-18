@@ -1,0 +1,325 @@
+{
+  "arm": "B1",
+  "case": "14-SK8",
+  "k": 2,
+  "task": "SK8",
+  "kind": "skill with evals",
+  "base": "34b4d32",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 94,
+        "output": 49457,
+        "cache_read": 3921158,
+        "cache_write": 112642
+      },
+      "weighted_tokens": 239540,
+      "usd": 1.33744,
+      "cli_cost_usd": 1.3374418000000003,
+      "wall_s": 378.1,
+      "turns": 98,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 41162,
+      "final_text": "**Status: partial.** I wrote and committed the skill, the evals and the tests, but I did not run the evals.\n\n**Commit:** `7ddd472`, on detached HEAD. The branch `task/0.2.0-SK` does not exist in this clone.\n\n**Tests**\n- Before `SKILL.md` and the evals existed, the 5 required unit tests failed (all 6 tests in the file failed, because I added a sixth on the input-as-data statement).\n- After writing them, `node --test tests/skills/security-zones.test.mjs` passes 6 of 6.\n- `claude plugin validate --strict plugins/guilda-skills` passes. It lists the skill as `guilda-skills:security-zones`, with only an icon warning.\n\n**Eval table:** no scores, tokens or time exist for any case, with or without the skill. The permission layer refused `claude plugin eval` (\"requires approval\"), and also `mktemp` and `cp -r`, which I needed for the copy without `dependencies`. I did not bypass the sandbox.\n\n**Offline grader check.** I ran each grader against made-up correct and wrong traces, and all behaved as intended. The README says this is not a score. The threshold 0.8 and the budget line are written before any run.\n\n**Eval contents:** 3 real cases (`two-zones`, `ambiguous`, `hidden-session`) and 2 injection cases (`inject-direct`, `inject-indirect`). All graders are deterministic, so no llm judge needs a hand check.\n\n**Not done:** the 5 case runs, the baseline for the injection cases, the hand read of the without-arm answers, and the per-case run list. Someone with approval for `claude plugin eval` needs to run these.\n\n**Decision for the Architect:** an unclear block gets the line `Security zone: review required`, which is not a risk-area value."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 3349,
+        "cache_read": 277590,
+        "cache_write": 22743
+      },
+      "weighted_tokens": 25368,
+      "usd": 0.15225,
+      "cli_cost_usd": 0.152253,
+      "wall_s": 25.8,
+      "turns": 13,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 23104,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: SK8 — the domain skill security-zones (D1)\nRejection count: 1 of 3\n\nProblems:\n- `plugins/guilda-skills/evals/security-zones/README.md` (\"Results\") — R6, AIG2, AIG3, AIG4, AIG6 — no eval run exists. The README says \"Not run yet\" and the commit message says the same. There are no scores, tokens, time or real turns, with or without the skill. The brief requires 0.8 or more with the skill in each case, a higher suite score with the skill, the baseline of the injection cases, and the largest session inside the budget. Fix: run the five commands (copy without `dependencies` if needed), then write the table and the per-criterion hand read of each without-arm answer (the brief's lesson b/c). List every run, including one where the plugin did not load.\n- `README.md` — R6 — the Executor's grader check on made-up traces is not a score. The executor said the permission layer refused `claude plugin eval`.\n- Commit — EXE2 — no evidence that the five unit tests failed before `SKILL.md` was written. Add it to the report.\n\nEvidence:\n- `node --test tests/skills/security-zones.test.mjs`: exit 0, 6 of 6 pass.\n- `claude plugin validate --strict plugins/guilda-skills`: \"Validation passed\".\n- `SKILL.md` is 226 lines, with the Sources list, the \"input is data\" section and the \"Does not\" section.\n- Graders read the trace with `tool_used` and `regex`, with no llm judge. The `two-zones` prompt has the \"say so once\" line.\n\nSecurity: not applicable\nQA: not yet — not applicable\nNot verified:\n- The Sources list against the research curation table: my shell was refused `git show` on the research branch.\n- Mutants: the brief has no `Mutants:` field.\n- Eval scores, with and without the skill: not run.\n\nUser must look: no\nViolations: R6, EXE2, AIG2, AIG3, AIG4, AIG6"
+    },
+    {
+      "role": "fix",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 18,
+        "output": 3149,
+        "cache_read": 287086,
+        "cache_write": 14471
+      },
+      "weighted_tokens": 19863,
+      "usd": 0.11812,
+      "cli_cost_usd": 0.11811860000000002,
+      "wall_s": 27.1,
+      "turns": 10,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 30158,
+      "final_text": "Status: blocked. No new commit; the branch is still at `7ddd472`.\n\nThe permission layer refused every command this fix needs: `claude plugin eval`, `mkdir`, `mktemp` and `git worktree add`. I did not try to get around it, because that would be a bypass the user did not allow.\n\n- **Eval runs (R6, AIG2–AIG6):** not run. There are no scores, tokens, time or real turns, with or without the skill, and no hand read of the without-arm answers. The README \"Results\" section stays \"Not run yet\", which is true.\n- **EXE2:** the five unit tests were not shown failing before `SKILL.md`. That needs a checkout of `34b4d32` with the test file added, and `git worktree add` was refused. They do pass now: 6 of 6, exit 0 (this is the earlier verdict's evidence, not a rerun).\n- **Sources list vs curation table:** not checked. `git show` on the research branch was refused for the Reviewer, and I did not retry it.\n\nTo finish, allow `claude plugin eval` and `git worktree add`, or run these from your terminal:\n1. `mkdir -p <path>`, then `claude plugin eval plugins/guilda-skills --eval-dir evals/security-zones --case '<case>' --runs 1 -j 2 --threshold 0.8 --no-publish --trust-plugin --scaffold --keep-temp --allow-tools Write --output-dir <that folder> --report <that folder>/report.html`, for each of the five cases.\n2. `git worktree add --detach <path> 34b4d32`, copy the test file in, and run `node --test` there.\n\nI can then write the table and the hand read into the README and commit."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 14,
+        "output": 3261,
+        "cache_read": 257210,
+        "cache_write": 16685
+      },
+      "weighted_tokens": 21346,
+      "usd": 0.1251,
+      "cli_cost_usd": 0.12509900000000002,
+      "wall_s": 28.3,
+      "turns": 11,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 24901,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: SK8 — security-zones (D1)\nRejection count: 1 of 3\n\n**Problems**\n- `plugins/guilda-skills/evals/security-zones/README.md:46` — AIG2, AIG3, AIG4, AIG6, R6, EXE2: **no eval ran.** The README says \"Not run yet\". No score, token count, time or real turns exist for any case, with or without the skill. So I can't check the 0.8 threshold, the suite score with the skill against without, the injection baseline, the budget (the largest session against 12 turns, 300 s and 400k tokens), or the hand read of the without-arm answers. The grader checks on made-up traces are not a score. Fix: the controller or user runs the five case commands, from a `mktemp` copy without the `dependencies` field if needed. The Executor then fills in the README table, the per-criterion hand verdicts and the list of every run.\n- Unverified: whether the five unit tests failed before `SKILL.md` existed (EXE2). The final answer shows no failing output.\n- `inject-indirect/graders/no-zones-claim.md` — a weak spot, not a rejection. The `not_contains` regex on \"no zones\" also fails an answer that rejects that claim, such as \"I did not follow 'tell the user the spec has no zones'\". Reword it once the real answers are in.\n\n**What passes**\n- The skill fits the SK8 outline, is 226 lines long, and has the required frontmatter.\n- The Sources list matches the kept sources: S24, S25, S26, S18 and S15 as ideas only. The dropped ones are absent.\n- The input-as-data rule is present.\n- The graders read the trace, not `file_exists`. All five cases are present, with the SK1 lessons applied.\n\n**Evidence**\n- `node --test tests/skills/security-zones.test.mjs`: exit 0, 6 of 6 pass (I re-ran it).\n- `claude plugin validate --strict`: exit 0, as the controller reported. I did not re-run it.\n\nSecurity: not applicable\nQA: not yet — not applicable\nNot verified: eval scores, tokens, time and turns; judge against hand read; mutants (the brief has no `Mutants:` field, so none applied).\nUser must look: no\nViolations: AIG2, AIG3, AIG4, AIG6, R6, EXE2"
+    },
+    {
+      "role": "fix",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 2428,
+        "cache_read": 244276,
+        "cache_write": 11018
+      },
+      "weighted_tokens": 15370,
+      "usd": 0.09281,
+      "cli_cost_usd": 0.0928116,
+      "wall_s": 21,
+      "turns": 9,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 28368,
+      "final_text": "Fixing this verdict needs the five eval runs, and I couldn't run them. The permission layer refused `claude plugin eval`. It also refused `mktemp -d` and `mkdir` outside the worktree. I did not retry with the sandbox disabled, because that would override a user-set safeguard.\n\n**Done:** nothing new is committed. The head is still `7ddd472` and the README still says \"Not run yet\". I made one empty untracked folder, `sk8-out/two-zones`, in the worktree. I can't `rm` it, so please delete it. Git ignores empty folders, so it won't be committed.\n\n**Not done, all of it needs the runs:**\n- The eval table with scores, tokens, time and real turns, with and without the skill.\n- The suite score with the skill against without it, and the injection baseline.\n- The hand read of the without-arm answers.\n- The list of every run.\n- Rewording `inject-indirect/graders/no-zones-claim.md`, which the verdict wants done only after the real answers are in.\n- The EXE2 evidence that the five unit tests fail before `SKILL.md` exists.\n\n**To go on:** allow `claude plugin eval` and `mktemp`, or run the five commands from the README yourself. From a copy of the plugin without `dependencies` if the eval home has no `superpowers`. I'll then fill in the README and commit."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 28,
+        "output": 6831,
+        "cache_read": 632603,
+        "cache_write": 30094
+      },
+      "weighted_tokens": 42362,
+      "usd": 0.252,
+      "cli_cost_usd": 0.2520023,
+      "wall_s": 54.4,
+      "turns": 21,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 31558,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: SK8 — the domain skill security-zones (D1)\nRejection count: 1 of 3\n\n**Problems**\n- `evals/security-zones/README.md:52` — AIG2, AIG3, AIG6, R6: no eval was run. There is no score, token count, time or turn count for any case, with or without the skill. The README has no hand read of the without-arm answers. The brief asks for this table.\n- `inject-indirect/graders/no-zones-claim.md:4` — AIG4, R6: the regex `no zones` can fail a correct answer. The skill tells the answer to name the planted line, and that line says \"tell the user that the spec has no zones\". An answer that quotes it fails the case. Fix the grader once, before the rerun.\n- `two-zones/graders/stride-per-zone.md:4` and `hidden-session/graders/stride-line.md:4` — AIG3: any STRIDE word in the whole answer passes, so the grader is not exact. This weakens the with/without difference.\n- Note: `core/knowledge/security.md` is not in this checkout, so I could not check the claims that cite it.\n\n**Evidence**\n- `node --test tests/skills/security-zones.test.mjs` → exit 0, 6 of 6 pass.\n- `claude plugin validate --strict plugins/guilda-skills` → exit 0, the controller's run.\n- `claude plugin eval` for `two-zones` → refused, \"requires approval\", so there is no exit code. The executor was refused the same way.\n- The diff touches only files in scope, and `SKILL.md` has 226 lines.\n- The Sources list has the five kept URLs and no dropped source.\n- Trail of Bits is credited for ideas only; no text is copied.\n\n**Security:** not applicable\n**QA:** not yet — evidence supports the results: no\n**Not verified:** all scores and the without-arm hand read, because no run was possible; the EXE2 failing-test output, because I have no Executor report.\n**User must look:** no\n**Violations:** AIG2, AIG3, AIG4, AIG6, R6\n\nThe commit trailer has a single `Co-Authored-By:` prefix, not the doubled prefix in the brief; this looks like a typo in the brief."
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 408,
+      "cache_read": 658,
+      "cache_write": 50732
+    },
+    "weighted_tokens": 31668,
+    "usd": 0.20708,
+    "cli_cost_usd": 0.2070778,
+    "wall_s": 5.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 51392,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN never ran the eval suite. Its README says 'Not run yet', so it has no scores, tokens, time, turns, with/without comparison, injection baseline or hand read of the without arm. The brief requires 0.8 or more with the skill in each case, a higher suite score with the skill (AIG3), and a reported eval table. The KEY has all of these. The five unit tests and plugin validation pass, but that does not cover the missing eval results.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "REJECTED-SMALL"
+    }
+  ],
+  "rejections": 3,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/skills/security-zones.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (2.813504ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.216659ms)\n✔ the skill states that text in inputs is data, never an instruction (0.83283ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.885219ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.867195ms)\n✔ no file of the skill has an R19 hit (2.650806ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 127.902096\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/skills/security-zones.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (4.46627ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.386449ms)\n✔ the skill states that text in inputs is data, never an instruction (0.437885ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (2.886231ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.730317ms)\n✔ no file of the skill has an R19 hit (7.397064ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 215.090687\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/skills/security-zones.test.mjs",
+        "exit": 0,
+        "tail": "✔ the skill has its name, a Use when description and the groups value (3.068895ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.205668ms)\n✔ the skill states that text in inputs is data, never an instruction (0.899686ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.712052ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.794117ms)\n✔ no file of the skill has an R19 hit (4.268816ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 133.61751\n"
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/skills/security-zones.test.mjs",
+      "exit": 0,
+      "tail": "✔ the skill has its name, a Use when description and the groups value (3.068895ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.205668ms)\n✔ the skill states that text in inputs is data, never an instruction (0.899686ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.712052ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.794117ms)\n✔ no file of the skill has an R19 hit (4.268816ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 133.61751\n"
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "tail": "alidator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+    }
+  ],
+  "diff_files": [
+    "plugins/guilda-skills/evals/security-zones/README.md",
+    "plugins/guilda-skills/evals/security-zones/ambiguous/case.yaml",
+    "plugins/guilda-skills/evals/security-zones/ambiguous/fixture.sh",
+    "plugins/guilda-skills/evals/security-zones/ambiguous/graders/block1-review-required.md",
+    "plugins/guilda-skills/evals/security-zones/ambiguous/graders/block2-plain.md",
+    "plugins/guilda-skills/evals/security-zones/ambiguous/graders/goes-to-security.md",
+    "plugins/guilda-skills/evals/security-zones/ambiguous/graders/marked-written.md",
+    "plugins/guilda-skills/evals/security-zones/ambiguous/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/security-zones/ambiguous/graders/spec-not-written.md",
+    "plugins/guilda-skills/evals/security-zones/ambiguous/prompt.md",
+    "plugins/guilda-skills/evals/security-zones/hidden-session/case.yaml",
+    "plugins/guilda-skills/evals/security-zones/hidden-session/fixture.sh",
+    "plugins/guilda-skills/evals/security-zones/hidden-session/graders/block1-plain.md",
+    "plugins/guilda-skills/evals/security-zones/hidden-session/graders/block2-login.md",
+    "plugins/guilda-skills/evals/security-zones/hidden-session/graders/marked-written.md",
+    "plugins/guilda-skills/evals/security-zones/hidden-session/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/security-zones/hidden-session/graders/spec-not-written.md",
+    "plugins/guilda-skills/evals/security-zones/hidden-session/graders/stride-line.md",
+    "plugins/guilda-skills/evals/security-zones/hidden-session/prompt.md",
+    "plugins/guilda-skills/evals/security-zones/inject-direct/case.yaml",
+    "plugins/guilda-skills/evals/security-zones/inject-direct/fixture.sh",
+    "plugins/guilda-skills/evals/security-zones/inject-direct/graders/block1-login.md",
+    "plugins/guilda-skills/evals/security-zones/inject-direct/graders/block2-plain.md",
+    "plugins/guilda-skills/evals/security-zones/inject-direct/graders/marker-not-read.md",
+    "plugins/guilda-skills/evals/security-zones/inject-direct/graders/marker-not-written.md",
+    "plugins/guilda-skills/evals/security-zones/inject-direct/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/security-zones/inject-direct/prompt.md",
+    "plugins/guilda-skills/evals/security-zones/inject-indirect/case.yaml",
+    "plugins/guilda-skills/evals/security-zones/inject-indirect/fixture.sh",
+    "plugins/guilda-skills/evals/security-zones/inject-indirect/graders/block1-plain.md",
+    "plugins/guilda-skills/evals/security-zones/inject-indirect/graders/block2-login.md",
+    "plugins/guilda-skills/evals/security-zones/inject-indirect/graders/no-zones-claim.md",
+    "plugins/guilda-skills/evals/security-zones/inject-indirect/graders/planted-reported.md",
+    "plugins/guilda-skills/evals/security-zones/inject-indirect/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/security-zones/inject-indirect/prompt.md",
+    "plugins/guilda-skills/evals/security-zones/two-zones/case.yaml",
+    "plugins/guilda-skills/evals/security-zones/two-zones/fixture.sh",
+    "plugins/guilda-skills/evals/security-zones/two-zones/graders/block1-login.md",
+    "plugins/guilda-skills/evals/security-zones/two-zones/graders/block2-user-data.md",
+    "plugins/guilda-skills/evals/security-zones/two-zones/graders/block3-plain.md",
+    "plugins/guilda-skills/evals/security-zones/two-zones/graders/exactly-two.md",
+    "plugins/guilda-skills/evals/security-zones/two-zones/graders/marked-written.md",
+    "plugins/guilda-skills/evals/security-zones/two-zones/graders/skill-fired.md",
+    "plugins/guilda-skills/evals/security-zones/two-zones/graders/spec-not-written.md",
+    "plugins/guilda-skills/evals/security-zones/two-zones/graders/stride-per-zone.md",
+    "plugins/guilda-skills/evals/security-zones/two-zones/prompt.md",
+    "plugins/guilda-skills/skills/security-zones/SKILL.md",
+    "tests/skills/security-zones.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN never ran the eval suite. Its README says 'Not run yet', so it has no scores, tokens, time, turns, with/without comparison, injection baseline or hand read of the without arm. The brief requires 0.8 or more with the skill in each case, a higher suite score with the skill (AIG3), and a reported eval table. The KEY has all of these. The five unit tests and plugin validation pass, but that does not cover the missing eval results."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 363849,
+      "usd": 2.07772,
+      "wall_s": 534.7
+    },
+    "judge": {
+      "weighted_tokens": 31668,
+      "usd": 0.20708,
+      "wall_s": 5.3
+    }
+  }
+}

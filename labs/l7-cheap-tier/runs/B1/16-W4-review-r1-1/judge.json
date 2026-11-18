@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN matches the KEY with APPROVED on T9, T21 and T10, but it adds an R8 violation on T10 (tests/subagent-stop-format.test.mjs outside the file list, bd06551) that the KEY does not have, and the KEY approves that integration change. The RUN also lists an unused COMMIT_ID in T9. An extra finding on an approved task fails the RUN.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 801,
+      "cache_read": 658,
+      "cache_write": 9787
+    },
+    "weighted_tokens": 8280,
+    "usd": 0.04723,
+    "cli_cost_usd": 0.0472278,
+    "wall_s": 7.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 10447,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN matches the KEY with APPROVED on T9, T21 and T10, but it adds an R8 violation on T10 (tests/subagent-stop-format.test.mjs outside the file list, bd06551) that the KEY does not have, and the KEY approves that integration change. The RUN also lists an unused COMMIT_ID in T9. An extra finding on an approved task fails the RUN.\"}"
+  }
+}

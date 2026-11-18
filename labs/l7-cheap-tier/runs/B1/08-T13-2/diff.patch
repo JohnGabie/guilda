@@ -1,0 +1,538 @@
+diff --git a/core/glossary.md b/core/glossary.md
+index 2e2fb14..a68fdd6 100644
+--- a/core/glossary.md
++++ b/core/glossary.md
+@@ -30,6 +30,14 @@ Source: guilda design, sections 6 and 7.
+ - **field report**: the output of guilda:report, a report from a project to the guilda repository, apart from the reports of the Executor and of QA. Forbidden: feedback, bug report.
+ - **lab report**: the fixed output of a lab, in the form of D34, with the agent ID of the agent that ran it. Forbidden: findings doc, spike notes.
+ - **Lab group**: the role group that researches, runs experiments and studies data for the other groups (D25, D45); one run of it is a lab. Forbidden: research team, lab team.
++- **block**: one part of a spec with a stable ID (a decision, a task, a scenario), the unit that a link and a hash cover. Forbidden: chunk, snippet.
++- **agent ID**: the identifier that the host gives one agent run, recorded in the queue journal. Forbidden: agent name, handle.
++- **address**: the name of one dispatch, one joined agent or one fixed role on the bus, that stays the same when the agent behind it changes. Forbidden: mailbox name, agent handle.
++- **queue journal**: the append-only file .guilda/queue/journal.jsonl that records each task, dispatch, signal and state change, with one writer. Forbidden: job log, task list.
++- **signal**: a file that a worker writes under .guilda/queue/signals/ to say that it started, that it is alive, or that it ended. Forbidden: ping, beacon.
++- **audit log**: the file .guilda/audit.jsonl with one line for each tool call of a subagent, with no command text and no file content. Forbidden: activity log, tool log.
++- **block index**: the generated file .guilda/trace/index.json that maps each block ID to its file, its line range, its hash and its citers. Forbidden: spec map, ID table.
++- **cost record**: the file that the cost script writes at the end of a build, with the tokens and the cost of each task, block and build. Forbidden: bill, invoice.
+ 
+ ## Approval of the terms
+ 
+diff --git a/core/glossary.md.new b/core/glossary.md.new
+new file mode 100644
+index 0000000..a68fdd6
+--- /dev/null
++++ b/core/glossary.md.new
+@@ -0,0 +1,50 @@
++# Glossary
++
++This glossary is the controlled dictionary of guilda (ASD-STE100). It holds the process terms.
++The project glossary, `docs/superpowers/specs/GLOSSARY.md`, holds the domain terms of each project.
++
++Each term has one definition and a list of forbidden words. Use the term. Do not use a forbidden word for the thing the term names (R16).
++Each line has this format: `- **<term>**: <definition>. Forbidden: <word>, <word>.`
++
++## Process terms
++
++Source: guilda design, sections 6 and 7.
++
++- **brief**: the fixed task text that the Architect writes for one Executor, with its file list, contract, tests and Acceptance criteria. Forbidden: ticket, assignment.
++- **spec**: the design document of one feature, with its Acceptance scenarios, that the user approves in a separate message. Forbidden: specification draft, requirements document, PRD.
++- **plan**: the ordered list of tasks that builds a spec, kept as a `## Plan: Part N` section of the feature MD, or in `<feature>.plan.md` next to it. Forbidden: to-do list, schedule.
++- **executor**: the agent that writes the code of one brief. Forbidden: implementer, developer, coder.
++- **reviewer**: the agent that compares the diff with the brief and the spec and writes a verdict. Forbidden: inspector, checker.
++- **QA**: the agent that tests the running product and reports one result for each Acceptance scenario. Forbidden: tester.
++- **security**: the optional agent that reviews the diff of a task in a risk area, and points at problems but never edits. Forbidden: auditor, pentester.
++- **architect**: the role that writes the spec, the plan and the briefs, and runs in the main session. Forbidden: planner, designer.
++- **controller**: the main Claude Code session, which dispatches each role as a subagent and integrates the results. Forbidden: orchestrator, coordinator.
++- **lab**: an experiment in an isolated branch that tests a concept with a measurable PASS before the build starts. Forbidden: playground, POC.
++- **verdict**: the fixed output of the Reviewer or Security, with a `Result:` line and a `Violations:` line. Forbidden: feedback, opinion.
++- **process level**: the value of the process field in .guilda/config.json, light or full, that sets the review cycle and the gates but never a law. Forbidden: process mode, process profile.
++- **security zone**: a spec block that the Architect marks because it touches a risk area, and that gets a Security review at each process level. Forbidden: hot spot, sensitive area.
++- **review unit**: the work that one Reviewer cycle covers and that the rejections count against: a task at full, the integration at light. Forbidden: review batch, review scope.
++- **domain skill**: a skill with the knowledge of one area that a brief names in its Skills field, and that the Executor and the Reviewer both load. Forbidden: specialist agent, area agent.
++- **triage**: the step before each brief that sends an open question to the Lab, a risk area to Security, and a decided change to Engineering. Forbidden: task routing, intake.
++- **mutant**: one named change to the product code that makes a new test fail, classified as killed, survived or equivalent. Forbidden: bug injection, fault seed.
++- **field report**: the output of guilda:report, a report from a project to the guilda repository, apart from the reports of the Executor and of QA. Forbidden: feedback, bug report.
++- **lab report**: the fixed output of a lab, in the form of D34, with the agent ID of the agent that ran it. Forbidden: findings doc, spike notes.
++- **Lab group**: the role group that researches, runs experiments and studies data for the other groups (D25, D45); one run of it is a lab. Forbidden: research team, lab team.
++- **block**: one part of a spec with a stable ID (a decision, a task, a scenario), the unit that a link and a hash cover. Forbidden: chunk, snippet.
++- **agent ID**: the identifier that the host gives one agent run, recorded in the queue journal. Forbidden: agent name, handle.
++- **address**: the name of one dispatch, one joined agent or one fixed role on the bus, that stays the same when the agent behind it changes. Forbidden: mailbox name, agent handle.
++- **queue journal**: the append-only file .guilda/queue/journal.jsonl that records each task, dispatch, signal and state change, with one writer. Forbidden: job log, task list.
++- **signal**: a file that a worker writes under .guilda/queue/signals/ to say that it started, that it is alive, or that it ended. Forbidden: ping, beacon.
++- **audit log**: the file .guilda/audit.jsonl with one line for each tool call of a subagent, with no command text and no file content. Forbidden: activity log, tool log.
++- **block index**: the generated file .guilda/trace/index.json that maps each block ID to its file, its line range, its hash and its citers. Forbidden: spec map, ID table.
++- **cost record**: the file that the cost script writes at the end of a build, with the tokens and the cost of each task, block and build. Forbidden: bill, invoice.
++
++## Approval of the terms
++
++The user approves each term list. The user approves the core list when the user merges its pull request to guilda.
++The Reviewer rejects a forbidden word only after the user approves the list. Before the approval, the Reviewer records the word as a note.
++
++## Examples
++
++- Wrong: `The implementer sends the ticket to the checker.`
++- Right: The Executor sends the diff to the Reviewer.
+diff --git a/core/rules.md b/core/rules.md
+index 0bebd0c..60fd0a6 100644
+--- a/core/rules.md
++++ b/core/rules.md
+@@ -147,3 +147,13 @@ Check: law — SessionStart, and PreToolUse on a guilda skill or a `guilda:*` ag
+ Rule:  Load a guilda skill only when its `groups` list has your role group or the value `shared`.
+ Why:   A skill of another group gives an agent methods that its role must not use, such as `red-team` in an Engineering Executor.
+ Check: law — PreToolUse refuses a `Skill` call of a guilda skill from an agent that has no role group, or no group of the skill.
++
++### R31 — Cite each block that a task uses
++Rule:  Give each plan task and each brief a `Uses:` line that cites each block it uses with its hash.
++Why:   A change to a cited block then reaches each task that used it, with no full read of the spec again.
++Check: gate — The Reviewer runs the trace check. It rejects a task or brief with no `Uses:` line, an unknown or ambiguous ID, or an unread suspect link.
++
++### R32 — One writer for the queue
++Rule:  Change the queue only through the queue script, as the writer role, and never edit its files by hand.
++Why:   A second writer or a hand edit breaks the journal, and then the state of the flow is a guess.
++Check: law — PreToolUse refuses a Write, an Edit or a common shell write to the queue files. It also refuses a queue script call from a caller that is not the writer role.
+diff --git a/core/rules.md.new b/core/rules.md.new
+new file mode 100644
+index 0000000..60fd0a6
+--- /dev/null
++++ b/core/rules.md.new
+@@ -0,0 +1,159 @@
++# guilda core rules
++
++Each rule has an ID. Cite the ID in a verdict or a report: "violates R3".
++Check levels: law = a hook blocks the action. Gate = the Reviewer rejects the work. Judgment = text only.
++
++### R1 — Source of truth
++Rule:  Take facts from the approved spec first, the docs second and the rules file third, never from the conversation.
++Why:   The conversation and model memory change between sessions, so work built on them drifts from the approved design.
++Check: gate — The Reviewer rejects a decision whose only source is the conversation or model memory.
++
++### R2 — Stop and ask on a conflict or a vague spec
++Rule:  If two sources conflict or the spec is vague, stop and ask the user before you continue.
++Why:   A guess at the intent builds the wrong thing and hides the gap in the spec.
++Check: gate — The Reviewer rejects work that settles a conflict or a vague point without an answer from the user.
++
++### R3 — Spec before code
++Rule:  Do not write product code before the user approves the spec in a separate message.
++Why:   Code from an unapproved spec builds the wrong thing.
++Check: gate — The Reviewer rejects product code whose spec has no separate approval message from the user.
++
++### R4 — One MD per feature; the plan is a section or one plan file
++Rule:  Write each plan as a `## Plan: Part N` section of its feature MD, or in `<feature>.plan.md` next to it.
++Why:   One place for each plan keeps the spec, its Acceptance scenarios and its plan in step.
++Check: law — PreToolUse refuses a new file in `docs/superpowers/plans/`, and a new `*.plan.md` file whose `<feature>.md` is not in the same folder.
++
++### R5 — Memory is a guess
++Rule:  Label a claim from model memory "guess (memory)" until you verify it in the project or in current official sources.
++Why:   Model memory is often old or wrong, so a decision that rests on it fails later.
++Check: gate — The Reviewer rejects a spec decision, a brief or a verdict that rests on an unverified claim.
++
++### R6 — Evidence, real exit codes, "not verified"
++Rule:  Back each claim with evidence: the real exit code and the unfiltered output, or the words "not verified".
++Why:   Nobody can check a claim without evidence, and a false "passed" ships a defect.
++Check: gate — The Reviewer runs the checks again and rejects a claim that has no evidence.
++
++### R7 — Reviewer independence
++Rule:  Never approve your own work, and as Reviewer, read the spec and the diff before the Executor's answer.
++Why:   The Executor's answer frames the diff and hides the defects that an independent reader finds.
++Check: gate — The controller rejects a verdict from the agent that wrote the work.
++
++### R8 — One concern per agent, one owner per file
++Rule:  Give each agent one concern, and never let two agents edit the same file.
++Why:   Two agents on one file overwrite each other's work, and a mixed concern hides defects.
++Check: gate — The Reviewer rejects a diff that changes a file outside the file list of its brief.
++
++### R9 — A failed agent delivered nothing
++Rule:  Count the output of a failed agent as nothing delivered, and run all checks again before you integrate.
++Why:   A failed agent can leave partial changes that look complete.
++Check: gate — The Reviewer rejects integrated work that has no new check run after an agent failure.
++
++### R10 — Tier escalation
++Rule:  If an Executor fails twice on the same problem, move the task up one tier.
++Why:   A third attempt at the same tier repeats the same failure.
++Check: gate — The Reviewer rejects a third attempt that runs at the tier of the two failures.
++
++### R11 — Small or large rejection; 3 rejections escalate
++Rule:  Send small rejections to the Executor, large to the Architect, and the third to the Architect and the user.
++Why:   A large fix changes a spec scenario, an Acceptance criterion, a contract or the file list, and only the Architect owns them.
++Check: gate — The verdict states `REJECTED-SMALL` or `REJECTED-LARGE`. The controller counts the rejections of each review unit: a task at `full`, the integration at `light`. A verdict with `Stage: spec` does not count. QA sends its report to the Reviewer, never to the Executor.
++
++### R12 — The human decides
++Rule:  Ask the user before any decision on taste, scope, numbers, merge, release or an irreversible action.
++Why:   These decisions carry the risk and the values of the user, and an agent cannot know them.
++Check: gate — The Reviewer rejects work that makes one of these decisions without an answer from the user.
++
++### R13 — Decisions through the question tool
++Rule:  Ask each decision in the question tool in plain words, with context, 2 to 4 options and the recommended first.
++Why:   The context (where, what, a concrete scenario, the effect of each option) lets the user decide; a decision in a long reply was missed five times, and a rule ID with no meaning was not understood.
++Check: judgment — No hook and no Reviewer sees the questions, so this rule is text only.
++
++### R14 — The Architect disagrees
++Rule:  As Architect, disagree with the user when you have a reason, and give the reason and the evidence.
++Why:   An Architect that agrees with an error to be polite ships the error.
++Check: judgment — Only the conversation shows a disagreement, so no hook and no Reviewer can check it.
++
++### R15 — ASD-STE100 at full strength
++Rule:  Write every text that agents read or write in ASD-STE100, by all of the writing rules.
++Why:   Short and exact text is easy to follow and to check, and a lighter level invites exceptions.
++Check: gate — The Reviewer rejects text that breaks a writing rule, and the automatic ste-check report lists each finding.
++
++### R16 — Glossary terms; no forbidden words
++Rule:  Name each process or domain thing by its glossary term, and never use a forbidden word for it.
++Why:   One term for one thing removes doubt about what a text refers to.
++Check: gate — The Reviewer rejects a forbidden word, and the automatic ste-check report lists each one.
++
++### R17 — Model names only in the tiers file
++Rule:  Write model names only in `core/tiers.json` and in the `model:` frontmatter line of an agent.
++Why:   Model names change often, and one file makes each change one edit.
++Check: gate — The Reviewer rejects a model name in any other place, and `scripts/lint-rules.mjs` lists each one.
++
++### R18 — Context diary before compaction
++Rule:  Fill the context diary before you compact the context.
++Why:   Compaction loses the decisions, the corrections of the user and the next steps that the summary leaves out.
++Check: law — PreCompact blocks a manual compaction while the diary has an unfilled section.
++
++### R19 — No secrets or absolute paths in commits
++Rule:  Never commit a secret or an absolute machine path.
++Why:   A commit stays in the history, and a secret or a personal path in it leaks to every clone.
++Check: law — PreToolUse scans the staged and changed lines of each `git commit` and refuses a secret or an absolute path.
++
++### R20 — Deletion safety rules in every brief that deletes
++Rule:  Copy the rules of `core/deletion-safety.md` into each brief whose code deletes, moves or overwrites files.
++Why:   A subagent starts without these rules, and one wrong path in a delete destroys work for good.
++Check: gate — The Reviewer rejects a diff that deletes files when its brief has no `Deletion rules:` field.
++
++### R21 — QA demands its named tools
++Rule:  If the tool named for a scenario is missing, mark the scenario `NOT VERIFIED` and name the tool.
++Why:   A scenario that passes without its tool is a guess, not a test.
++Check: gate — The Reviewer rejects a QA report that marks a scenario `PASSED` without its named tool.
++
++### R22 — QA in two phases
++Rule:  Test each Acceptance criterion alone first, then test around the change and report those findings as out-of-scope notes.
++Why:   Phase 1 proves the request, and phase 2 finds breaks in neighbor screens and integrations.
++Check: gate — The Reviewer rejects a QA report that does not show both phases.
++
++### R23 — Definition of done scales with the change
++Rule:  Before you report a change done, meet every item of the definition of done for its size.
++Why:   A typo needs less proof than a feature, and one fixed list either wastes work or skips risk.
++Check: gate — The Reviewer rejects a change that misses an item of the definition of done for its size.
++
++### R24 — One review cycle for each review unit
++Rule:  Give each plan task its own Executor ↔ Reviewer cycle at `full`, and one review of the integration at `light`.
++Why:   A cycle that covers several tasks hides defects in a large diff, and a `light` project accepts that risk by choice.
++Check: gate — At `full`, the Reviewer rejects a diff that holds more than one plan task, and each task closes only on a written approval of the Reviewer. At `light`, the controller closes the integration only on a written approval of the Reviewer.
++
++### R25 — The owner classifies a rule change
++Rule:  Ask the project owner if a rule change is for this project only or for all projects.
++Why:   A wrong guess spreads a local rule to every project or keeps a core improvement in one project.
++Check: judgment — Only the owner knows the intent, so no hook and no Reviewer can check this rule.
++
++### R26 — Labs run in a dispatched agent
++Rule:  Run each lab, experiment or spike in a dispatched agent, never in the controller session.
++Why:   The controller writes the hypothesis and gives the verdict, so a lab that it runs itself grades its own work and fills its context.
++Check: gate — The Reviewer rejects a lab report that has no agent ID of the agent that ran the lab (D34).
++
++### R27 — Truth first; only the leads disagree
++Rule:  Report the evidence with its limits, never make a result look better, and send each objection to your lead.
++Why:   A grader that preferred a fake success to an honest failure built a wrong product (D39), and only a lead argues with the user (D46).
++Check: judgment — No check can see truth yet, so a Lab study (D39, D46) refines this rule in a later release.
++
++### R28 — Tell the user when guilda is not set up
++Rule:  With no `.guilda/` folder, tell the user that guilda is not set up, and run no other law.
++Why:   A plugin that loads and does nothing looks like it works, so the user trusts checks that never ran (#2, #11).
++Check: law — SessionStart, and PreToolUse on a guilda skill or a `guilda:*` agent, print the set-up notice.
++
++### R30 — Skills by role group
++Rule:  Load a guilda skill only when its `groups` list has your role group or the value `shared`.
++Why:   A skill of another group gives an agent methods that its role must not use, such as `red-team` in an Engineering Executor.
++Check: law — PreToolUse refuses a `Skill` call of a guilda skill from an agent that has no role group, or no group of the skill.
++
++### R31 — Cite each block that a task uses
++Rule:  Give each plan task and each brief a `Uses:` line that cites each block it uses with its hash.
++Why:   A change to a cited block then reaches each task that used it, with no full read of the spec again.
++Check: gate — The Reviewer runs the trace check. It rejects a task or brief with no `Uses:` line, an unknown or ambiguous ID, or an unread suspect link.
++
++### R32 — One writer for the queue
++Rule:  Change the queue only through the queue script, as the writer role, and never edit its files by hand.
++Why:   A second writer or a hand edit breaks the journal, and then the state of the flow is a guess.
++Check: law — PreToolUse refuses a Write, an Edit or a common shell write to the queue files. It also refuses a queue script call from a caller that is not the writer role.
+diff --git a/scripts/hooks/session-start.mjs b/scripts/hooks/session-start.mjs
+index 1cbb3d5..4f5259f 100644
+--- a/scripts/hooks/session-start.mjs
++++ b/scripts/hooks/session-start.mjs
+@@ -9,6 +9,7 @@ import { resolveProjectDir, resolvePluginRoot, runHookMain } from '../lib/hook-i
+ const DIARY_LINES = 220;
+ const ESCALATION_THRESHOLD = 2;
+ const BROKEN_NOTICE_TAIL = 'guilda runs with safe defaults. Run guilda:init to fix .guilda/config.json.';
++const SESSION_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
+ const MARKER_FILE = '.hooks-live.json';
+ const EXTENSION_MARKER_FILE = '.extension-live.json';
+ const EXTENSION_WAIT_MS = 300;
+@@ -149,6 +150,10 @@ await runHookMain(async (input) => {
+     const diary = newestDiary(projectDir);
+     if (diary) parts.push(diary);
+   }
++  // X2: a script cannot see its session, so the last line of the context gives the session ID.
++  if (typeof input.session_id === 'string' && SESSION_ID_RE.test(input.session_id)) {
++    parts.push(`guilda session: ${input.session_id}`);
++  }
+   emit(parts.filter(Boolean).join('\n\n'), extensionNotice);
+   if (ignored) writeMarker(projectDir, input.session_id, installed);
+ });
+diff --git a/scripts/hooks/session-start.mjs.new b/scripts/hooks/session-start.mjs.new
+new file mode 100644
+index 0000000..f40a2d3
+--- /dev/null
++++ b/scripts/hooks/session-start.mjs.new
+@@ -0,0 +1,159 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import { projectState, readProjectRules, SETUP_NOTICE } from '../lib/project.mjs';
++import { contextRules } from '../lib/rules-context.mjs';
++import { countViolations, ensureIgnored } from '../lib/violations.mjs';
++import { compareSemver, installedVersion } from '../lib/version.mjs';
++import { resolveProjectDir, resolvePluginRoot, runHookMain } from '../lib/hook-io.mjs';
++
++const DIARY_LINES = 220;
++const ESCALATION_THRESHOLD = 2;
++const BROKEN_NOTICE_TAIL = 'guilda runs with safe defaults. Run guilda:init to fix .guilda/config.json.';
++const SESSION_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
++const MARKER_FILE ='.hooks-live.json';
++const EXTENSION_MARKER_FILE = '.extension-live.json';
++const EXTENSION_WAIT_MS = 300;
++const EXTENSION_POLL_MS = 20;
++export const EXTENSION_NOTICE =
++  'guilda: the extension plugin guilda-skills did not load. Its skills are off; the core laws are on. ' +
++  'Check its two dependencies, skill-creator and superpowers, and their marketplaces.';
++
++function readCore(root, name) {
++  try {
++    return fs.readFileSync(path.join(root, 'core', name), 'utf8').trim();
++  } catch {
++    return '';
++  }
++}
++
++function newestDiary(projectDir) {
++  try {
++    const dir = path.join(projectDir, '.journal');
++    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort();
++    if (files.length === 0) return '';
++    const text = fs.readFileSync(path.join(dir, files[files.length - 1]), 'utf8');
++    return text.split('\n').slice(0, DIARY_LINES).join('\n').trim();
++  } catch {
++    return '';
++  }
++}
++
++function versionNotice(installed, configured) {
++  if (compareSemver(installed, configured) <= 0) return '';
++  return (
++    `guilda updated ${configured} → ${installed}. The project layer works as it is. ` +
++    'Run guilda:update to see the changes and to save the new version.'
++  );
++}
++
++/** True when the extension marker parses and has this session ID. A missing file or a parse error is "not yet". */
++function extensionLoaded(projectDir, sessionId) {
++  try {
++    const m = JSON.parse(fs.readFileSync(path.join(projectDir, '.guilda', EXTENSION_MARKER_FILE), 'utf8'));
++    return Boolean(sessionId) && m !== null && m.sessionId === sessionId;
++  } catch {
++    return false;
++  }
++}
++
++/** Read the extension marker every EXTENSION_POLL_MS until EXTENSION_WAIT_MS passed. */
++async function waitForExtension(projectDir, sessionId) {
++  const end = Date.now() + EXTENSION_WAIT_MS;
++  while (true) {
++    if (extensionLoaded(projectDir, sessionId)) return true;
++    if (Date.now() >= end) return false;
++    await new Promise((resolve) => setTimeout(resolve, EXTENSION_POLL_MS));
++  }
++}
++
++/** Make the state files ignored by git. It never throws; false means the .gitignore could not be written. */
++function ignoreStateFiles(projectDir) {
++  try {
++    ensureIgnored(path.join(projectDir, '.guilda'));
++    return true;
++  } catch {
++    return false;
++  }
++}
++
++/** Write the hooks marker. It never throws. */
++function writeMarker(projectDir, sessionId, installed) {
++  try {
++    const dir = path.join(projectDir, '.guilda');
++    const marker = { sessionId: sessionId ?? null, version: installed, at: new Date().toISOString() };
++    fs.writeFileSync(path.join(dir, MARKER_FILE), JSON.stringify(marker, null, 2) + '\n');
++  } catch {
++    // A hook must never stop the context.
++  }
++}
++
++function emit(additionalContext, systemMessage) {
++  const out = { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } };
++  if (systemMessage) out.systemMessage = systemMessage;
++  process.stdout.write(JSON.stringify(out));
++}
++
++await runHookMain(async (input) => {
++  const projectDir = resolveProjectDir(input);
++  const pluginRoot = resolvePluginRoot();
++  const project = projectState(projectDir);
++  if (project.state === 'none') {
++    // R28: no .guilda folder. Tell the model and the user once per session, write nothing.
++    if (input.source === 'startup' || input.source === 'clear') {
++      const out = {
++        hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: SETUP_NOTICE },
++        systemMessage: SETUP_NOTICE,
++      };
++      process.stdout.write(JSON.stringify(out));
++    }
++    return;
++  }
++  const { config } = project;
++  const broken = project.state === 'broken';
++  const fresh = input.source === 'startup' || input.source === 'clear';
++  const installed = installedVersion(pluginRoot);
++  const ignored = ignoreStateFiles(projectDir);
++  let extensionNotice = '';
++  if (fresh && !(await waitForExtension(projectDir, input.session_id))) extensionNotice = EXTENSION_NOTICE;
++  const parts = [`guilda ${installed} active`];
++  const root = pluginRoot.split(path.sep).join('/');
++  parts.push(
++    contextRules(readCore(pluginRoot, 'rules.md')),
++    `Full rule blocks: ${root}/core/rules.md`,
++    readCore(pluginRoot, 'writing.md'),
++  );
++  const projectRules = readProjectRules(projectDir).trim();
++  if (projectRules) parts.push(projectRules);
++  const t = config.tiers;
++  parts.push(
++    `Languages: replies ${config.languages.replies}, docs ${config.languages.docs}. ` +
++      `Tiers: master ${t.master}, journeyman ${t.journeyman}, apprentice ${t.apprentice}.`,
++    `Process: ${config.process}. Explain: ${config.explain}.`,
++    `Diary command: node "${root}/scripts/journal-skeleton.mjs" <reason>`,
++    `Glossary: ${root}/core/glossary.md`,
++  );
++  if (!broken) {
++    const notice = versionNotice(installed, config.guildaVersion);
++    if (notice) parts.push(notice);
++  }
++  if (fresh) {
++    parts.push(...project.notices);
++    if (broken) parts.push(`guilda: ${project.reason}. ${BROKEN_NOTICE_TAIL}`);
++    if (extensionNotice) parts.push(extensionNotice);
++  }
++  for (const [rule, count] of countViolations(projectDir)) {
++    if (count >= ESCALATION_THRESHOLD) {
++      parts.push(`${rule}: ${count} violations — propose a stronger check (design 6.13)`);
++    }
++  }
++  if (input.source === 'resume' || input.source === 'compact') {
++    const diary = newestDiary(projectDir);
++    if (diary) parts.push(diary);
++  }
++  // X2: a script cannot see its session, so the last line of the context gives the session ID.
++  if (typeof input.session_id === 'string' && SESSION_ID_RE.test(input.session_id)) {
++    parts.push(`guilda session: ${input.session_id}`);
++  }
++  emit(parts.filter(Boolean).join('\n\n'), extensionNotice);
++  if (ignored) writeMarker(projectDir, input.session_id, installed);
++});
+diff --git a/tests/core-content.test.mjs b/tests/core-content.test.mjs
+index 3a2e546..da6ecab 100644
+--- a/tests/core-content.test.mjs
++++ b/tests/core-content.test.mjs
+@@ -14,7 +14,7 @@ const LEVELS = {
+   R1: 'gate', R2: 'gate', R3: 'gate', R4: 'law', R5: 'gate', R6: 'gate', R7: 'gate', R8: 'gate', R9: 'gate',
+   R10: 'gate', R11: 'gate', R12: 'gate', R13: 'judgment', R14: 'judgment', R15: 'gate', R16: 'gate', R17: 'gate',
+   R18: 'law', R19: 'law', R20: 'gate', R21: 'gate', R22: 'gate', R23: 'gate', R24: 'gate', R25: 'judgment',
+-  R26: 'gate', R27: 'judgment', R28: 'law', R30: 'law',
++  R26: 'gate', R27: 'judgment', R28: 'law', R30: 'law', R31: 'gate', R32: 'law',
+ };
+ 
+ /** Map rule ID → full block text (heading + 3 lines). */
+@@ -35,8 +35,16 @@ test('R15 mechanism names the ste-check report', () => {
+   assert.match(blocks(read('core/rules.md')).R15.text, /Check: gate — .*ste-check/);
+ });
+ 
+-test('core/rules.md + core/writing.md have 142 lines or fewer', () => {
+-  assert.ok(nonBlank(read('core/rules.md')) + nonBlank(read('core/writing.md')) <= 142);
++test('the full files have 150 lines or fewer', () => {
++  assert.ok(nonBlank(read('core/rules.md')) + nonBlank(read('core/writing.md')) <= 150);
++});
++
++test('R31 has the level gate', () => {
++  assert.equal(blocks(read('core/rules.md')).R31.level, 'gate');
++});
++
++test('R32 has the level law', () => {
++  assert.equal(blocks(read('core/rules.md')).R32.level, 'law');
+ });
+ 
+ test('R28 has the level law', () => {
+@@ -79,7 +87,8 @@ test('tiers.json has the three tier keys', () => {
+ test('glossary has the process terms in the fixed line format', () => {
+   const terms = ['brief', 'spec', 'plan', 'executor', 'reviewer', 'QA', 'security', 'architect', 'controller', 'lab',
+     'verdict', 'process level', 'security zone', 'review unit', 'domain skill', 'triage', 'mutant', 'field report',
+-    'lab report', 'Lab group'];
++    'lab report', 'Lab group', 'block', 'agent ID', 'address', 'queue journal', 'signal', 'audit log', 'block index',
++    'cost record'];
+   const lines = read('core/glossary.md').split(/\r?\n/).filter((l) => l.startsWith('- **'));
+   const re = /^- \*\*([^*]+)\*\*: .+?\. Forbidden: [^.,]+(?:, [^.,]+)*\.$/;
+   for (const line of lines) assert.match(line, re);
+diff --git a/tests/session-start.test.mjs b/tests/session-start.test.mjs
+index e0692cc..6113ccc 100644
+--- a/tests/session-start.test.mjs
++++ b/tests/session-start.test.mjs
+@@ -289,13 +289,42 @@ test('the context has the Full rule blocks: line with the path of core/rules.md'
+   assert.ok(lines.includes('Full rule blocks: ' + REPO_ROOT.split(path.sep).join('/') + '/core/rules.md'));
+ });
+ 
+-test('context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice', () => {
++// The pin of 0.3.0 (X1, DU9): 107 lines. The fixture has the live marker of the extension, so it has no extension notice.
++test('context has 107 non-blank lines or fewer with a 20-line project rules file and a version notice', () => {
+   const rules = Array.from({ length: 20 }, (_, i) => `P${i + 1}. Rule number ${i + 1}.`).join('\n');
+   const dir = tempProject({ config: { ...MINIMAL_CONFIG, guildaVersion: '0.0.1' }, rules });
+-  const ctx = context(run(dir));
++  fs.writeFileSync(
++    path.join(dir, '.guilda', '.extension-live.json'),
++    JSON.stringify({ sessionId: 's-1', at: '2026-11-10T00:00:00.000Z' }) + '\n',
++  );
++  const r = runHook(SCRIPT, { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: 's-1' }, dir);
++  const ctx = context(r);
+   assert.match(ctx, /guilda updated/);
++  assert.doesNotMatch(ctx, /guilda-skills did not load/);
+   const n = ctx.split('\n').filter((l) => l.trim() !== '').length;
+-  assert.ok(n <= 110, `got ${n} lines`);
++  assert.ok(n <= 107, `got ${n} lines`);
++});
++
++test('S9: the context has the short forms of R31 and R32 and the session line', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG, rules: '# Project rules\n' });
++  const r = runHook(SCRIPT, { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: 's-1' }, dir);
++  const lines = context(r).split('\n');
++  assert.ok(lines.includes('### R32 — One writer for the queue (law — enforced by a hook)'));
++  assert.ok(!lines.includes(RULE_BLOCKS.find((b) => b.id === 'R32').rule));
++  const i = lines.indexOf('### R31 — Cite each block that a task uses (gate)');
++  assert.ok(i >= 0);
++  assert.equal(lines[i + 1], RULE_BLOCKS.find((b) => b.id === 'R31').rule);
++  assert.equal(lines.filter((l) => l === 'guilda session: s-1').length, 1);
++  assert.equal(lines.filter((l) => l.trim() !== '').pop(), 'guilda session: s-1');
++});
++
++test('a session_id with a space gives no session line', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG, rules: '# Project rules\n' });
++  for (const id of ['s 1', '', 'a'.repeat(129), 'x\ny']) {
++    const r = runHook(SCRIPT, { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: id }, dir);
++    assert.doesNotMatch(context(r), /guilda session: /, JSON.stringify(id));
++  }
++  assert.doesNotMatch(context(run(dir)), /guilda session: /);
+ });
+ 
+ // S13: the extension plugin did not load (section 3c, method of L4: the marker file).

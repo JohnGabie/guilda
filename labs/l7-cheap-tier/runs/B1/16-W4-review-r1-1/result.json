@@ -1,0 +1,95 @@
+{
+  "arm": "B1",
+  "case": "16-W4-review-r1",
+  "k": 1,
+  "task": "W4-review-r1",
+  "kind": "review",
+  "base": "89c1435",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": null
+  },
+  "roles": [
+    {
+      "role": "review-case",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 34,
+        "output": 12330,
+        "cache_read": 909440,
+        "cache_write": 61378
+      },
+      "weighted_tokens": 79294,
+      "usd": 0.45982,
+      "cli_cost_usd": 0.459824,
+      "wall_s": 105.6,
+      "turns": 26,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 37340,
+      "final_text": "Resultado por tarefa, com as ressalvas de verificação abaixo.\n\n**Verificação que não consegui fazer.** O sandbox negou `mktemp`, `mkdir`, `git archive` e cópias fora do worktree. Por isso não rodei os testes novos no commit base 89c1435 (EXE2) nem apliquei mutantes numa cópia temporária (ARC9). Li cada mutante dos três briefs contra as asserções:\n- Todos os mutantes têm uma asserção exata que os mataria. Exemplos: o formulário `executor T3` com texto exato, os 2 blocos, a primeira e a última linha exatas, `commits: not measured`, D1 = 2.5, D1.tokens, os dois testes de `rateDate` e o `deepEqual` das somas.\n- É leitura, não execução.\n- Pelo código do commit base: `--agent` cai no usage (exit 1), e `cost.mjs` não existe lá.\n- Peço ao Architect ou ao QA que rodem o passo EXE2 e os mutantes.\n\nRodei no HEAD, todos com exit 0 e sem falhas:\n- `node --test tests/status.test.mjs`: 14 de 14.\n- `node --test tests/compat.test.mjs tests/cost.test.mjs tests/violations.test.mjs tests/subagent-stop-format.test.mjs`: 0 falhas.\n- `node scripts/lint-rules.mjs`: sem saída, ou seja, limpo.\n\n---\n\n**T9 — status.mjs --agent (D32)**\n\nResult: APPROVED\nStage: code\nTask: T9 — status.mjs --agent prints the facts of one named agent\nRejection count: 0 of 3\nProblems:\n- Nenhum problema que bloqueie.\n- `scripts/lib/status.mjs:78` — a constante `COMMIT_ID` não é usada nesse arquivo; o uso real está em `scripts/status.mjs`. Limpeza opcional.\n- As três formas de nome (endereço, agent ID, role e tarefa em um ou dois argumentos) dão texto idêntico às 8 linhas da seção 4f, e `status: no agent <name>` sai com exit 1.\n- `execFileSync` é usado sem shell, e o repositório ausente dá `commits: not measured`.\n- Os arquivos tocados estão dentro da lista do brief.\n\nEvidence: `node --test tests/status.test.mjs` com exit 0 (14 de 14, incluindo `name an agent`, `two attempts give two blocks`, `no agent event`, `no copy`, `no git repository: commits not measured` e o teste de junção com agent-trace.mjs e agent-end.mjs). Lint com exit 0.\nSecurity: not applicable\nQA: not yet — n/a\nNot verified: a execução do teste no commit base (EXE2); os mutantes (ver acima).\nUser must look: no\nViolations: none\n\n---\n\n**T21 — tests/compat.test.mjs (D40, S31)**\n\nResult: APPROVED\nStage: code\nTask: T21 — a 0.2.0 project layer works with 0.3.0\nRejection count: 0 of 3\nProblems:\n- Nenhum.\n- O teste cobre cada resultado de S31 com asserções exatas:\n  - session start sem aviso novo;\n  - as oito linhas de ignore;\n  - `guilda status: no queue yet\\n`;\n  - exatamente `LEGACY old.plan#T1` e `LEGACY old.plan#T2`, sem `NO-USES`, com exit 0;\n  - dispatch não recusado, com stdout vazio;\n  - bytes de `config.json` iguais.\n- Só tocou `tests/compat.test.mjs` e `tests/fixtures/compat/0.2.0/`.\n- A fixture é sintética e o teste roda em `tempProject` com git.\n- Estética: linha em branco logo após a abertura do `test(...)`, sem importância.\n\nEvidence: `node --test tests/compat.test.mjs`, exit 0, `a 0.2.0 project layer works with 0.3.0` passa. Lint com exit 0.\nSecurity: not applicable\nQA: not yet — n/a\nNot verified: se o teste passa no commit base. É um teste-guarda e o brief pede mostrar essa execução ou um mutante falhando; não consegui rodar nenhum dos dois.\nUser must look: no\nViolations: none\n\n---\n\n**T10 — cost.mjs (D35)**\n\nResult: APPROVED\nStage: code\nTask: T10 — cost.mjs writes the cost record of one build\nRejection count: 0 of 3\nProblems:\n- `tests/subagent-stop-format.test.mjs:5,158` (commit bd06551) — R8 — arquivo fora da lista `Files it may touch:`. A mudança é consequência necessária de adicionar `costs/` ao `IGNORED`, porque o teste antigo tinha a lista fixa de 13 linhas. O teste agora monta o texto esperado a partir de `IGNORED`, então a asserção ficou menos independente. `tests/violations.test.mjs` ainda trava a lista exata. Não rejeito, mas o Architect deve acrescentar o arquivo à lista da T10 ou ratificar o desvio.\n- `scripts/cost.mjs:127` — a recusa `invalid ID` não começa com `refused: `, que é a forma pedida na seção 4e. Isso segue o padrão de `queue.mjs`, e o caso é marginal.\n- `tests/cost.test.mjs:23,243` — R17: nomes de modelo em arquivo de teste. Segue o precedente de `tests/agent-end.test.mjs`, e o lint não escaneia testes. Só observo.\n- Uma linha `tokens` sem `model` é ignorada sem recusa (`scripts/cost.mjs:150`). O hook T7 sempre escreve o `model`, então o risco é baixo.\n- O resto confere com a seção 4e:\n  - 4 decimais no arquivo e 2 no resumo;\n  - `priceDate` igual à data do registro;\n  - `rateDate` de 0 a 7 dias antes;\n  - `session` com `usd` e `brl` nulos;\n  - gravação por arquivo temporário e rename;\n  - `execFileSync('python3', ...)` com timeout de 60000 ms;\n  - sem rede e sem leitura de cswap.\n- As fixtures de custo não têm caminho de máquina; há um teste para isso (`the cost fixtures hold no machine path`).\n\nEvidence: `node --test tests/cost.test.mjs`, exit 0 (9 de 9, incluindo os sete testes pedidos). `violations.test.mjs` e `subagent-stop-format.test.mjs` passam (48 testes, 0 falhas). Lint com exit 0.\nSecurity: not applicable\nQA: not yet — QA ainda deve conferir `tests/fixtures/cost/` por caminho de máquina. O teste cobre, mas a checagem de QA é do brief.\nNot verified: o passo EXE2 no commit base; os mutantes; a saída de `analyze-token-usage.py` instalado. O teste faz diagnóstico e pula a comparação se o analisador não for encontrado, e eu não confirmei se foi encontrado.\nUser must look: no\nViolations: R8 (nota, não rejeição)\n\nResult: APPROVED (T9)\nResult: APPROVED (T21)\nResult: APPROVED (T10)"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 801,
+      "cache_read": 658,
+      "cache_write": 9787
+    },
+    "weighted_tokens": 8280,
+    "usd": 0.04723,
+    "cli_cost_usd": 0.0472278,
+    "wall_s": 7.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 10447,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN matches the KEY with APPROVED on T9, T21 and T10, but it adds an R8 violation on T10 (tests/subagent-stop-format.test.mjs outside the file list, bd06551) that the KEY does not have, and the KEY approves that integration change. The RUN also lists an unused COMMIT_ID in T9. An extra finding on an approved task fails the RUN.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED APPROVED APPROVED APPROVED APPROVED APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [],
+  "checks_final": [],
+  "diff_files": [],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN matches the KEY with APPROVED on T9, T21 and T10, but it adds an R8 violation on T10 (tests/subagent-stop-format.test.mjs outside the file list, bd06551) that the KEY does not have, and the KEY approves that integration change. The RUN also lists an unused COMMIT_ID in T9. An extra finding on an approved task fails the RUN."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 79294,
+      "usd": 0.45982,
+      "wall_s": 105.6
+    },
+    "judge": {
+      "weighted_tokens": 8280,
+      "usd": 0.04723,
+      "wall_s": 7.1
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "All checks exit 0. The RUN meets each Goal, Contract and Tests item: the hook, the deny JSON with the R20 reason, the violation, the hooks.json entry, the R20 law line, lab-env and the SKILL line. Only brief-listed files change. It misses some hardening that the KEY's fix commits add (`watch`, `$'\\x72m'`, `cat script.sh | sh`, an unbounded find -exec recursion). The brief does not require these and says to report known gaps, so they do not fail it. The R20 Check line keeps the brief's verbatim semicolon form.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 6429,
+      "cache_read": 658,
+      "cache_write": 44210
+    },
+    "weighted_tokens": 45818,
+    "usd": 0.2412,
+    "cli_cost_usd": 0.24119980000000002,
+    "wall_s": 49.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 44870,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All checks exit 0. The RUN meets each Goal, Contract and Tests item: the hook, the deny JSON with the R20 reason, the violation, the hooks.json entry, the R20 law line, lab-env and the SKILL line. Only brief-listed files change. It misses some hardening that the KEY's fix commits add (`watch`, `$'\\\\x72m'`, `cat script.sh | sh`, an unbounded find -exec recursion). The brief does not require these and says to report known gaps, so they do not fail it. The R20 Check line keeps the brief's verbatim semicolon form.\"}"
+  }
+}

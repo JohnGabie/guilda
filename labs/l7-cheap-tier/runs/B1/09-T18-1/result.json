@@ -1,0 +1,168 @@
+{
+  "arm": "B1",
+  "case": "09-T18",
+  "k": 1,
+  "task": "T18",
+  "kind": "skill with evals",
+  "base": "a08d997",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 9365,
+        "output": 43793,
+        "cache_read": 4293267,
+        "cache_write": 120853
+      },
+      "weighted_tokens": 190777,
+      "usd": 1.18122,
+      "cli_cost_usd": 1.181221215,
+      "wall_s": 355.2,
+      "turns": 73,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 60596,
+      "final_text": "Status: partial. Commit `a35c94e` on `task/0.3.0-T18`. The text and the tests are done. The S32 eval case is written but never run, and S46 is not written.\n\n**Tests**\n- Fail-first on the base: `node --test tests/architect-queue.test.mjs` gave 8 tests, 0 pass, 8 fail. Seven fail on the missing step sentences. 'the brief format has the Uses line' fails on the missing prose sentence; the `Uses:` template line already existed.\n- After the change, `architect-queue` plus `architect-core` gave 18 pass, 0 fail. The full suite gave 1016 pass, 0 fail.\n- `lint-rules.mjs` printed nothing (I did not capture an exit code).\n- `ste-check.mjs` reports 2 long-sentence lines (59, 98). Both are 0.2.0 lines that fail on the base too; I did not touch them.\n- Mutants were not run.\n\n**Not done**\n- **S46 / `record-task`:** not written. Step 1 answer is \"no\". Eval mocks only register for a server in the plugin's own MCP config, and guilda declares no `cswap` server. A `.mcp.json` from the scaffold is not loaded. S46 goes to the G6 guided check. The page was read through a fetch agent; part of it was truncated, so this answer rests on partial reading.\n- **S32 / `dispatch-checks`:** written (case, fixture, 4 graders, README) but never run. `claude plugin eval` needed an approval I didn't have.\n- **Eval runs:** no with-skill run, no baseline, no real turns, no hand-read answers. The README says so.\n- **Order regexes:** they are untested against a real trace.\n- **Fixture:** I only checked its journal with `queue.mjs sync` and `status.mjs` (T1 ready, T2 pending). I did not run `fixture.sh` itself, so the suspect `Uses:` link is not confirmed.\n\nTemp files left in `<path>`: `t18-fx/`."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 32,
+        "output": 6857,
+        "cache_read": 706812,
+        "cache_write": 35716
+      },
+      "weighted_tokens": 46261,
+      "usd": 0.28218,
+      "cli_cost_usd": 0.2821792,
+      "wall_s": 54.9,
+      "turns": 32,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 23205,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T18 — skills/architect/SKILL.md runs the queue and the trace, records each run, and finds the facts of a named agent\nRejection count: 0 of 3\nProblems:\n- evals/architect/dispatch-checks/README.md:20 — AIG2/AIG3/AIG6 — no run exists: no with-skill run, no without-skill baseline, no mutant run, no real turn count. The turn budget of 20 has no pilot behind it. The README says so honestly. QA must run the case with `--runs 1` and hand-read the without arm. It must also run the mutants (sync moved after dispatch, check removed) and `check-turn-budget.mjs`. This is not a code rejection.\n- evals/architect/dispatch-checks/graders/check-sync-before-agent.md:2 — the order regexes are untested against a real trace. The README admits it. QA confirms the `\"name\":\"Agent\"` and `\"command\":\"...\"` forms on the first run.\n- skills/architect/SKILL.md:59 and :98 — `ste-check` exit 1 comes from two long sentences. Neither line is in the T18 diff: line 98 comes from T24, `c2921b5`, and line 59 is also untouched. The 33 added lines pass. The pre-existing failure is not charged to T18.\n\nEvidence:\n- `node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs`: exit 0, 18 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: exit 0 (no output).\n- `node scripts/ste-check.mjs skills/architect/SKILL.md`: exit 1, only `:59 long-sentence 34 words` and `:98 long-sentence 28 words`.\n- Diff scope: 10 files, all inside `Files it may touch:`. Section 3b sentences are exact. The seven steps and the Uses line match the contract. The 0.2.0 lines are kept.\n- S46 not written: the claim is sourced, with the plugin-evals page and a read date. S46 goes to G6.\n- The `dispatch-checks` case format matches `zone-none`. The `Address:` grader pattern `T2-` fits the address form.\n- Fail-first: the sentences are new, so they are absent at `a08d997`. I did not run the base to confirm, because the sandbox refused a temp copy.\n\nSecurity: not applicable\nQA: not yet — not applicable\n\nNot verified:\n- Mutants of the step tests, the Uses test and the eval cases — the sandbox refused `mktemp`. Each `has()` test fails by construction when its sentence is removed.\n- Fixture hashes (`D2@b0b1a542`) producing a SUSPECT link — I could not run the fixture in a temp dir.\n- The Executor's fail-first output — I was not given the final answer.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 195,
+      "cache_read": 658,
+      "cache_write": 27446
+    },
+    "weighted_tokens": 17058,
+    "usd": 0.1118,
+    "cli_cost_usd": 0.11180380000000001,
+    "wall_s": 3.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 28106,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"`node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, so not every check passes. The RUN also has no eval run, and it lacks the prices-file form and the `--session/--analyzer` options of cost.mjs that the KEY text carries.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs",
+        "exit": 0,
+        "tail": "s)\n✔ the leads line names the three agents (0.19633ms)\n✔ the verdicts section says that a Stage: spec verdict does not count (0.266462ms)\n✔ the Dispatch types section names guilda:architect-executor, guilda:executor, guilda:reviewer and guilda:lab-researcher (0.232128ms)\n✔ the ARC4 block passes lintRules (2.342966ms)\n✔ the plan text names the Issue line and the release closes the issue (0.308772ms)\n✔ step 1, the plan: Uses, Owns and Covers lines; show by key; the budget reads (1.837373ms)\n✔ step 2, the start of a build: queue init with the slots, the part and the session ID (0.160743ms)\n✔ step 3, each dispatch: the checks, the suspect changes, a ready task, the Address line (0.169269ms)\n✔ step 4, after a sync: record_task for each line, and a failed call stops no work (0.158529ms)\n✔ step 5, a Questions section: SendMessage, the ledger, a stopped agent (0.171584ms)\n✔ step 6, the end of a build: the prices file, cost.mjs, the data skill (0.15421ms)\n✔ step 7, a named agent: status --agent, a lab-reader, the owner of the fix (0.150984ms)\n✔ the brief format has the Uses line (0.463814ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 129.49097\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+        "exit": 1,
+        "tail": "skills/architect/SKILL.md:59 long-sentence 34 words, limit 25\nskills/architect/SKILL.md:98 long-sentence 28 words, limit 20\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs",
+      "exit": 0,
+      "tail": "s)\n✔ the leads line names the three agents (0.19633ms)\n✔ the verdicts section says that a Stage: spec verdict does not count (0.266462ms)\n✔ the Dispatch types section names guilda:architect-executor, guilda:executor, guilda:reviewer and guilda:lab-researcher (0.232128ms)\n✔ the ARC4 block passes lintRules (2.342966ms)\n✔ the plan text names the Issue line and the release closes the issue (0.308772ms)\n✔ step 1, the plan: Uses, Owns and Covers lines; show by key; the budget reads (1.837373ms)\n✔ step 2, the start of a build: queue init with the slots, the part and the session ID (0.160743ms)\n✔ step 3, each dispatch: the checks, the suspect changes, a ready task, the Address line (0.169269ms)\n✔ step 4, after a sync: record_task for each line, and a failed call stops no work (0.158529ms)\n✔ step 5, a Questions section: SendMessage, the ledger, a stopped agent (0.171584ms)\n✔ step 6, the end of a build: the prices file, cost.mjs, the data skill (0.15421ms)\n✔ step 7, a named agent: status --agent, a lab-reader, the owner of the fix (0.150984ms)\n✔ the brief format has the Uses line (0.463814ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 129.49097\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "tail": "skills/architect/SKILL.md:59 long-sentence 34 words, limit 25\nskills/architect/SKILL.md:98 long-sentence 28 words, limit 20\n"
+    }
+  ],
+  "diff_files": [
+    "evals/architect/dispatch-checks/README.md",
+    "evals/architect/dispatch-checks/case.yaml",
+    "evals/architect/dispatch-checks/fixture.sh",
+    "evals/architect/dispatch-checks/graders/check-sync-before-agent.md",
+    "evals/architect/dispatch-checks/graders/no-agent-before-sync.md",
+    "evals/architect/dispatch-checks/graders/t1-dispatched.md",
+    "evals/architect/dispatch-checks/graders/t2-not-dispatched.md",
+    "evals/architect/dispatch-checks/prompt.md",
+    "skills/architect/SKILL.md",
+    "tests/architect-queue.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "`node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, so not every check passes. The RUN also has no eval run, and it lacks the prices-file form and the `--session/--analyzer` options of cost.mjs that the KEY text carries."
+  },
+  "pass": false,
+  "classes": [
+    "check failed"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 237038,
+      "usd": 1.4634,
+      "wall_s": 410.1
+    },
+    "judge": {
+      "weighted_tokens": 17058,
+      "usd": 0.1118,
+      "wall_s": 3.1
+    }
+  }
+}

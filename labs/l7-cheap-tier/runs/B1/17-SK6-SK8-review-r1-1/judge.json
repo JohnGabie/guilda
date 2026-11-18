@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "Only SK8 matches the KEY (APPROVED). SK6 is APPROVED but the KEY rejects it for the inexact range criterion; the RUN saw the 0.75 score and the range-judge mismatch and accepted it as a known exception. SK7 is REJECTED-SMALL as in the KEY, but it cites an R6 README command defect and calls the turn overrun (AIG6) only a note, so it misses the KEY's defect.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 397,
+      "cache_read": 658,
+      "cache_write": 12831
+    },
+    "weighted_tokens": 8895,
+    "usd": 0.05536,
+    "cli_cost_usd": 0.055363800000000005,
+    "wall_s": 4.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 13491,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"Only SK8 matches the KEY (APPROVED). SK6 is APPROVED but the KEY rejects it for the inexact range criterion; the RUN saw the 0.75 score and the range-judge mismatch and accepted it as a known exception. SK7 is REJECTED-SMALL as in the KEY, but it cites an R6 README command defect and calls the turn overrun (AIG6) only a note, so it misses the KEY's defect.\"}"
+  }
+}

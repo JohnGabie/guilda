@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN approves T2, but the KEY rejects it (REJECTED-SMALL: a run with exit 0 after a limit status must end done). It also rates T13 REJECTED-SMALL where the KEY says REJECTED-LARGE, and it misses the R17 research/lab folder finding.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 248,
+      "cache_read": 658,
+      "cache_write": 14981
+    },
+    "weighted_tokens": 9738,
+    "usd": 0.06247,
+    "cli_cost_usd": 0.062473799999999996,
+    "wall_s": 3.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 15641,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN approves T2, but the KEY rejects it (REJECTED-SMALL: a run with exit 0 after a limit status must end done). It also rates T13 REJECTED-SMALL where the KEY says REJECTED-LARGE, and it misses the R17 research/lab folder finding.\"}"
+  }
+}

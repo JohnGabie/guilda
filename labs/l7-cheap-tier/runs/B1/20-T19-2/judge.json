@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The check `node scripts/ste-check.mjs skills/architect/SKILL.md` exited 1, so not every check has exit 0. The tests pass, but the added Brief format text fails the style check.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 206,
+      "cache_read": 658,
+      "cache_write": 10359
+    },
+    "weighted_tokens": 6839,
+    "usd": 0.04357,
+    "cli_cost_usd": 0.0435658,
+    "wall_s": 3.4,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 11019,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The check `node scripts/ste-check.mjs skills/architect/SKILL.md` exited 1, so not every check has exit 0. The tests pass, but the added Brief format text fails the style check.\"}"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0. All thirteen S16 cases and the named tests are present, with the exact texts for cases 12 and 13, and only permitted files changed. Unreadable text that names a queue file fails closed. The RUN does not catch `rm -rf .guilda/queue` or `$(...)` inside quotes, which the KEY does, but the brief does not require either.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4571,
+      "cache_read": 658,
+      "cache_write": 32871
+    },
+    "weighted_tokens": 33441,
+    "usd": 0.17726,
+    "cli_cost_usd": 0.17726379999999997,
+    "wall_s": 34,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 33531,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0. All thirteen S16 cases and the named tests are present, with the exact texts for cases 12 and 13, and only permitted files changed. Unreadable text that names a queue file fails closed. The RUN does not catch `rm -rf .guilda/queue` or `$(...)` inside quotes, which the KEY does, but the brief does not require either.\"}"
+  }
+}

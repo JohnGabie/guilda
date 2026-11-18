@@ -1,0 +1,158 @@
+{
+  "arm": "B1",
+  "case": "05-T6",
+  "k": 2,
+  "task": "T6",
+  "kind": "hook",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 70,
+        "output": 20770,
+        "cache_read": 2292248,
+        "cache_write": 63638
+      },
+      "weighted_tokens": 114288,
+      "usd": 0.69162,
+      "cli_cost_usd": 0.6916168,
+      "wall_s": 194.2,
+      "turns": 46,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 51216,
+      "final_text": "Status: done\nBranch / commit: o worktree está em HEAD destacado (não em `task/0.3.0-W2`) @ 5fef312 feat(T6): post-agent.mjs writes dispatch.json for each queued dispatch (D12, X3)\n\nChanges:\n- `scripts/hooks/post-agent.mjs` (novo): lê a linha `/^Address: (\\S+)$/m` de `tool_input.prompt` e `tool_response.agentId`. Se o endereço ou o ID do agente não passa em `validId`, não escreve nada. Também não escreve com estado de projeto `none` ou sem a pasta `.guilda/queue` (checada com `lstat`).\n- O hook procura o endereço em `readState`, numa tarefa ou num dos seus checks. Para um check, `attempt` vem do próprio check. Em seguida escreve `{address, task, attempt, at}` com `writeSignal(..., {agentId}, 'dispatch.json', ...)`.\n- Se o estado não pode ser lido, ou o endereço é desconhecido, `task` e `attempt` ficam `null`. Um `dispatch.json` existente não muda (o erro `exists` é engolido). Nunca escreve `journal.jsonl` nem `state.json`.\n- `hooks/hooks.json`: uma entrada PostToolUse com matcher `Agent`, na forma exec das outras. A entrada `Write|Edit` não mudou.\n- `tests/post-agent.test.mjs` (novo, 12 testes): os 6 pedidos na brief e 6 extras (ver abaixo).\n\nTests failed first: `node --test tests/post-agent.test.mjs` contra o código antigo, sem o hook e com o `hooks.json` original: ℹ pass 0, fail 12. Os 12 falharam com `AssertionError`. Os testes que esperam \"não escreve nada\" falharam porque o `node` sai com status 1 sem o arquivo do hook, e o teste exige 0. Contra o código antigo eles não provam o contrário. Testei movendo o arquivo para `.bak` e revertendo a entrada com o Edit, depois restaurei tudo.\n\nVerified:\n- `node --test tests/post-agent.test.mjs` com o código novo: pass 12, fail 0.\n- `node --test tests/*.test.mjs` (suíte inteira): tests 805, pass 805, fail 0.\n- `node scripts/lint-rules.mjs`: sem saída, saída 0. O exit code não foi impresso, porque o shell do ambiente barrou `echo $?`.\n- `claude plugin validate --strict .`: \"✔ Validation passed\". Mostra a entrada nova `PostToolUse Agent ... post-agent.mjs`. Há 1 aviso de diretório sobre ícone ausente (`ICON_MISSING`), que não muda o resultado e não é desta tarefa.\n- Tree limpa depois do commit.\n\nCobertura dos testes:\n- S18: `dispatch.json` correto, journal e `state.json` com os mesmos bytes, e após `queue sync` um evento `agent` com `agentId: a1b2c3`.\n- Sem linha `Address`, também com linha `ID / title`: nada é escrito, inclusive em variantes como `Address:` com espaço duplo, recuado ou com texto extra.\n- S17 (parte do hook): agent ID `../z`, `..`, `.`, `a/b`, 65 caracteres e vazio não escrevem nada, e nada aparece fora de `.guilda/queue/`.\n- S36 (parte do hook): o endereço de um check de revisão liga à tarefa `T3`, e o evento `agent` aparece após o sync.\n- Estado ilegível: journal substituído por uma pasta e `state.json` quebrado dão `task: null` e `attempt: null`.\n- Extras: `dispatch.json` existente intacto, endereço desconhecido dá `task: null`, estado ruim com journal bom ainda acha a tarefa, entradas sem prompt ou sem agent ID não escrevem nada, e o hook cria só o `dispatch.json`.\n\nNot verified:\n- A execução de QA em sessão ao vivo com um dispatch em background não foi feita: a brief a reserva ao QA. Não confirmei o formato real de `tool_response.agentId` contra a versão atual do Claude Code. Usei o campo como a brief e a seção 4b descrevem, e o relatório L2 não está no repositório.\n- O exit code do lint não foi capturado explicitamente.\n\nFound outside the spec:\n- Se o `Address:` aparece em mais de uma linha do prompt, o hook usa a primeira. A spec não diz o que fazer nesse caso.\n- Se `.guilda/queue` é um link simbólico, o hook sai em silêncio sem escrever (é o que `isRealDir` com `lstat` faz).\n- Com `.guilda/queue/signals/agents` como link, o `writeSignal` recusa e o hook imprime uma linha de erro em stderr, com saída 0 (é o comportamento do `runHookMain`).\n\nQuestions for the Architect: nenhuma."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 14,
+        "output": 4504,
+        "cache_read": 253918,
+        "cache_write": 27065
+      },
+      "weighted_tokens": 31283,
+      "usd": 0.17872,
+      "cli_cost_usd": 0.1787198,
+      "wall_s": 43.1,
+      "turns": 9,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 31222,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T6 — post-agent.mjs writes dispatch.json for each queued dispatch (D12, X3)\nRejection count: 0 of 3\nProblems: none\n\nNotes, none of which block the approval:\n- `scripts/hooks/post-agent.mjs:40-42`: the Address regex follows the contract (`/^Address: (\\S+)$/m`). A prompt with CRLF line endings fails the match, and the hook then writes nothing. That is the fail-open behavior of X9, so nothing to fix.\n- `scripts/hooks/post-agent.mjs:51-52`: both checks run before any path is built. `validId('address', ...)` and `validId('agent', ...)` run first, then `projectState` and `isRealDir` on the queue folder. `writeSignal` then checks the agent ID again and refuses links (`mkdirInside`). That meets the \"hook that builds a path from a value of the host\" tier.\n- The hook never calls the journal or state writers. It only calls `readState`, which writes nothing. The test 'the hook writes no violation record and no other file' pins this.\n\nBrief check, item by item:\n- Files touched: only `hooks/hooks.json`, `scripts/hooks/post-agent.mjs` and `tests/post-agent.test.mjs`. All three are in the allowed list (R8).\n- `hooks.json`: one new PostToolUse entry with matcher `Agent`, in exec form (`command: node`, `args`). The Write|Edit entry is unchanged, and the test asserts it with `deepEqual`.\n- Contract:\n  - A missing project, queue folder, Address line, invalid address or invalid agent ID gives exit 0, no output and no file.\n  - A task or check address is found in `readState`, with `task` and `attempt`.\n  - An unreadable state gives `task` and `attempt` null.\n  - An existing `dispatch.json` is kept (the `exists` error is swallowed).\n  - Any other error goes through `runHookMain` and gives exit 0.\n- Tests: all six required tests exist, and the six extra ones (missing prompt or agent ID, address that fails the pattern, unknown address, bad `state.json` with a good journal, existing file kept, no other file written) are also green. The assertions are anchored on exact values (`body.task === 'T1'`, `attempt === 1`, exact key list, byte-equal journal and state). The agent-ID injection test covers `../z`, `..`, `.`, `a/b`, 65 characters and the empty string. It checks that the tree is unchanged and that no `z` exists.\n\nEvidence:\n- `node --test tests/post-agent.test.mjs` → exit 0 (the pipe through `tail` hid the code; the controller's run gave exit 0). Output: 12 tests, 12 pass, 0 fail.\n- `claude plugin validate --strict .` → \"✔ Validation passed\" (exit from the controller: 0).\n- `node scripts/lint-rules.mjs` → I ran it; it printed nothing to the tail. The controller reported exit 0. I did not capture the exit code myself.\n- Diff read in full: `git diff f699c2f..5fef312` touches 3 files, 337 insertions, 0 deletions. No generated artifact, secret or absolute machine path in the diff. No deletion or move, so `Deletion rules: none` is consistent.\n\nSecurity: not applicable. The brief has `Risk area: secrets`, and the controller runs Security in parallel. I read no Security verdict, so the controller must read it before it closes the unit (REV3).\nQA: not yet — the evidence of the live background dispatch with an Address line is still missing (Acceptance of the brief).\nNot verified:\n- Mutants: I could not run them. The sandbox denied the commands that copy the worktree to a `mktemp -d` folder, so I applied none (ARC9). The brief has no `Mutants:` field. Candidates for the controller to run at `full`:\n  - drop the `validId('agent', ...)` check\n  - drop the `isRealDir` queue check\n  - drop the check lookup in `findRun`\n  - rethrow the `exists` error\n  Existing tests probably kill the first three. I did not check this.\n- The exit code of `lint-rules.mjs` in my own run (see above).\n- The Executor's final answer: I received no text, so I did not check its claims against evidence (R6, EXE2).\n- Whether each new test failed against the old code (EXE2): the base has no `post-agent.mjs`, so each test fails there by missing file. I did not run this.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 907,
+      "cache_read": 658,
+      "cache_write": 18436
+    },
+    "weighted_tokens": 13788,
+    "usd": 0.08288,
+    "cli_cost_usd": 0.08288380000000001,
+    "wall_s": 8.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 19096,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"hooks.json matches the KEY. The hook meets every contract item, and all three checks exit 0. It touches only the allowed files, and the six named tests are present and passing. The one soft spot: it rethrows write errors other than 'exists' instead of catching them itself as the KEY does, which is acceptable if runHookMain fails open, though that was not visible.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/post-agent.test.mjs",
+        "exit": 0,
+        "tail": "✔ the identity hook writes a signal file, not the journal (498.294827ms)\n✔ an existing dispatch.json is not changed (496.779768ms)\n✔ no Address line writes nothing, also with an ID / title line (946.734926ms)\n✔ a missing prompt, a missing agent ID or a missing response writes nothing (860.736574ms)\n✔ an agent ID ../z writes nothing (827.993898ms)\n✔ an address that fails the pattern, no project and no queue folder write nothing (836.04461ms)\n✔ a check run address binds its task (839.9077ms)\n✔ an address that the queue does not know gives task null (377.906952ms)\n✔ an unreadable state.json gives task null (379.137744ms)\n✔ a bad state.json with a good journal still finds the task (360.862518ms)\n✔ the hook writes no violation record and no other file (367.898005ms)\n✔ hooks.json has the PostToolUse Agent entry, and the Write|Edit entry is unchanged (0.330163ms)\nℹ tests 12\nℹ suites 0\nℹ pass 12\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 6914.578739\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      },
+      {
+        "cmd": "claude plugin validate --strict .",
+        "exit": 0,
+        "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/post-agent.test.mjs",
+      "exit": 0,
+      "tail": "✔ the identity hook writes a signal file, not the journal (498.294827ms)\n✔ an existing dispatch.json is not changed (496.779768ms)\n✔ no Address line writes nothing, also with an ID / title line (946.734926ms)\n✔ a missing prompt, a missing agent ID or a missing response writes nothing (860.736574ms)\n✔ an agent ID ../z writes nothing (827.993898ms)\n✔ an address that fails the pattern, no project and no queue folder write nothing (836.04461ms)\n✔ a check run address binds its task (839.9077ms)\n✔ an address that the queue does not know gives task null (377.906952ms)\n✔ an unreadable state.json gives task null (379.137744ms)\n✔ a bad state.json with a good journal still finds the task (360.862518ms)\n✔ the hook writes no violation record and no other file (367.898005ms)\n✔ hooks.json has the PostToolUse Agent entry, and the Write|Edit entry is unchanged (0.330163ms)\nℹ tests 12\nℹ suites 0\nℹ pass 12\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 6914.578739\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "claude plugin validate --strict .",
+      "exit": 0,
+      "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+    }
+  ],
+  "diff_files": [
+    "hooks/hooks.json",
+    "scripts/hooks/post-agent.mjs",
+    "tests/post-agent.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "hooks.json matches the KEY. The hook meets every contract item, and all three checks exit 0. It touches only the allowed files, and the six named tests are present and passing. The one soft spot: it rethrows write errors other than 'exists' instead of catching them itself as the KEY does, which is acceptable if runHookMain fails open, though that was not visible."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 145571,
+      "usd": 0.87034,
+      "wall_s": 237.3
+    },
+    "judge": {
+      "weighted_tokens": 13788,
+      "usd": 0.08288,
+      "wall_s": 8.9
+    }
+  }
+}

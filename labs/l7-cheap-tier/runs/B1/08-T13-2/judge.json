@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The ste-check exit is 1. The agent ID glossary line forbids bare 'handle', the defect the KEY fix commit repairs, and the RUN also adds stray .new files outside the allowed list (core/glossary.md.new, core/rules.md.new, scripts/hooks/session-start.mjs.new).",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 334,
+      "cache_read": 658,
+      "cache_write": 25455
+    },
+    "weighted_tokens": 16280,
+    "usd": 0.10523,
+    "cli_cost_usd": 0.1052298,
+    "wall_s": 4,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 26115,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The ste-check exit is 1. The agent ID glossary line forbids bare 'handle', the defect the KEY fix commit repairs, and the RUN also adds stray .new files outside the allowed list (core/glossary.md.new, core/rules.md.new, scripts/hooks/session-start.mjs.new).\"}"
+  }
+}

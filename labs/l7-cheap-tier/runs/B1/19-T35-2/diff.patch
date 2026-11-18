@@ -1,0 +1,80 @@
+diff --git a/skills/architect/SKILL.md b/skills/architect/SKILL.md
+index 787dbb9..5f5369a 100644
+--- a/skills/architect/SKILL.md
++++ b/skills/architect/SKILL.md
+@@ -254,6 +254,20 @@ Then dispatch a `guilda:lab-reader` with the session analysts of `superpowers` o
+ The analysts are `stumbles`, `quality-evidence`, `request-conflicts`, `skill-timeline`, `cost-and-time` and `similar-session`.
+ Propose the fix with the owner of each step. A rule change goes to the Architect. A user decision goes to the user (R12).
+ 
++## Handoff, reports and decisions
++
++Handoff. At the end of each wave, run queue.mjs handoff with a note for each open point. When your context is large, write the handoff and stop. A fresh controller starts from .guilda/handoff.md.
++
++Done signal. Before you wait on an agent, run queue.mjs sync and read its branch. The done signal of the agent may be there before any notification.
++
++Reports. Report to the user only on a state change: a task integrated, a verdict, a blocker or a new decision.
++
++Pending decisions. Put each decision that waits for the user in decisions.mjs add, and keep working on the rest. Ask the decisions in the question tool when the user comes back.
++
++Times. Take each time that you write by hand from now.mjs; never write a time from memory.
++
++Questions. In a question, say each rule or decision in plain words first, then its ID in parentheses.
++
+ ## Review verdicts
+ 
+ The Reviewer can ask a question about the spec. Answer with facts: the line of the spec, the decision ID or the command output. Never argue for a verdict.
+diff --git a/tests/architect-process.test.mjs b/tests/architect-process.test.mjs
+new file mode 100644
+index 0000000..07dc93b
+--- /dev/null
++++ b/tests/architect-process.test.mjs
+@@ -0,0 +1,49 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { REPO_ROOT } from './helpers.mjs';
++
++const SKILL = fs.readFileSync(path.join(REPO_ROOT, 'skills/architect/SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
++
++/** Each sentence must be in the skill exactly once. */
++function once(sentence) {
++  const count = SKILL.split(sentence).length - 1;
++  assert.equal(count, 1, `expected exactly one copy of: ${sentence} (found ${count})`);
++}
++
++test('T25: the handoff sentences are in the skill once', () => {
++  once(
++    'At the end of each wave, run queue.mjs handoff with a note for each open point. ' +
++      'When your context is large, write the handoff and stop. ' +
++      'A fresh controller starts from .guilda/handoff.md.',
++  );
++});
++
++test('T26: the controller runs queue.mjs sync before it waits on an agent', () => {
++  once(
++    'Before you wait on an agent, run queue.mjs sync and read its branch. ' +
++      'The done signal of the agent may be there before any notification.',
++  );
++});
++
++test('T28: the Architect reports only on a state change', () => {
++  once(
++    'Report to the user only on a state change: a task integrated, a verdict, a blocker or a new decision.',
++  );
++});
++
++test('T29: a decision that waits goes to decisions.mjs add', () => {
++  once(
++    'Put each decision that waits for the user in decisions.mjs add, and keep working on the rest. ' +
++      'Ask the decisions in the question tool when the user comes back.',
++  );
++});
++
++test('T30: each time written by hand comes from now.mjs', () => {
++  once('Take each time that you write by hand from now.mjs; never write a time from memory.');
++});
++
++test('T31: a question gives the plain words first, then the ID in parentheses', () => {
++  once('In a question, say each rule or decision in plain words first, then its ID in parentheses.');
++});

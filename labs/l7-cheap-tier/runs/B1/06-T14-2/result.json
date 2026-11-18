@@ -1,0 +1,149 @@
+{
+  "arm": "B1",
+  "case": "06-T14",
+  "k": 2,
+  "task": "T14",
+  "kind": "hook",
+  "base": "27f5cff",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 58,
+        "output": 39888,
+        "cache_read": 1929612,
+        "cache_write": 74569
+      },
+      "weighted_tokens": 176018,
+      "usd": 0.89023,
+      "cli_cost_usd": 0.8902332,
+      "wall_s": 382.3,
+      "turns": 41,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 48884,
+      "final_text": "**Status:** done — `b0ba5c3` on `task/0.3.0-W3`.\n\n**Failed first (base `27f5cff`):**\n- `tests/pre-tool-use.test.mjs`: 12 of 88 failed. The hook printed nothing, so there was no deny: S16 cases 1–5, 10–13, the no-`session_id` case, the second-call case and the record test.\n- `tests/queue-guard.test.mjs`: `ERR_MODULE_NOT_FOUND`, because `queue-guard.mjs` did not exist.\n\n**Passing now:**\n- `node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs`: 98/98.\n- `node scripts/lint-rules.mjs`: exit 0.\n- `npm test`: 901/902. The one failure is `tests/post-agent.test.mjs`, \"hooks.json has the PostToolUse Agent entry\". It concerns `hooks.json`, which I did not touch. I did not run it on the base to confirm it already failed.\n\n**Changes:**\n- Added `scripts/lib/queue-guard.mjs` (`queueFileWrites`, `queueScriptCall`).\n- Edited `scripts/hooks/pre-tool-use.mjs` and the two test files.\n\n**Added beyond the brief** (extra to the contract, not covered by the spec):\n- `queueScriptCalls`, so the hook checks every queue call in one command.\n- Reads of `mv` sources, globs and braces, `sudo`/`env`-style wrappers, and `sh -c` / `eval`.\n- Fail closed on an unclosed quote when the text names a queue file or `scripts/queue.mjs`.\n- The hook now reads stdin itself with `readStdin` instead of `runHookMain`, so it can tell non-JSON input from `{}`. Error handling is the same as before.\n\n**Not verified:** the QA live-session refusals; `rm -r` of the queue folder is not covered."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 26,
+        "output": 6803,
+        "cache_read": 605796,
+        "cache_write": 40286
+      },
+      "weighted_tokens": 48231,
+      "usd": 0.28981,
+      "cli_cost_usd": 0.2898056,
+      "wall_s": 68.6,
+      "turns": 17,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 38006,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T14 — PreToolUse refuses a write to the queue files and a queue call from a non-writer (R32)\nRejection count: 0 of 3\nProblems:\n- scripts/lib/queue-guard.mjs:36 — no rule broken, note only — `nice -n 5 node scripts/queue.mjs` is not read as a queue call. The wrapper loop skips `-n` but not its value `5`. The contract says \"node as first program\", so this is outside it. Optional small fix: skip the value of `-n` for `nice`.\n- scripts/lib/queue-guard.mjs — no rule broken, note only — `dd of=`, `sed -i`, `ln`, `install` and `truncate` on a queue file are not read. The spec limits R32 to the six forms plus `rm`, so this is the stated limit.\n\nEvidence:\n- `node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs`: exit 0 at b0ba5c3. 98 tests, 98 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: printed nothing; exit status not captured by me. The controller's exit 0 is the evidence.\n- Diff touches only the four allowed files. Its added lines have no absolute path or personal data. The trailer is as the brief asks.\n- The deny texts of cases 12 and 13 are exact. Each refusal adds one R32 record with no command text. With no `.guilda` folder, the check does not run. With no `session_id`, `--session` is not read. A parse failure fails closed.\n- I ran `queueFileWrites` and `queueScriptCalls` on bypass probes. They found a trailing comment, `>|`, `&>`, a heredoc, a split quote and a `..` path. They found the node call under quotes, a split quote, `( )`, `{ }` and `if`, and `--session s1 --session` is refused. A trailing backslash fails closed.\n\nSecurity: not yet received. The brief has `Risk area: secrets`, so the controller must read the Security verdict before it dispatches QA.\nQA: not yet — n/a for the code stage\nNot verified:\n- Mutants (ARC9): not run. `mktemp -d` and the `mkdir` plus `git archive` fallback both needed approval that I did not get. By reading, each mutant is targeted by an exact-assertion test: case 1, 4, 5, 10, 12, 13, the record-has-no-command-text test, the quoted `--session` test and the `signal.mjs` test. Please run them in a temp copy before the final stage.\n- The fail-first run on the base commit (EXE2) was not re-run. It needs a temp copy too.\n- The live-session refusals are QA's job.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4571,
+      "cache_read": 658,
+      "cache_write": 32871
+    },
+    "weighted_tokens": 33441,
+    "usd": 0.17726,
+    "cli_cost_usd": 0.17726379999999997,
+    "wall_s": 34,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 33531,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0. All thirteen S16 cases and the named tests are present, with the exact texts for cases 12 and 13, and only permitted files changed. Unreadable text that names a queue file fails closed. The RUN does not catch `rm -rf .guilda/queue` or `$(...)` inside quotes, which the KEY does, but the brief does not require either.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs",
+        "exit": 0,
+        "tail": "sion value that equals the session_id passes (194.229005ms)\n✔ R32: a second queue call in the same command is checked too (109.146884ms)\n✔ each refusal adds one R32 record with no command text (219.877845ms)\n✔ no .guilda folder: nothing refused (388.592396ms)\n✔ the R4 and R19 checks still run (229.860283ms)\n✔ queueFileWrites finds each of the six forms (8.186427ms)\n✔ queueFileWrites: reads, signals and other files are not queue writes (1.470094ms)\n✔ queueFileWrites reads a path through quotes, a cd, an absolute path and a wrapper (2.860538ms)\n✔ queueFileWrites reads a glob or a brace that can name a queue file (0.85842ms)\n✔ queueFileWrites fails closed on text that it cannot read when it names a queue file (0.495265ms)\n✔ queueFileWrites never throws on a bad value (0.363205ms)\n✔ queueScriptCall reads a quoted --session (0.454467ms)\n✔ queueScriptCall finds node as the first program and a path that ends in scripts/queue.mjs (0.286681ms)\n✔ queueScriptCalls returns each call with each of its --session values (0.190199ms)\n✔ a call of scripts/signal.mjs is not a queue call (0.213754ms)\nℹ tests 98\nℹ suites 0\nℹ pass 98\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 15886.375128\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs",
+      "exit": 0,
+      "tail": "sion value that equals the session_id passes (194.229005ms)\n✔ R32: a second queue call in the same command is checked too (109.146884ms)\n✔ each refusal adds one R32 record with no command text (219.877845ms)\n✔ no .guilda folder: nothing refused (388.592396ms)\n✔ the R4 and R19 checks still run (229.860283ms)\n✔ queueFileWrites finds each of the six forms (8.186427ms)\n✔ queueFileWrites: reads, signals and other files are not queue writes (1.470094ms)\n✔ queueFileWrites reads a path through quotes, a cd, an absolute path and a wrapper (2.860538ms)\n✔ queueFileWrites reads a glob or a brace that can name a queue file (0.85842ms)\n✔ queueFileWrites fails closed on text that it cannot read when it names a queue file (0.495265ms)\n✔ queueFileWrites never throws on a bad value (0.363205ms)\n✔ queueScriptCall reads a quoted --session (0.454467ms)\n✔ queueScriptCall finds node as the first program and a path that ends in scripts/queue.mjs (0.286681ms)\n✔ queueScriptCalls returns each call with each of its --session values (0.190199ms)\n✔ a call of scripts/signal.mjs is not a queue call (0.213754ms)\nℹ tests 98\nℹ suites 0\nℹ pass 98\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 15886.375128\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "scripts/hooks/pre-tool-use.mjs",
+    "scripts/lib/queue-guard.mjs",
+    "tests/pre-tool-use.test.mjs",
+    "tests/queue-guard.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0. All thirteen S16 cases and the named tests are present, with the exact texts for cases 12 and 13, and only permitted files changed. Unreadable text that names a queue file fails closed. The RUN does not catch `rm -rf .guilda/queue` or `$(...)` inside quotes, which the KEY does, but the brief does not require either."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 224249,
+      "usd": 1.18004,
+      "wall_s": 450.9
+    },
+    "judge": {
+      "weighted_tokens": 33441,
+      "usd": 0.17726,
+      "wall_s": 34
+    }
+  }
+}

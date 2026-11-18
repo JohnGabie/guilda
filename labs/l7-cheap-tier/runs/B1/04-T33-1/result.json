@@ -1,0 +1,138 @@
+{
+  "arm": "B1",
+  "case": "04-T33",
+  "k": 1,
+  "task": "T33",
+  "kind": "script with tests",
+  "base": "6ec7d4a",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 32,
+        "output": 13760,
+        "cache_read": 482360,
+        "cache_write": 30960
+      },
+      "weighted_tokens": 62769,
+      "usd": 0.30974,
+      "cli_cost_usd": 0.30974,
+      "wall_s": 85.9,
+      "turns": 24,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 21390,
+      "final_text": "Commit `5d3ccdb` na branch `task/0.2.0-T33`, sem push.\n\n**Testes**\n- Contra o código base, os 3 testes de `--worktree` falharam com exit 2 (uso). O de \"sem `--worktree`\" já passava, como guarda de regressão.\n- `node --test tests/architect-scripts.test.mjs`: 15 passam, 0 falham.\n- Também rodei `architect-brief`, `architect-core`, `architect-spec`, `architect-waves`, `roles` e `ste`: 146 passam, 0 falham.\n\n**Mudanças**\n- `skills/architect/scripts/task-start`: aceita `--worktree BRANCH`, com `--part` em qualquer ordem.\n- `skills/architect/SKILL.md`: seção \"Worktrees\" com 6 linhas.\n- `tests/architect-scripts.test.mjs`: os 4 testes pedidos.\n\n**Não feito / a registrar**\n- A execução manual em um repositório mktemp foi bloqueada pelo ambiente (o `mktemp` exigiu aprovação). Os testes cobrem o mesmo caminho em pastas `os.tmpdir()` aninhadas.\n- Esses testes deixam pastas `guilda wt *` em `/tmp`, porque não posso usar `rm`.\n- O trailer do commit é `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. A nota do brief trazia `Co-Authored-By:` duplicado, que tratei como erro de digitação."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 4267,
+        "cache_read": 252210,
+        "cache_write": 18584
+      },
+      "weighted_tokens": 25477,
+      "usd": 0.14227,
+      "cli_cost_usd": 0.142267,
+      "wall_s": 34.7,
+      "turns": 15,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 18054,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T33 — Durable worktrees next to the repository\nRejection count: 0 of 3\n\nProblems:\n- skills/architect/scripts/task-start:44-62 — non-blocking note, no rule broken. The worktree is created before `task-brief` runs. A bad TASK_ID exits non-zero but leaves the new worktree and branch behind. Nothing is deleted, so this is inside the contract. A later fix could run `task-brief` first.\n\nEvidence:\n- `node --test tests/architect-scripts.test.mjs`: exit 0, 15 of 15 pass (the four T33 tests and the existing ones). The controller's run also exited 0.\n- `node scripts/lint-rules.mjs`: no output (I did not capture the exit code).\n- The diff touches only the 3 allowed files. SKILL.md \"Worktrees\" has 6 body lines (8 or fewer). No absolute machine path in `skills/architect`.\n- By reading, I confirmed each contract item:\n  - The path is `<parent>/<name>.worktrees/<branch>`.\n  - `base:` is the worktree HEAD.\n  - Reuse works, and a foreign folder gives exit 1 with nothing changed.\n  - Without `--worktree` the output is unchanged.\n  - The branch name is checked with `check-ref-format`.\n  - Nothing is deleted or pruned.\n\nSecurity: not applicable\nQA: not yet — n/a at the code stage\n\nNot verified:\n- The three `--worktree` tests failing on the base: my sandbox blocked `mktemp -d` and `/tmp` copies. By reading, base `task-start` exits 2 on those arguments. The fourth test is a guard, so it cannot fail on the base.\n- Mutants: the brief has no `Mutants:` field, and I could not make a temporary copy.\n- The by-hand run in a `mktemp` repository: the tests cover the same path.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 914,
+      "cache_read": 658,
+      "cache_write": 14418
+    },
+    "weighted_tokens": 11398,
+    "usd": 0.06688,
+    "cli_cost_usd": 0.0668818,
+    "wall_s": 9.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 15078,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN meets the contract: path layout, reuse, create (new or existing branch), exit 1 with no changes on a foreign folder, the third `worktree:` line, and unchanged output without the flag. It changes only the three allowed files, adds the 6-line Worktrees section, has the four named tests with repos nested inside their own temp folder (the KEY's fix), and the check exits 0.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/architect-scripts.test.mjs",
+        "exit": 0,
+        "tail": "login.md and for login.plan.md (40.9419ms)\n✔ it writes .guilda/work/.gitignore with * one time, and git status shows no new file (36.558148ms)\n✔ no .guilda folder: exit 2, the text, and no folder (28.313249ms)\n✔ task-brief T2 writes T2-brief.md with the lines of T2 only (53.756621ms)\n✔ a heading inside a code fence is not a task (24.259129ms)\n✔ the same ID in two parts: exit 3 with both part numbers; --part 2 works (39.750114ms)\n✔ a task that is not there: exit 3 (23.992817ms)\n✔ task-start prints brief: and base: with the SHA of HEAD (42.65033ms)\n✔ task-start --worktree creates ../<repo>.worktrees/<branch> and prints worktree: (61.493182ms)\n✔ task-start --worktree reuses an existing worktree of the same branch (100.797165ms)\n✔ task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing (53.680909ms)\n✔ task-start without --worktree prints the same two lines as before (43.457141ms)\n✔ review-package writes review-<base>..<head>.diff (62.002682ms)\n✔ task-done adds a line to progress.md (50.293354ms)\n✔ each script has the credit on line 2 (0.293092ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 772.503781\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/architect-scripts.test.mjs",
+      "exit": 0,
+      "tail": "login.md and for login.plan.md (40.9419ms)\n✔ it writes .guilda/work/.gitignore with * one time, and git status shows no new file (36.558148ms)\n✔ no .guilda folder: exit 2, the text, and no folder (28.313249ms)\n✔ task-brief T2 writes T2-brief.md with the lines of T2 only (53.756621ms)\n✔ a heading inside a code fence is not a task (24.259129ms)\n✔ the same ID in two parts: exit 3 with both part numbers; --part 2 works (39.750114ms)\n✔ a task that is not there: exit 3 (23.992817ms)\n✔ task-start prints brief: and base: with the SHA of HEAD (42.65033ms)\n✔ task-start --worktree creates ../<repo>.worktrees/<branch> and prints worktree: (61.493182ms)\n✔ task-start --worktree reuses an existing worktree of the same branch (100.797165ms)\n✔ task-start --worktree refuses a folder that is not a worktree of the branch and changes nothing (53.680909ms)\n✔ task-start without --worktree prints the same two lines as before (43.457141ms)\n✔ review-package writes review-<base>..<head>.diff (62.002682ms)\n✔ task-done adds a line to progress.md (50.293354ms)\n✔ each script has the credit on line 2 (0.293092ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 772.503781\n"
+    }
+  ],
+  "diff_files": [
+    "skills/architect/SKILL.md",
+    "skills/architect/scripts/task-start",
+    "tests/architect-scripts.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "The RUN meets the contract: path layout, reuse, create (new or existing branch), exit 1 with no changes on a foreign folder, the third `worktree:` line, and unchanged output without the flag. It changes only the three allowed files, adds the 6-line Worktrees section, has the four named tests with repos nested inside their own temp folder (the KEY's fix), and the check exits 0."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 88246,
+      "usd": 0.45201,
+      "wall_s": 120.6
+    },
+    "judge": {
+      "weighted_tokens": 11398,
+      "usd": 0.06688,
+      "wall_s": 9.1
+    }
+  }
+}

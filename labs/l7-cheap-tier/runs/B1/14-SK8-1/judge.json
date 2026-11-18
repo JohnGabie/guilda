@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN adds a whole .sz-eval/copy/ tree (copies of other skills, evals, hooks and plugin.json), which is outside the allowed files and absent from the KEY. It also never ran the evals: the README says no score exists, so the required with/without table and the 0.8 threshold are unmet.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 485,
+      "cache_read": 658,
+      "cache_write": 242147
+    },
+    "weighted_tokens": 146748,
+    "usd": 0.97351,
+    "cli_cost_usd": 0.9735078,
+    "wall_s": 6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 242807,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN adds a whole .sz-eval/copy/ tree (copies of other skills, evals, hooks and plugin.json), which is outside the allowed files and absent from the KEY. It also never ran the evals: the README says no score exists, so the required with/without table and the 0.8 threshold are unmet.\"}"
+  }
+}

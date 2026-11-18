@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "The verdicts match the KEY: SK6 and SK7 REJECTED-SMALL, SK8 APPROVED. SK6 cites the badly worded range criterion in estimate-guess, and SK7 cites the AIG6 turn-budget overrun. The RUN misses the KEY's secondary missing tools-present note on SK7, and adds extra SK6 findings, which are allowed on a rejected task.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 980,
+      "cache_read": 658,
+      "cache_write": 13786
+    },
+    "weighted_tokens": 11217,
+    "usd": 0.06501,
+    "cli_cost_usd": 0.0650138,
+    "wall_s": 8.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14446,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The verdicts match the KEY: SK6 and SK7 REJECTED-SMALL, SK8 APPROVED. SK6 cites the badly worded range criterion in estimate-guess, and SK7 cites the AIG6 turn-budget overrun. The RUN misses the KEY's secondary missing tools-present note on SK7, and adds extra SK6 findings, which are allowed on a rejected task.\"}"
+  }
+}

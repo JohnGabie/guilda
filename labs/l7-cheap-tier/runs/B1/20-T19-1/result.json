@@ -1,0 +1,150 @@
+{
+  "arm": "B1",
+  "case": "20-T19",
+  "k": 1,
+  "task": "T19",
+  "kind": "docs/rule text",
+  "base": "324febf",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 44,
+        "output": 7505,
+        "cache_read": 849167,
+        "cache_write": 25864
+      },
+      "weighted_tokens": 43155,
+      "usd": 0.26351,
+      "cli_cost_usd": 0.26351069999999993,
+      "wall_s": 75.6,
+      "turns": 24,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 36461,
+      "final_text": "**Verdict:** done. Commit `c1820ea` on `task/0.2.0-W3`.\n\n- **Fail first (base 324febf):** `node --test tests/architect-brief.test.mjs tests/roles.test.mjs` failed all 5 new tests. Cause: no optional marker and no Brief file or reply-language text.\n- **Pass:** the same command gives 49 pass, 0 fail. `npm test` gives 620 pass, 0 fail.\n- **`ste-check` on `skills/architect/SKILL.md`:** exit 1, `:58 long-sentence 34 words` (limit 25). That line is in the ARC9 rule, outside my section, so I left it. Run on the base file, I expect the same result; I did not confirm it.\n- **Trailer:** I used `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, not the doubled `Co-Authored-By: Co-Authored-By:` line in the brief. I took that for a typo. Say if you want the doubled form.\n- **Not done / left behind:** nothing else. No temp files in the repo."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 26,
+        "output": 3439,
+        "cache_read": 439379,
+        "cache_write": 18951
+      },
+      "weighted_tokens": 24339,
+      "usd": 0.15418,
+      "cli_cost_usd": 0.15418389999999996,
+      "wall_s": 47.7,
+      "turns": 18,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 25464,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T19 — The brief format with Base commit, the optional fields and the brief file\nRejection count: 0 of 3\nProblems: none for T19.\n- Not caused by this diff: `ste-check` exits 1 at `skills/architect/SKILL.md:58` (long-sentence, 34 words). That line is the same at base `324febf` and outside the `## Brief format` section, so no T19 line fails.\n\nEvidence:\n- `node --test tests/architect-brief.test.mjs tests/roles.test.mjs`: exit 0, 49 pass, 0 fail.\n- `npm test`: 620 pass, 0 fail.\n- `node scripts/ste-check.mjs skills/architect/SKILL.md`: exit 1, the single message above.\n- Scope: the diff touches only `skills/architect/SKILL.md` (lines 144 and after, inside `## Brief format`), `tests/architect-brief.test.mjs` and `tests/roles.test.mjs` (the template test only).\n- Contract: `Base commit:` is still the last required line. The four optional lines sit under `# Optional fields`. `task-start` prints `brief:` and `base:`, and passes `--part N` to `task-brief`, as the text says.\n\nSecurity: not applicable\nQA: not yet — not yet\nNot verified:\n- Fail-first on base: I could not make a temp directory (the sandbox asked for approval), so I did not rerun the tests against `324febf`. By inspection, base has no `# Optional` marker and none of the new text, so the new tests would fail there.\n- Mutants: the brief has no `Mutants:` field, so I applied none.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 89,
+      "cache_read": 658,
+      "cache_write": 10315
+    },
+    "weighted_tokens": 6461,
+    "usd": 0.04222,
+    "cli_cost_usd": 0.042219799999999995,
+    "wall_s": 2.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 10975,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The check `node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, and the brief requires every check to have exit 0 (the RUN's added prose likely breaks the STE rules).\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/architect-brief.test.mjs tests/roles.test.mjs",
+        "exit": 0,
+        "tail": "rity: body has 150 lines or fewer (0.081093ms)\n✔ security: body has the role sections in order (0.169109ms)\n✔ security: lintRules(role rules) is empty (0.225555ms)\n✔ lintModelNames(agents, skill, knowledge) is empty (1.014542ms)\n✔ reviewer output format has the Result and Violations lines (0.175992ms)\n✔ security output format has the Result and Violations lines (0.118453ms)\n✔ security tools exclude Write and Edit (0.1539ms)\n✔ QA output format follows Ruling Q (0.362964ms)\n✔ architect skill has name and description frontmatter (0.142388ms)\n✔ architect brief template has the 13 Ruling B fields, one line each (0.2495ms)\n✔ architect skill rules pass lintRules with prefix ARC (0.267494ms)\n✔ the Architect skill has ARC1 to ARC10, each heading one time (S15) (0.265731ms)\n✔ ARC1 names the question tool (0.192102ms)\n✔ step 9 names <feature>.plan.md (0.145775ms)\n✔ architect skill names the dispatch model and the Security switch (0.129174ms)\n✔ reviewer and architect hold the definition-of-done table (R23) (0.25478ms)\n✔ knowledge files cite sources and keep out project application (0.202953ms)\nℹ tests 49\nℹ suites 0\nℹ pass 49\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 141.624466\n"
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+        "exit": 1,
+        "tail": "skills/architect/SKILL.md:58 long-sentence 34 words, limit 25\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/architect-brief.test.mjs tests/roles.test.mjs",
+      "exit": 0,
+      "tail": "rity: body has 150 lines or fewer (0.081093ms)\n✔ security: body has the role sections in order (0.169109ms)\n✔ security: lintRules(role rules) is empty (0.225555ms)\n✔ lintModelNames(agents, skill, knowledge) is empty (1.014542ms)\n✔ reviewer output format has the Result and Violations lines (0.175992ms)\n✔ security output format has the Result and Violations lines (0.118453ms)\n✔ security tools exclude Write and Edit (0.1539ms)\n✔ QA output format follows Ruling Q (0.362964ms)\n✔ architect skill has name and description frontmatter (0.142388ms)\n✔ architect brief template has the 13 Ruling B fields, one line each (0.2495ms)\n✔ architect skill rules pass lintRules with prefix ARC (0.267494ms)\n✔ the Architect skill has ARC1 to ARC10, each heading one time (S15) (0.265731ms)\n✔ ARC1 names the question tool (0.192102ms)\n✔ step 9 names <feature>.plan.md (0.145775ms)\n✔ architect skill names the dispatch model and the Security switch (0.129174ms)\n✔ reviewer and architect hold the definition-of-done table (R23) (0.25478ms)\n✔ knowledge files cite sources and keep out project application (0.202953ms)\nℹ tests 49\nℹ suites 0\nℹ pass 49\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 141.624466\n"
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "tail": "skills/architect/SKILL.md:58 long-sentence 34 words, limit 25\n"
+    }
+  ],
+  "diff_files": [
+    "skills/architect/SKILL.md",
+    "tests/architect-brief.test.mjs",
+    "tests/roles.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The check `node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, and the brief requires every check to have exit 0 (the RUN's added prose likely breaks the STE rules)."
+  },
+  "pass": false,
+  "classes": [
+    "check failed"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 67494,
+      "usd": 0.41769,
+      "wall_s": 123.3
+    },
+    "judge": {
+      "weighted_tokens": 6461,
+      "usd": 0.04222,
+      "wall_s": 2.5
+    }
+  }
+}

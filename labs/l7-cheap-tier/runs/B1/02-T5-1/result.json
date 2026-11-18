@@ -1,0 +1,218 @@
+{
+  "arm": "B1",
+  "case": "02-T5",
+  "k": 1,
+  "task": "T5",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 90,
+        "output": 87807,
+        "cache_read": 4641417,
+        "cache_write": 144069
+      },
+      "weighted_tokens": 377765,
+      "usd": 1.91867,
+      "cli_cost_usd": 1.9186677000000003,
+      "wall_s": 644.2,
+      "turns": 68,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 70376,
+      "final_text": "Status: done\n\nBranch / commit: o worktree está em HEAD destacado em f699c2f; a branch `task/0.3.0-W2` não existia no clone. O commit é `b7a56fa feat(T5): the block index, the keys, the citations and trace.mjs (D27)`. Não fiz push.\n\nChanges:\n- `scripts/lib/trace.mjs` (novo): exporta `parseBlocks`, `blockHash`, `keyOf`, `buildIndex`, `check` e `showBlock`. Também exporta `ack`, `writeIndex`, `parseCovers`, `parseItem`, `diffLines` e `errorLine`.\n- `scripts/trace.mjs` (novo): CLI com `index`, `check [--short]`, `show <key> [--at <commit>]` e `ack <citer> <key>`. Sem `.guilda` dá a recusa R28 e não cria nada. O `index.json` é escrito por arquivo temporário e rename, com `generator` `guilda <version>`.\n- `tests/trace.test.mjs` (novo, 25 testes) e `tests/fixtures/trace/` (4 fixtures). Cobrem S1 a S7, S35 e S37 e os 4 testes extras do brief. Os outros 9 são casos que eu acrescentei: duplicata no mesmo arquivo, `Uses` sem hash, caracteres de controle, R28 e outros.\n\nTests failed first: `node --test tests/trace.test.mjs`, com `scripts/lib/trace.mjs` e `scripts/trace.mjs` movidos para fora. Saiu com código 1 e `ERR_MODULE_NOT_FOUND: Cannot find module '.../scripts/lib/trace.mjs'`. Contra o código antigo o módulo ainda não existe, então a falha é só de importação; foi a única falha possível ali.\n\nVerified:\n- `node --test tests/trace.test.mjs`: 25 de 25 passam, código 0. Isso inclui os 13 testes do brief.\n- `node --test \"tests/**/*.test.mjs\"`: 818 de 818 passam, 0 falhas.\n- `node scripts/lint-rules.mjs`: sem saída. O código de saída não foi capturado, porque o ambiente bloqueou o `echo \"exit=$?\"`. Uma saída diferente de zero teria aparecido como erro, e não apareceu.\n- QA, `trace.mjs index` num clone do commit base (`f699c2f`) com `.guilda/config.json`: `trace: 326 blocks, 0 citations`, código 0, 11 arquivos, 0 erros, 118 ms. `check` nesse clone saiu com 0 e sem linhas.\n\nNot verified:\n- A branch `feat/0.2` não está no clone, então o QA rodou no commit base. As contagens podem diferir nela.\n- O protótipo e o relatório do L3 (`lab/0.3-trace`, `lab/trace-index`) não estavam acessíveis. Implementei pelo que a seção 4d diz.\n- A opção `registerOnly` (o recuo do L3 num NO-GO) existe só na biblioteca (`buildIndex(dir, { registerOnly })`) e tem teste. Não há flag na CLI, porque a tabela da 4d não prevê nenhuma.\n\nFound outside the spec (decisões minhas, para o Architect confirmar):\n- Blocos de tarefa de plano entram no índice com chave sempre qualificada (`stem#T1` ou `stem#Part2.T1`). Uma tarefa dentro de `## Plan: Part N` sempre leva o prefixo `PartN.`, igual ao `queue init --part`.\n- Uma citação de `Uses` de plano cuja hash não bate com o bloco no commit de leitura é tratada como commit perdido (`readCommit` null e a nota `the read commit is not in the history`). Isso cobre um rebase que funde A em B (S7). Só vale para suspeitas; no índice dos demais, o `readCommit` é o do pickaxe.\n- `Uses:` vazio conta como linha ausente (`NO-USES`); `Uses: none` conta como linha. Um item sem hash (`D14`) vira `SUSPECT … none → <hash>`, e o `ack` preenche a hash.\n- Mensagens do `ack`: `unknown key <key>`, `unknown citer <citer>` e `not a plan task <citer>`. Qualquer citer `journal#…`, com `/` ou terminado em `.md` dá `not a plan task`.\n- O `index.json` ganhou o campo `citations` (número de itens `Uses`, resolvidos ou não). A seção 4d não o lista, mas leitores tolerantes o ignoram.\n- `DUPLICATE-FILE` também faz `index` e `check` saírem com 1.\n- Se o journal ou o `state.json` não for um arquivo comum (link ou FIFO), o trace sai com código 2 em vez de ficar bloqueado na leitura.\n- `check` e `show` reescrevem o `index.json` em modo best effort, para atender à 3d (\"o check constrói o índice na primeira execução\"). Isso dobra a chamada de coleta; se pesar, dá para passar a coleta adiante.\n\nQuestions for the Architect: none"
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 38,
+        "output": 11380,
+        "cache_read": 962716,
+        "cache_write": 62476
+      },
+      "weighted_tokens": 77425,
+      "usd": 0.46005,
+      "cli_cost_usd": 0.4600516,
+      "wall_s": 104.8,
+      "turns": 24,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 42718,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T5 — The block index, the keys, the citations and trace.mjs (D27)\nRejection count: 1 of 3\n\nProblems:\n- `tests/trace.test.mjs:259-278` — ARC9 — O teste \"legacy only before the install commit\" não fixa o exit code de `LEGACY` (seção 4d: \"0 with only NO-OWNER and LEGACY\"). Todo output do teste que tem `LEGACY` também tem `NO-USES` e espera exit 1. Se `LEGACY` entrasse em `BLOCKING_KINDS` (`scripts/lib/trace.mjs:23`), nenhum teste falharia. Ação: adicionar um caso com só um `LEGACY` (e um com só `NO-OWNER`), com `{ code: 0, out: 'LEGACY …\\n' }`.\n- `tests/trace.test.mjs:259-278` — ARC9 — Nenhum caso tem a linha de título vinda do próprio commit de instalação. A regra \"só mais antigo que o commit de instalação\" (seção 3a) está em `scripts/lib/trace.mjs:411` (`sha === install`) e não tem teste. Sem essa guarda, uma tarefa sem `Uses:` criada no commit de instalação viraria `LEGACY`, e o teste continuaria verde. Ação: adicionar uma tarefa sem `Uses:` no commit de `guildaVersion` 0.3.0 e esperar `NO-USES`.\n- `tests/trace.test.mjs:235-257` — ARC9 — O filtro `e.check !== true` (`scripts/lib/trace.mjs:437`) não tem teste. A seção 4d diz \"work-run dispatch\" e o brief diz \"last work-run dispatch event\". Um `dispatch --check` posterior (S36) que substituísse o último evento de trabalho continuaria sem falhar. Ação: depois do dispatch da tentativa 1, fazer um `queue dispatch T2 --check --role rev …` e esperar que o `SUSPECT journal#<endereço da tentativa 1>` continue.\n- `tests/trace.test.mjs:235-257` — ARC9 — `isOpenState` (`scripts/lib/trace.mjs:419`) só é testado com `done`. O estado `dead` da seção 4d (\"not `done` or `dead`\") não tem teste. Ação: um caso com a tarefa em `dead`, sem linha `journal#`.\n\nOs problemas acima são todos de teste, não de código. O código bate com a seção 4d. Verifiquei a chave, o hash (com `\\r\\n`), a cerca de código, as partes de plano, o `DUPLICATE`, o `DUPLICATE-FILE`, o `NO-OWNER`, os commits de leitura (`null` quando não está no histórico), o teste legado e o `ack`. Cada chamada git usa `execFileSync` com lista de argumentos, sem shell, com `timeout` de 10000 ms, commit validado por hex e `GIT_LITERAL_PATHSPECS`. O `index.json` é escrito por arquivo temporário e `rename`, com `generator` vindo de `queue.mjs`. A recusa R28 está em `scripts/trace.mjs`. Todos os arquivos do diff estão em `Files it may touch`. Não há segredo, caminho absoluto de máquina nem nome de modelo no diff.\n\nEvidence:\n- `node --test tests/trace.test.mjs` — exit 0 (refeito por mim). 25 testes, 25 passam, 0 falham, 9523 ms. Incluem os 13 nomeados no brief (S1–S7, S35, S37, `\\r\\n`, DUPLICATE-FILE, ack de journal, 1.400 linhas).\n- `node scripts/lint-rules.mjs` — saída vazia. O exit code veio do controller: 0. Eu não o capturei.\n- `git diff --stat f699c2f..b7a56fa` — 7 arquivos, 1281 inserções, todos dentro do escopo.\n- Grep no diff por `/home/`, `/tmp/`, e-mail e nomes de modelo: sem ocorrência.\n\nSecurity: not applicable (Risk area: none)\nQA: not yet — n/a\n\nNot verified:\n- Mutantes (ARC9): não pude criar a cópia temporária. `mktemp -d` e `cp -r` foram negados pelas permissões do ambiente, e não apliquei mutante no worktree. Os quatro itens acima são sobrevivência por inspeção do código e dos testes, não por execução. Reaplicar na próxima rodada, com um acesso que permita a cópia.\n- A resposta final do Executor não veio no pedido. Não conferi as alegações dela nem o output de falha dos testes novos contra o código antigo (EXE2, R6).\n- O exit 0 de `lint-rules.mjs` vem do controller.\n- A contagem de blocos e erros de `trace.mjs index` num clone de `feat/0.2` é do QA.\n\nUser must look: no\n\nViolations: ARC9"
+    },
+    {
+      "role": "fix",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 26,
+        "output": 7975,
+        "cache_read": 393805,
+        "cache_write": 23764
+      },
+      "weighted_tokens": 40562,
+      "usd": 0.21424,
+      "cli_cost_usd": 0.21423850000000003,
+      "wall_s": 68,
+      "turns": 16,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 26100,
+      "final_text": "Status: done\nBranch / commit: task/0.3.0-W2 @ de96dd1 test(T5): pin the exit of LEGACY, the install commit, the check run and the dead state\n\nChanges: `tests/trace.test.mjs` — corrigi os 4 problemas do veredito, só em testes. O código de `scripts/lib/trace.mjs` não mudou.\n- `legacy only before the install commit` ganhou dois casos.\n  - Um projeto com só `LEGACY` espera `{ code: 0, out: 'LEGACY x.plan#T1\\n' }`.\n  - Uma tarefa sem `Uses:` criada no próprio commit de instalação (0.3.0) espera `NO-USES`, com exit 1.\n- Teste novo `a check run does not replace the last work run`: depois do dispatch da tentativa 1, um `queue dispatch T2 --check --role rev` com a hash atual não apaga o `SUSPECT journal#<endereço da tentativa 1>`.\n- Teste novo `a dead task cites nothing`: a tarefa passa por 3 tentativas rejeitadas até `dead`. Antes do último reject há um controle (`SUSPECT journal#` presente). Depois, o estado é `dead` e `check` dá `{ code: 0, out: '' }`.\n- O caso de só `NO-OWNER` com exit 0 já existia em `no-owner only for covered IDs`. Não dupliquei.\n\nTests failed first: não executado. Os testes novos cobrem código que já estava certo, então passam no código atual. Não rodei os mutantes contra o código antigo.\n\nVerified:\n- `node --test tests/trace.test.mjs` — exit 0. 27 testes, 27 passam, 0 falham.\n- `node scripts/lint-rules.mjs` — saída vazia. Não capturei o exit code.\n\nNot verified:\n- Os mutantes: `e.check !== true`, `sha === install`, `isOpenState` sem `dead` e `LEGACY` em `BLOCKING_KINDS`. As permissões do ambiente negaram os comandos compostos com `sed -i` e `git checkout`. Por isso não provei por execução que os 4 testes falham em cada mutante. A cobertura vem de inspeção do código e dos testes.\n- O exit code do `lint-rules.mjs`. A saída veio vazia, e não rodei `echo $?`.\n- A contagem de blocos de `trace.mjs index` num clone de `feat/0.2`, que é do QA.\n\nFound outside the spec: none\nQuestions for the Architect: none"
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 34,
+        "output": 15305,
+        "cache_read": 773444,
+        "cache_write": 106884
+      },
+      "weighted_tokens": 114706,
+      "usd": 0.658,
+      "cli_cost_usd": 0.6579984,
+      "wall_s": 136,
+      "turns": 22,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 40016,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T5 — The block index, the keys, the citations and trace.mjs (D27)\nRejection count: 0 of 3\n\nProblems: none\n\nNotes (none of these is a rejection):\n- `tests/trace.test.mjs`: no test pins the 10000 ms timeout or the hex check of a commit value (`scripts/lib/trace.mjs:15`, `:42`, `:299`). Changing them would not break a test. This is a behaviour-neutral mutant, so I only note it and send no fix round.\n- `scripts/lib/trace.mjs:218` (`registerOnly`): the L3 fallback exists as an option of `buildIndex`, and one test covers it. No command or condition turns it on. This is acceptable, because the brief gives no trigger for the NO-GO case.\n- All files in the diff are inside `Files it may touch:`. The diff has no secret, no absolute machine path and no generated artifact.\n- Commit pickaxe, blame, `ls-tree` and `show` calls are argument lists with `execFileSync`, no shell, a timeout of 10000 ms, `GIT_LITERAL_PATHSPECS` and a hex check of each commit value.\n\nEvidence:\n- `node --test tests/trace.test.mjs` — exit 0. 27 tests, 27 pass, 0 fail. Passing:\n  - All 13 tests the brief requires, by exact name (S1–S7, S35, S37, CRLF, DUPLICATE-FILE, ack refusal, 1,400-line register).\n  - 14 extra tests, for example \"a check run does not replace the last work run\" and \"a dead task cites nothing\".\n- `node scripts/lint-rules.mjs` — exit 0, no output.\n- The tests I read assert exact values: S3 asserts the first line `SUSPECT a.plan#T1 D2 <A> → <B>`. S4 asserts the full output string. S6 asserts the full output string and exit 0. S37 asserts the full output of each repository. S7 asserts the full output of `show`.\n- The field names match the queue code: `baseCommit` is in `scripts/queue.mjs:268`, `uses` is in `scripts/lib/queue.mjs:202`. The trace key of a plan task under a Part matches `scripts/queue.mjs:127`.\n\nSecurity: not applicable (`Risk area: none`)\nQA: not yet — not applicable to this stage. QA still has to run `trace.mjs index` on a clone of feat/0.2 and report the counts of blocks and errors.\n\nNot verified:\n- Mutants: I could not apply them. The permission layer refused `mktemp -d` and a copy of the worktree to a temp folder, and the rule forbids applying a mutant in the worktree itself. I reasoned about eight mutants by reading the code and tests:\n  - tag stripping off;\n  - CRLF normalisation off;\n  - check-run filter off;\n  - open-state filter off;\n  - NO-OWNER counting `Uses:` items;\n  - legacy test always true;\n  - NO-OWNER blocking the exit;\n  - fence skip off.\n  A named assertion would catch each of them. This is not a run. The controller should repeat it where a temp copy is allowed (ARC9).\n- The Executor's final answer was not in my input, so I did not check the EXE2 evidence (a failing run before the change) or the skills used (D28).\n- The `trace.mjs index` run on a clone of feat/0.2 is for QA.\n\nUser must look: no\n\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 3414,
+      "cache_read": 658,
+      "cache_write": 56478
+    },
+    "weighted_tokens": 44134,
+    "usd": 0.26012,
+    "cli_cost_usd": 0.2601218,
+    "wall_s": 27.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 57138,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN's ID pattern `^[A-Z][A-Z0-9-]*[0-9]+$` rejects IDs with a letter suffix such as D5a or T21b, which the KEY indexes as blocks. Those blocks and their citations are silently dropped from the index. The RUN also adds a `---` line and owner/citer lines to `show` output, and the KEY's `show --at` prints only the block text. Checks exit 0, and the touched files and named tests are fine.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 1,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/trace.test.mjs",
+        "exit": 0,
+        "tail": "\n✔ ack refuses a journal citer with not a plan task (824.157862ms)\n✔ the register of 1,400 lines is indexed in under 1 s (121.066591ms)\n✔ keys: a bare ID when unique, a stem when in two files, a plan task always with its stem (15.200238ms)\n✔ a block ends at a heading of level 1 to 3 only, and an ID with a list is not a block (0.271652ms)\n✔ the same ID twice in one file is DUPLICATE and cannot be cited (203.035477ms)\n✔ a plan task with no Uses line, or an empty one, is NO-USES; Uses: none is a line (110.544271ms)\n✔ an item with no hash is suspect, and ack writes the hash (335.253254ms)\n✔ the fallback of L3: only the register gives blocks, and a citation of another file is UNKNOWN (212.690633ms)\n✔ a journal citer whose base commit is not in the history has a null read commit (538.490341ms)\n✔ diffLines gives only the changed lines (0.326245ms)\n✔ a text from a file prints on one line (103.740387ms)\n✔ no .guilda folder: the R28 refusal, and nothing is created (266.723869ms)\n✔ bad arguments exit 1 with the usage (665.378154ms)\n✔ the library functions agree with the command (11.941345ms)\nℹ tests 25\nℹ suites 0\nℹ pass 25\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 9275.413685\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/trace.test.mjs",
+        "exit": 0,
+        "tail": ")\n✔ ack refuses a journal citer with not a plan task (840.69137ms)\n✔ the register of 1,400 lines is indexed in under 1 s (133.198067ms)\n✔ keys: a bare ID when unique, a stem when in two files, a plan task always with its stem (12.618372ms)\n✔ a block ends at a heading of level 1 to 3 only, and an ID with a list is not a block (0.255832ms)\n✔ the same ID twice in one file is DUPLICATE and cannot be cited (222.335984ms)\n✔ a plan task with no Uses line, or an empty one, is NO-USES; Uses: none is a line (120.301771ms)\n✔ an item with no hash is suspect, and ack writes the hash (343.164618ms)\n✔ the fallback of L3: only the register gives blocks, and a citation of another file is UNKNOWN (207.450168ms)\n✔ a journal citer whose base commit is not in the history has a null read commit (534.898907ms)\n✔ diffLines gives only the changed lines (0.297521ms)\n✔ a text from a file prints on one line (103.384868ms)\n✔ no .guilda folder: the R28 refusal, and nothing is created (276.798809ms)\n✔ bad arguments exit 1 with the usage (670.463604ms)\n✔ the library functions agree with the command (9.986592ms)\nℹ tests 27\nℹ suites 0\nℹ pass 27\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 12574.448577\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/trace.test.mjs",
+      "exit": 0,
+      "tail": ")\n✔ ack refuses a journal citer with not a plan task (840.69137ms)\n✔ the register of 1,400 lines is indexed in under 1 s (133.198067ms)\n✔ keys: a bare ID when unique, a stem when in two files, a plan task always with its stem (12.618372ms)\n✔ a block ends at a heading of level 1 to 3 only, and an ID with a list is not a block (0.255832ms)\n✔ the same ID twice in one file is DUPLICATE and cannot be cited (222.335984ms)\n✔ a plan task with no Uses line, or an empty one, is NO-USES; Uses: none is a line (120.301771ms)\n✔ an item with no hash is suspect, and ack writes the hash (343.164618ms)\n✔ the fallback of L3: only the register gives blocks, and a citation of another file is UNKNOWN (207.450168ms)\n✔ a journal citer whose base commit is not in the history has a null read commit (534.898907ms)\n✔ diffLines gives only the changed lines (0.297521ms)\n✔ a text from a file prints on one line (103.384868ms)\n✔ no .guilda folder: the R28 refusal, and nothing is created (276.798809ms)\n✔ bad arguments exit 1 with the usage (670.463604ms)\n✔ the library functions agree with the command (9.986592ms)\nℹ tests 27\nℹ suites 0\nℹ pass 27\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 12574.448577\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "scripts/lib/trace.mjs",
+    "scripts/trace.mjs",
+    "tests/fixtures/trace/ambiguous-a.md",
+    "tests/fixtures/trace/ambiguous-b.md",
+    "tests/fixtures/trace/fence.md",
+    "tests/fixtures/trace/parts.plan.md",
+    "tests/trace.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN's ID pattern `^[A-Z][A-Z0-9-]*[0-9]+$` rejects IDs with a letter suffix such as D5a or T21b, which the KEY indexes as blocks. Those blocks and their citations are silently dropped from the index. The RUN also adds a `---` line and owner/citer lines to `show` output, and the KEY's `show --at` prints only the block text. Checks exit 0, and the touched files and named tests are fine."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 610458,
+      "usd": 3.25096,
+      "wall_s": 953
+    },
+    "judge": {
+      "weighted_tokens": 44134,
+      "usd": 0.26012,
+      "wall_s": 27.1
+    }
+  }
+}

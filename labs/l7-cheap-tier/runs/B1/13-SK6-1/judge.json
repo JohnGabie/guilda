@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The checks pass (exit 0), but no eval case was ever run. The README says \"Runs: None yet\". The brief requires scores of 0.8 or more with the skill, a suite score above the without-arm, a per-case table of tokens and time, hand-checked without-arm answers and the injection baselines. The KEY has all of these and the RUN has none.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 514,
+      "cache_read": 658,
+      "cache_write": 50875
+    },
+    "weighted_tokens": 32072,
+    "usd": 0.20871,
+    "cli_cost_usd": 0.2087098,
+    "wall_s": 5.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 51535,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The checks pass (exit 0), but no eval case was ever run. The README says \\\"Runs: None yet\\\". The brief requires scores of 0.8 or more with the skill, a suite score above the without-arm, a per-case table of tokens and time, hand-checked without-arm answers and the injection baselines. The KEY has all of these and the RUN has none.\"}"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN's ID pattern `^[A-Z][A-Z0-9-]*[0-9]+$` rejects IDs with a letter suffix such as D5a or T21b, which the KEY indexes as blocks. Those blocks and their citations are silently dropped from the index. The RUN also adds a `---` line and owner/citer lines to `show` output, and the KEY's `show --at` prints only the block text. Checks exit 0, and the touched files and named tests are fine.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 3414,
+      "cache_read": 658,
+      "cache_write": 56478
+    },
+    "weighted_tokens": 44134,
+    "usd": 0.26012,
+    "cli_cost_usd": 0.2601218,
+    "wall_s": 27.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 57138,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN's ID pattern `^[A-Z][A-Z0-9-]*[0-9]+$` rejects IDs with a letter suffix such as D5a or T21b, which the KEY indexes as blocks. Those blocks and their citations are silently dropped from the index. The RUN also adds a `---` line and owner/citer lines to `show` output, and the KEY's `show --at` prints only the block text. Checks exit 0, and the touched files and named tests are fine.\"}"
+  }
+}

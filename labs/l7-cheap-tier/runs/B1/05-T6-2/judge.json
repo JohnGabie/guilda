@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "hooks.json matches the KEY. The hook meets every contract item, and all three checks exit 0. It touches only the allowed files, and the six named tests are present and passing. The one soft spot: it rethrows write errors other than 'exists' instead of catching them itself as the KEY does, which is acceptable if runHookMain fails open, though that was not visible.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 907,
+      "cache_read": 658,
+      "cache_write": 18436
+    },
+    "weighted_tokens": 13788,
+    "usd": 0.08288,
+    "cli_cost_usd": 0.08288380000000001,
+    "wall_s": 8.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 19096,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"hooks.json matches the KEY. The hook meets every contract item, and all three checks exit 0. It touches only the allowed files, and the six named tests are present and passing. The one soft spot: it rethrows write errors other than 'exists' instead of catching them itself as the KEY does, which is acceptable if runHookMain fails open, though that was not visible.\"}"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN ran no evals: its README says \"No run yet\", so there are no scores, no with/without table, no AIG3 suite comparison and no injection baseline, all of which the brief requires (0.8 or more with the skill in each case). The KEY has real runs and fix iterations. Checks pass, but the core eval deliverable is missing.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 555,
+      "cache_read": 658,
+      "cache_write": 55844
+    },
+    "weighted_tokens": 35177,
+    "usd": 0.229,
+    "cli_cost_usd": 0.2289958,
+    "wall_s": 6.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 56504,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN ran no evals: its README says \\\"No run yet\\\", so there are no scores, no with/without table, no AIG3 suite comparison and no injection baseline, all of which the brief requires (0.8 or more with the skill in each case). The KEY has real runs and fix iterations. Checks pass, but the core eval deliverable is missing.\"}"
+  }
+}

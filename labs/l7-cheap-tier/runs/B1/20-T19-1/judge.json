@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The check `node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, and the brief requires every check to have exit 0 (the RUN's added prose likely breaks the STE rules).",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 89,
+      "cache_read": 658,
+      "cache_write": 10315
+    },
+    "weighted_tokens": 6461,
+    "usd": 0.04222,
+    "cli_cost_usd": 0.042219799999999995,
+    "wall_s": 2.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 10975,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The check `node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1, and the brief requires every check to have exit 0 (the RUN's added prose likely breaks the STE rules).\"}"
+  }
+}

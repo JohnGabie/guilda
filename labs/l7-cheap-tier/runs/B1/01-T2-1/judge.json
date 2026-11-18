@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0, and the RUN covers every contract item and the six named tests. Usage is null and a limit end is error, as the brief says until L2 records the fields. It also has the hard-link refusal and the exit-0 end that the KEY's fix commits add. It touches only the allowed files and holds no secrets or machine paths. It does not parse stream-json usage the way the KEY does, but the brief's own conditional allows that.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1211,
+      "cache_read": 658,
+      "cache_write": 30463
+    },
+    "weighted_tokens": 21916,
+    "usd": 0.13403,
+    "cli_cost_usd": 0.1340318,
+    "wall_s": 10.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 31123,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, and the RUN covers every contract item and the six named tests. Usage is null and a limit end is error, as the brief says until L2 records the fields. It also has the hard-link refusal and the exit-0 end that the KEY's fix commits add. It touches only the allowed files and holds no secrets or machine paths. It does not parse stream-json usage the way the KEY does, but the brief's own conditional allows that.\"}"
+  }
+}

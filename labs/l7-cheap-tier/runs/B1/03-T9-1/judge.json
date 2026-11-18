@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0, only allowed files change, and all six named tests plus the three-form S23 equality and the exit-1 unknown name are present. The eight-line output matches the KEY's format, with git via execFileSync and no shell. Minor divergences from the KEY: '1 tool calls' is not singularized, a reviewer block lists all check runs of the attempt, and block hashes are read from a cached index.json. None of these is required by the brief.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2580,
+      "cache_read": 658,
+      "cache_write": 30168
+    },
+    "weighted_tokens": 25846,
+    "usd": 0.14654,
+    "cli_cost_usd": 0.1465418,
+    "wall_s": 20.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30828,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, only allowed files change, and all six named tests plus the three-form S23 equality and the exit-1 unknown name are present. The eight-line output matches the KEY's format, with git via execFileSync and no shell. Minor divergences from the KEY: '1 tool calls' is not singularized, a reviewer block lists all check runs of the attempt, and block hashes are read from a cached index.json. None of these is required by the brief.\"}"
+  }
+}

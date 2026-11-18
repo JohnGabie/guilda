@@ -1,0 +1,150 @@
+{
+  "arm": "B1",
+  "case": "20-T19",
+  "k": 2,
+  "task": "T19",
+  "kind": "docs/rule text",
+  "base": "324febf",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 52,
+        "output": 11485,
+        "cache_read": 1114215,
+        "cache_write": 33044
+      },
+      "weighted_tokens": 60998,
+      "usd": 0.35855,
+      "cli_cost_usd": 0.35855149999999997,
+      "wall_s": 96.9,
+      "turns": 30,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 38244,
+      "final_text": "I committed T19 as `35e46b8` on `task/0.2.0-W3`.\n\n- **Fail first:** On base `324febf`, `node --test tests/architect-brief.test.mjs tests/roles.test.mjs` gave 44 pass and 5 fail. The failures were tests 2 to 5 of the new file and the roles template test. Test 1 (the `validateBrief` join) passed on base, because the old template already had all 13 names.\n- **Pass:** After the change the same command gives 49 pass and 0 fail. `npm test` gives 620 pass and 0 fail.\n- **Changes:**\n  - `SKILL.md`, `## Brief format`: added an optional marker line, the four optional fields and the Base commit, Mutants and Skills text. Added the Brief file paragraph that names the five scripts and `--part N`, plus the reply-language, timeout and commit-per-green-item lines.\n  - `tests/roles.test.mjs`: the template test now reads only the lines above the optional marker.\n\n`node scripts/ste-check.mjs skills/architect/SKILL.md` exits 1 with `SKILL.md:58 long-sentence 34 words, limit 25`. That is the ARC9 Check line, outside my section, and my diff starts at line 147. I did not confirm it fails on the base file, because the checks I tried for that were blocked.\n\nTemp files left: `<path>`, an empty directory."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 14,
+        "output": 2561,
+        "cache_read": 228801,
+        "cache_write": 24033
+      },
+      "weighted_tokens": 23484,
+      "usd": 0.14465,
+      "cli_cost_usd": 0.1446501,
+      "wall_s": 21.5,
+      "turns": 13,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 19450,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T19 — The brief format with Base commit, the optional fields and the brief file\nRejection count: 0 of 3\nProblems: none for this diff. The `ste-check` failure at `skills/architect/SKILL.md:58` is outside the diff, so I did not reject for it. Line 58 is the ARC9 `Check:` line, which the diff does not touch. It is 34 words long and was already there at the base `324febf`. T19 may only touch the `## Brief format` section. The new lines in that section raise no `ste-check` finding. The controller should send the fix for line 58 to a task that owns that section.\nEvidence:\n- `git diff 324febf..35e46b8` touches only `skills/architect/SKILL.md`, `tests/architect-brief.test.mjs` and `tests/roles.test.mjs`. All three are in the file list. In `SKILL.md` the hunk is only inside `## Brief format`. In `roles.test.mjs` the change is only to the field list of the template test.\n- `node --test tests/architect-brief.test.mjs tests/roles.test.mjs`: exit 0. 49 tests, 49 pass, 0 fail. This includes the five required tests and the roles template test.\n- `node scripts/ste-check.mjs skills/architect/SKILL.md`: exit 1. The only output is `skills/architect/SKILL.md:58 long-sentence 34 words, limit 25`.\n- `task-start` and `task-brief` print and accept the flags and output lines that the text states: `[--part N]`, `brief:` and `base:`.\n- The file names and paths in the text match the scripts: `<task ID>-brief.md`, `review-<base7>..<head7>.diff` and `progress.md`. The `task-done` usage matches the text.\n- The template matches `BRIEF_FIELDS` and `OPTIONAL_BRIEF_FIELDS` in `scripts/lib/formats.mjs`.\nSecurity: not applicable (`Risk area: none`)\nQA: not yet — not applicable to the code stage\nNot verified:\n- The fail-first run (EXE2): I did not receive the Executor's final answer. At the base commit the marker line is absent, so the new tests must fail there, but I did not run them.\n- `npm test`: I ran only the two test files above, as the controller's case checks specified.\n- Mutants: the brief has no `Mutants:` field and the task is at `light`, so I applied none.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 206,
+      "cache_read": 658,
+      "cache_write": 10359
+    },
+    "weighted_tokens": 6839,
+    "usd": 0.04357,
+    "cli_cost_usd": 0.0435658,
+    "wall_s": 3.4,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 11019,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The check `node scripts/ste-check.mjs skills/architect/SKILL.md` exited 1, so not every check has exit 0. The tests pass, but the added Brief format text fails the style check.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/architect-brief.test.mjs tests/roles.test.mjs",
+        "exit": 0,
+        "tail": "ty: body has 150 lines or fewer (0.0954ms)\n✔ security: body has the role sections in order (0.134604ms)\n✔ security: lintRules(role rules) is empty (0.223471ms)\n✔ lintModelNames(agents, skill, knowledge) is empty (1.01308ms)\n✔ reviewer output format has the Result and Violations lines (0.182774ms)\n✔ security output format has the Result and Violations lines (0.114997ms)\n✔ security tools exclude Write and Edit (0.237889ms)\n✔ QA output format follows Ruling Q (0.342446ms)\n✔ architect skill has name and description frontmatter (0.142329ms)\n✔ architect brief template has the 13 Ruling B fields, one line each (0.214104ms)\n✔ architect skill rules pass lintRules with prefix ARC (0.313852ms)\n✔ the Architect skill has ARC1 to ARC10, each heading one time (S15) (0.332417ms)\n✔ ARC1 names the question tool (0.207391ms)\n✔ step 9 names <feature>.plan.md (0.138381ms)\n✔ architect skill names the dispatch model and the Security switch (0.136577ms)\n✔ reviewer and architect hold the definition-of-done table (R23) (0.294776ms)\n✔ knowledge files cite sources and keep out project application (0.181453ms)\nℹ tests 49\nℹ suites 0\nℹ pass 49\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 142.047399\n"
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+        "exit": 1,
+        "tail": "skills/architect/SKILL.md:58 long-sentence 34 words, limit 25\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/architect-brief.test.mjs tests/roles.test.mjs",
+      "exit": 0,
+      "tail": "ty: body has 150 lines or fewer (0.0954ms)\n✔ security: body has the role sections in order (0.134604ms)\n✔ security: lintRules(role rules) is empty (0.223471ms)\n✔ lintModelNames(agents, skill, knowledge) is empty (1.01308ms)\n✔ reviewer output format has the Result and Violations lines (0.182774ms)\n✔ security output format has the Result and Violations lines (0.114997ms)\n✔ security tools exclude Write and Edit (0.237889ms)\n✔ QA output format follows Ruling Q (0.342446ms)\n✔ architect skill has name and description frontmatter (0.142329ms)\n✔ architect brief template has the 13 Ruling B fields, one line each (0.214104ms)\n✔ architect skill rules pass lintRules with prefix ARC (0.313852ms)\n✔ the Architect skill has ARC1 to ARC10, each heading one time (S15) (0.332417ms)\n✔ ARC1 names the question tool (0.207391ms)\n✔ step 9 names <feature>.plan.md (0.138381ms)\n✔ architect skill names the dispatch model and the Security switch (0.136577ms)\n✔ reviewer and architect hold the definition-of-done table (R23) (0.294776ms)\n✔ knowledge files cite sources and keep out project application (0.181453ms)\nℹ tests 49\nℹ suites 0\nℹ pass 49\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 142.047399\n"
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "tail": "skills/architect/SKILL.md:58 long-sentence 34 words, limit 25\n"
+    }
+  ],
+  "diff_files": [
+    "skills/architect/SKILL.md",
+    "tests/architect-brief.test.mjs",
+    "tests/roles.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The check `node scripts/ste-check.mjs skills/architect/SKILL.md` exited 1, so not every check has exit 0. The tests pass, but the added Brief format text fails the style check."
+  },
+  "pass": false,
+  "classes": [
+    "check failed"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 84482,
+      "usd": 0.5032,
+      "wall_s": 118.4
+    },
+    "judge": {
+      "weighted_tokens": 6839,
+      "usd": 0.04357,
+      "wall_s": 3.4
+    }
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "arm": "B1",
+  "case": "01-T2",
+  "k": 1,
+  "task": "T2",
+  "kind": "script with tests",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 94,
+        "output": 37608,
+        "cache_read": 2949620,
+        "cache_write": 78722
+      },
+      "weighted_tokens": 177811,
+      "usd": 0.98612,
+      "cli_cost_usd": 0.9861179999999998,
+      "wall_s": 348,
+      "turns": 60,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 50474,
+      "final_text": "Status: partial. The code and tests are done and committed. The commit is on a detached HEAD, because creating `task/0.3.0-W2` was blocked.\n\nBranch / commit: detached HEAD @ `0c285b4 feat(T2): the signal script and the run wrapper of an external run (D14, D35)`. The checkout was detached at `f699c2f` and the sandbox asked for approval to create the branch (`git switch -c`), so I did not. To put it on the branch: `git branch task/0.3.0-W2 0c285b4`.\n\nChanges:\n- `scripts/signal.mjs` (new):\n  - The commands `started`, `heartbeat`, `done`, `failed` and `run` follow the table in section 4a.\n  - The exits are 0 on success, 1 for an invalid ID, a bad argument, an existing file or a refused call, and 2 for an I/O error.\n  - It takes no lock and does not write the journal.\n  - `run` writes `started` first, so a refusal stops the command from starting.\n  - `run` writes a heartbeat at each stdout line, then `done` or `failed`, and exits with the command's exit code (128+n for a signal, 127 for a command not found).\n  - The command's stdin is `/dev/null`.\n  - `--timeout` sends SIGTERM to the command's process group, then SIGKILL after 5 s, and writes `failed` with reason `timeout`.\n  - The log is `.guilda/logs/<address>.jsonl`, with the address taken from `readState`. Lines are `{t, kind, text}`: `state` at the start and end, and `message` for each stdout line, cut at 500 characters. With no address there is no log.\n  - The log folder and file are private (modes 0700 and 0600), and the file is opened without following links. A link in place of the folder gives no log and no write outside.\n  - The log never holds environment values or the command text.\n- `tests/signal.test.mjs` (new): the 6 required tests plus 2 more, one for bad arguments and one for no address or a linked log folder.\n- `tests/fixtures/signal/t5.plan.md` and `usage.json` (new).\n\nTests failed first: `node --test tests/signal.test.mjs` with `scripts/signal.mjs` renamed aside gave exit 1, 0 of 8 passing, with `Error: Cannot find module '.../scripts/signal.mjs'` in every test (tests, pass and fail counts were 8, 0 and 8). My first draft had two tests that passed for that wrong reason, because a missing script also exits 1. I tightened them to assert the message (`signal: refused: …` and `signal: bad usage file`) and reran.\n\nVerified:\n- `node --test tests/signal.test.mjs` with the script in place: 8 of 8 pass.\n- `node --test \"tests/**/*.test.mjs\"`: 801 of 801 pass.\n- `node scripts/lint-rules.mjs` with a 60 s timeout: exit 0 and no output. The tool did not show the code, so I re-ran it with `&& echo` and got `LINT-EXIT-0`.\n- S40 and the signal part of S17 are covered by named tests.\n- The log test reads one log file and asserts it does not contain the secret set in the test's environment.\n\nNot verified:\n- Usage fields of `codex exec --json` and `claude -p` stream-json: L2 has not recorded them and is not in this clone. `usageOfEvent` always returns null, so `usage` is `null`, there are no `tokens` log lines, and a limit end is `error`. This follows the brief and is the one place to plug in L2.\n- DU4 is not in the spec, so I do not know what `model` should hold. `--usage` copies the model string as given, and the fixture uses `model-a`.\n- The `limit` reason on the `run` path (see above). I did not test `--reason limit` by hand either.\n- The 5 s SIGKILL path is tested only with a command that ignores SIGTERM and has a child holding the pipe. It took about 6 s.\n\nFound outside the spec:\n- The brief says the wrapper never reads the journal, but `readState` does read it. Before calling it, I check that `journal.jsonl` and `state.json` are plain files or missing, so a pipe cannot hang the wrapper. A non-plain file means no address and no log.\n- The spec does not say what heartbeat `busyUntil` is for the wrapper or for a manual heartbeat with no `--busy-until`. I use now plus `DEFAULT_TOOL_TIMEOUT_MS`, the same default as a subagent's PreToolUse.\n- A refusal for a missing `.guilda` folder exits 1 with `signal: refused: …`. The spec sets no exit for this case.\n\nQuestions for the Architect: none."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 26,
+        "output": 8912,
+        "cache_read": 495148,
+        "cache_write": 41284
+      },
+      "weighted_tokens": 54493,
+      "usd": 0.30382,
+      "cli_cost_usd": 0.3038228,
+      "wall_s": 85.8,
+      "turns": 20,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 26823,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T2 — The signal script and the run wrapper of an external run (D14, D35)\nRejection count: 0 of 3\n\nProblems:\n- `scripts/signal.mjs:341-346` — no rule broken, a low-risk note that blocks nothing. `process.stdout.write` sits in a `try/catch`, but a write to a closed pipe fails with an asynchronous `error` event, which that `catch` does not see. If the reader of the wrapper output goes away, an unhandled `error` could stop the wrapper before it writes `done` or `failed`. I did not run this case. It is outside the brief, so I send it to the Architect as a possible later task.\n- `tests/signal.test.mjs:196` — no rule broken, a weak assertion. The secret check on the log passes in any case, because the test command never prints the environment value. It does check what the brief asks (the log has no environment value), but it would not catch a wrapper that copied the environment into the log. QA reads the log file (Acceptance), so this is covered there.\n\nNo rejection:\n- **Scope:** the diff touches only `scripts/signal.mjs`, `tests/signal.test.mjs` and `tests/fixtures/signal/` (R8). It has no absolute machine path, no secret and no generated artifact (R19).\n- **Contract, commands:**\n  - Outputs and exits match the table of section 4a: `signal: <name>` and exit 0, exit 1 for a bad argument or an existing file, exit 2 for I/O.\n  - Reasons are checked and `--usage` is checked by `checkSignalBody`.\n  - The `run` flags are limited to `--timeout`.\n- **Contract, `run`:**\n  - It writes `started` first, and a refusal stops it before the command starts (the marker test).\n  - It writes a heartbeat at each stdout line, then `done` at exit code 0, else `failed`.\n  - `timeout` follows SIGTERM, with SIGKILL after 5 s to the process group.\n  - Its stdin is `ignore`, which is `/dev/null`.\n  - Its exit code is the exit code of the command, or 128 plus the signal, or 127 for a command that is not found.\n- **Contract, log:**\n  - The address comes from `readState`.\n  - The log is skipped for a missing address, a link, a pipe or `nlink` other than 1. Its folder is mode 0700 and its file 0600, and the open uses `O_NOFOLLOW`.\n  - Each line is `{ t, kind, text }`. A message is cut at 500 characters without splitting a surrogate pair.\n- **Usage and limit:** `usageOfEvent` always returns null and a limit end is `error`. This is correct, because L2 has not recorded the usage fields or the limit event. I found no usage field recorded in the repo. A run has no `tokens` line until L2 does.\n- **Journal and lock:** the script never takes the lock and never writes the journal. `run` reads the journal only through `readState`, as the brief names.\n- **Tests:** the six required tests exist with the exact names. There are two more (bad usage file; no address or link in the log folder). Fixtures include a failing-command run, a link in place of the log folder and a stubborn command.\n- **AI artifact part:** not applicable (the task adds no prompt, skill or agent).\n\nEvidence:\n- `node --test tests/signal.test.mjs` — exit 0. Unfiltered tail: `ℹ tests 8 / ℹ pass 8 / ℹ fail 0 / ℹ cancelled 0 / ℹ skipped 0 / ℹ todo 0`. All 8 tests show ✔.\n- `node scripts/lint-rules.mjs` — I ran it: no output, and the shell showed no error. I did not capture the exit code because the command pipe needed approval. The controller reports exit 0.\n- `git diff --stat f699c2f..0c285b4` — 4 files, all inside `Files it may touch:`.\n\nSecurity: not received. The brief has `Risk area: secrets`, so Security must approve before the controller moves on (REV3). My code-stage approval does not replace it.\nQA: not yet — the QA report does not exist yet, so the supporting evidence is not checked (R21, R22).\n\nNot verified:\n- **Mutants:** I did not run mutants, because the sandbox denied `mktemp -d` and file writes outside the worktree. The brief has no `Mutants:` field. By reading, the tests would kill these mutants: a cut of 501, no heartbeat, stdin not `/dev/null`, a grace of 1 s, reason always `error`, a wrong exit code and a log mode 0644. Another mutant, `O_NOFOLLOW` removed, may survive, because the link test targets the folder, not the file. The controller should rerun the mutants with a tool that allows a temporary copy before the final stage if the size is `full`.\n- **EXE2:** the final answer of the Executor was not given to me, so I cannot check the evidence that each new test failed against the old code. The test file is new, so this is low risk.\n- **Pipe error:** the closed-pipe case in the first problem.\n- **Exit code:** the exit code of `lint-rules.mjs`, as above.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1211,
+      "cache_read": 658,
+      "cache_write": 30463
+    },
+    "weighted_tokens": 21916,
+    "usd": 0.13403,
+    "cli_cost_usd": 0.1340318,
+    "wall_s": 10.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 31123,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, and the RUN covers every contract item and the six named tests. Usage is null and a limit end is error, as the brief says until L2 records the fields. It also has the hard-link refusal and the exit-0 end that the KEY's fix commits add. It touches only the allowed files and holds no secrets or machine paths. It does not parse stream-json usage the way the KEY does, but the brief's own conditional allows that.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/signal.test.mjs",
+        "exit": 0,
+        "tail": "✔ the signal commands and the usage of an external run (866.517727ms)\n✔ the signal commands refuse a bad usage file and a bad argument (835.040883ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (1635.232927ms)\n✔ run --timeout ends the command and writes failed with reason timeout (8215.3786ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (911.224214ms)\n✔ run writes no log when the attempt has no address, or the log folder is a link (1081.495261ms)\n✔ an ID with a slash exits 1 and writes nothing (878.929579ms)\n✔ no .guilda folder: refused and no folder (363.693966ms)\nℹ tests 8\nℹ suites 0\nℹ pass 8\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14908.294881\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/signal.test.mjs",
+      "exit": 0,
+      "tail": "✔ the signal commands and the usage of an external run (866.517727ms)\n✔ the signal commands refuse a bad usage file and a bad argument (835.040883ms)\n✔ run writes started, heartbeat and failed, and exits with the code of the command (1635.232927ms)\n✔ run --timeout ends the command and writes failed with reason timeout (8215.3786ms)\n✔ run writes the log of the address, and cuts a message at 500 characters (911.224214ms)\n✔ run writes no log when the attempt has no address, or the log folder is a link (1081.495261ms)\n✔ an ID with a slash exits 1 and writes nothing (878.929579ms)\n✔ no .guilda folder: refused and no folder (363.693966ms)\nℹ tests 8\nℹ suites 0\nℹ pass 8\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14908.294881\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "scripts/signal.mjs",
+    "tests/fixtures/signal/t5.plan.md",
+    "tests/fixtures/signal/usage.json",
+    "tests/signal.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0, and the RUN covers every contract item and the six named tests. Usage is null and a limit end is error, as the brief says until L2 records the fields. It also has the hard-link refusal and the exit-0 end that the KEY's fix commits add. It touches only the allowed files and holds no secrets or machine paths. It does not parse stream-json usage the way the KEY does, but the brief's own conditional allows that."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 232304,
+      "usd": 1.28994,
+      "wall_s": 433.8
+    },
+    "judge": {
+      "weighted_tokens": 21916,
+      "usd": 0.13403,
+      "wall_s": 10.5
+    }
+  }
+}

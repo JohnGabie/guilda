@@ -1,0 +1,152 @@
+{
+  "arm": "B1",
+  "case": "03-T9",
+  "k": 2,
+  "task": "T9",
+  "kind": "script with tests",
+  "base": "89c1435",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 54,
+        "output": 33197,
+        "cache_read": 2222347,
+        "cache_write": 95483
+      },
+      "weighted_tokens": 170247,
+      "usd": 0.93624,
+      "cli_cost_usd": 0.9362446999999999,
+      "wall_s": 257.5,
+      "turns": 48,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 48289,
+      "final_text": "Status: done. The commit is `165a71a` on a detached HEAD, because I couldn't create the branch `task/0.3.0-W4` (the command needed approval).\n\n- **Fail first (base 89c1435):** `node --test tests/status.test.mjs` exited 1. The 8 new tests failed with the `usage:` text, since `--agent` was unknown. The 7 old tests passed.\n- **After the change:** all 15 tests in `tests/status.test.mjs` pass, so the six brief tests, plus two extra tests I added, pass.\n- **Checks:** `npm test` passes (917 tests, 0 fail). `node scripts/lint-rules.mjs` printed nothing; I did not capture its exit code.\n- **Not run:** I did not run the mutants from the brief.\n\n**Not in spec (EXE4), please confirm or correct:**\n- An earlier attempt after a reject prints `state rejected`. After a retry it prints the state it left (failed, stalled or dead).\n- Several blocks are separated by one blank line.\n- A check run's `reviews` line lists the checks of its own task and attempt.\n- A line with no data prints `none` (blocks, reviews, files, transcript, brief).\n\nTemp projects from the tests stay in `/tmp` (`guilda test *`)."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 4244,
+        "cache_read": 413505,
+        "cache_write": 33193
+      },
+      "weighted_tokens": 35141,
+      "usd": 0.2166,
+      "cli_cost_usd": 0.21660249999999998,
+      "wall_s": 40.6,
+      "turns": 12,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 37227,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T9 — status.mjs --agent prints the facts of one named agent (D32, S23)\nRejection count: 0 of 3\n\nProblems: none\n\nEvidence:\n- `node --test tests/status.test.mjs` → exit 0, 15 of 15 pass. This includes the six named T9 tests (the `name an agent` S23 test covers three forms plus the two-argument form, and the unknown name exits 1 with `status: no agent T9-exe-0000`).\n- `node scripts/lint-rules.mjs` → exit 0 (the controller's run). My own rerun was blocked by the sandbox, so I did not repeat it.\n- The diff touches only the four allowed paths: `scripts/lib/status.mjs`, `scripts/status.mjs`, `tests/status.test.mjs` and `tests/fixtures/status-agent/`.\n- The commits line uses `execFileSync('git', [...])` with no shell, and checks both revisions against a hex pattern first.\n- The join test runs the real `agent-trace.mjs` and `agent-end.mjs`. The `verdict` audit fields that `status` reads (`agentId`, `result`, `stage`) match what `agent-end.mjs:175-182` writes.\n- Fixtures are synthetic, with placeholder paths and no machine paths (R19).\n- Each mutant is killed by an exact-line assertion:\n  - role form reads one word: `executor T3` and `executor`, `T3` fail.\n  - only the last attempt: the two-blocks assertion fails.\n  - empty agent part: `lines[0]` is asserted exactly.\n  - `(copy: null)`: `lines[7]` is asserted exactly and `copy` must be absent.\n  - script throws with no repository: `commits: not measured` is asserted.\n\nSecurity: not applicable\nQA: not yet — n/a at the code stage\n\nNot verified:\n- EXE2 fail-first run on the base commit: the Executor report was not given to me, and I could not create a temp copy (`mktemp -d` needs approval here).\n- Mutants: judged by reading the assertions, not run (same reason).\n- `trace.mjs check` and the `Uses:` line: no plan task text was in the brief, so I did not run it.\n\nUser must look: no\n\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2051,
+      "cache_read": 658,
+      "cache_write": 30186
+    },
+    "weighted_tokens": 24270,
+    "usd": 0.14132,
+    "cli_cost_usd": 0.1413238,
+    "wall_s": 16.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 30846,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0, only allowed files change, and all named tests are present. The four name forms give identical eight-line output, and an unknown name exits 1 with 'status: no agent <name>'. Multiple attempts give one block each. The no-agent-event, no-copy and no-git cases are handled, and the T7 hook join test is included. The RUN differs from the KEY on a few details the brief does not pin down: it prints 'base commit unknown' where the KEY prints 'none', and it gives older attempts their own state.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/status.test.mjs",
+        "exit": 0,
+        "tail": "✔ status prints the state (310.740234ms)\n✔ no queue yet (202.433851ms)\n✔ no .guilda folder: refused and no folder (144.177708ms)\n✔ queue writes status.md (1114.408826ms)\n✔ record lines only with cswap (2153.611813ms)\n✔ a record line has no path and a 16-hex project hash (595.324481ms)\n✔ a bad state.json folds the journal in memory (98.58477ms)\n✔ name an agent (702.310335ms)\n✔ a check run is named by its address, its agent ID or its role and task (364.20624ms)\n✔ an outside run is named outside (152.35515ms)\n✔ two attempts give two blocks (275.71338ms)\n✔ no agent event (485.00257ms)\n✔ no copy (149.341239ms)\n✔ no git repository: commits not measured (109.118241ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (684.123469ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7773.76969\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/status.test.mjs",
+      "exit": 0,
+      "tail": "✔ status prints the state (310.740234ms)\n✔ no queue yet (202.433851ms)\n✔ no .guilda folder: refused and no folder (144.177708ms)\n✔ queue writes status.md (1114.408826ms)\n✔ record lines only with cswap (2153.611813ms)\n✔ a record line has no path and a 16-hex project hash (595.324481ms)\n✔ a bad state.json folds the journal in memory (98.58477ms)\n✔ name an agent (702.310335ms)\n✔ a check run is named by its address, its agent ID or its role and task (364.20624ms)\n✔ an outside run is named outside (152.35515ms)\n✔ two attempts give two blocks (275.71338ms)\n✔ no agent event (485.00257ms)\n✔ no copy (149.341239ms)\n✔ no git repository: commits not measured (109.118241ms)\n✔ status --agent reads the audit lines that the hooks of T7 wrote (684.123469ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7773.76969\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "scripts/lib/status.mjs",
+    "scripts/status.mjs",
+    "tests/fixtures/status-agent/audit.jsonl",
+    "tests/fixtures/status-agent/expected.txt",
+    "tests/fixtures/status-agent/journal.jsonl",
+    "tests/fixtures/status-agent/spec.md",
+    "tests/status.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0, only allowed files change, and all named tests are present. The four name forms give identical eight-line output, and an unknown name exits 1 with 'status: no agent <name>'. Multiple attempts give one block each. The no-agent-event, no-copy and no-git cases are handled, and the T7 hook join test is included. The RUN differs from the KEY on a few details the brief does not pin down: it prints 'base commit unknown' where the KEY prints 'none', and it gives older attempts their own state."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 205388,
+      "usd": 1.15284,
+      "wall_s": 298.1
+    },
+    "judge": {
+      "weighted_tokens": 24270,
+      "usd": 0.14132,
+      "wall_s": 16.9
+    }
+  }
+}

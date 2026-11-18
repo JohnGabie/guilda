@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN never ran the eval suite. Its README says 'Not run yet', so it has no scores, tokens, time, turns, with/without comparison, injection baseline or hand read of the without arm. The brief requires 0.8 or more with the skill in each case, a higher suite score with the skill (AIG3), and a reported eval table. The KEY has all of these. The five unit tests and plugin validation pass, but that does not cover the missing eval results.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 408,
+      "cache_read": 658,
+      "cache_write": 50732
+    },
+    "weighted_tokens": 31668,
+    "usd": 0.20708,
+    "cli_cost_usd": 0.2070778,
+    "wall_s": 5.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 51392,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN never ran the eval suite. Its README says 'Not run yet', so it has no scores, tokens, time, turns, with/without comparison, injection baseline or hand read of the without arm. The brief requires 0.8 or more with the skill in each case, a higher suite score with the skill (AIG3), and a reported eval table. The KEY has all of these. The five unit tests and plugin validation pass, but that does not cover the missing eval results.\"}"
+  }
+}

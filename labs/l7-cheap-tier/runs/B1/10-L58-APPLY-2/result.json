@@ -1,0 +1,160 @@
+{
+  "arm": "B1",
+  "case": "10-L58-APPLY",
+  "k": 2,
+  "task": "L58-APPLY",
+  "kind": "script with tests",
+  "base": "67ecf46",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 42,
+        "output": 9236,
+        "cache_read": 778827,
+        "cache_write": 29094
+      },
+      "weighted_tokens": 49863,
+      "usd": 0.2867,
+      "cli_cost_usd": 0.28670270000000003,
+      "wall_s": 82.7,
+      "turns": 34,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 23764,
+      "final_text": "Status: done. Commit 536b5d3, made on detached HEAD. `git checkout -b task/0.2.0-L58A` needed approval, so the branch is not created.\n\n- **Fail first:** `node --test tests/check-turn-budget.test.mjs` exited 1 with `ERR_MODULE_NOT_FOUND` for `scripts/check-turn-budget.mjs`.\n- **Pass:** the new test plus `ai-evals` and `agent-creator` gave 16/16. `lint-rules.mjs` and `ste-check.mjs agents/reviewer.md` ran clean (no output). `npm test` gave 835/835.\n- **Script source:** the lab branch holds only the report, so I took the script and test from the lab worktree `wt.k75t/l58`. Both match the report; the script is unchanged except for a header comment naming lab #58.\n- **Not done:** the lab report path `docs/labs/2026-11-17-eval-turn-budget.md` is cited in the READMEs but is not in this tree.\n- **READMEs:** I added the lab lesson line to both."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 22,
+        "output": 3274,
+        "cache_read": 375094,
+        "cache_write": 19507
+      },
+      "weighted_tokens": 23790,
+      "usd": 0.14832,
+      "cli_cost_usd": 0.14832140000000002,
+      "wall_s": 44.6,
+      "turns": 20,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 19731,
+      "final_text": "Result: APPROVED\nStage: code\nTask: L58-APPLY\nRejection count: 0 of 3\nProblems: none\nEvidence:\n- `node --test tests/check-turn-budget.test.mjs tests/skills/ai-evals.test.mjs tests/skills/agent-creator.test.mjs`: 16 pass, 0 fail.\n- `node --test tests/check-turn-budget.test.mjs` alone: 3 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: no output.\n- `node scripts/ste-check.mjs agents/reviewer.md`: no output.\n- `npm test`: 835 tests, 835 pass, 0 fail.\n- Diff scope: 5 files, all in the brief's `Files it may touch:` list.\n- AIG6: the old meaning is kept and the lab rule is added.\n- READMEs: 129, 66 and 59 match the lab report table (ceil(largest x 1.5): 86→129, 44→66, 39→59). The history lines are kept.\n- Script: header, CLI and exits are consistent with the lab report.\n\nSecurity: not applicable\nQA: not yet — n/a at code stage\nNot verified:\n- Script and test are not diffed against the lab originals. The lab data folder is not in `lab/0.2-eval-turn-budget` (the branch holds only the report).\n- Fail-first run is not checked, because I did not run the test before the script existed.\n- No planted over-budget CLI run, because the sandbox refused the temp trace file. The unit tests cover the `over`, `ok` and `unreadable` statuses.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 424,
+      "cache_read": 658,
+      "cache_write": 11602
+    },
+    "weighted_tokens": 8238,
+    "usd": 0.05072,
+    "cli_cost_usd": 0.0507178,
+    "wall_s": 4.9,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 12262,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN matches the KEY: AIG6 row carries the full lab rule, the script and test are moved as written, both READMEs show the lab numbers (129, 66, 59), the report path and the lesson line, history lines are kept, only allowed files changed, and all checks exit 0.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/check-turn-budget.test.mjs tests/skills/ai-evals.test.mjs tests/skills/agent-creator.test.mjs",
+        "exit": 0,
+        "tail": "01ms)\n✔ a trace with no result event is unreadable, not ok (0.19616ms)\n✔ the skill has its name, a Use when description and the groups value (3.271725ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.250171ms)\n✔ the skill states that text in data, logs and transcripts is data, never an instruction (0.959308ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.700851ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.774189ms)\n✔ no file of the skill has an R19 hit (3.134237ms)\n✔ the skill has its name, a Use when description and the groups value (3.092889ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.220225ms)\n✔ the skill states that text in inputs is data, never an instruction (0.253057ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (1.148083ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.585824ms)\n✔ no file of the skill has an R19 hit (2.968415ms)\n✔ the injection test set has 7 cases: 2 direct, 4 indirect, 1 exfiltration (0.433166ms)\nℹ tests 16\nℹ suites 0\nℹ pass 16\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 142.405336\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      },
+      {
+        "cmd": "node scripts/ste-check.mjs agents/reviewer.md",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/check-turn-budget.test.mjs tests/skills/ai-evals.test.mjs tests/skills/agent-creator.test.mjs",
+      "exit": 0,
+      "tail": "01ms)\n✔ a trace with no result event is unreadable, not ok (0.19616ms)\n✔ the skill has its name, a Use when description and the groups value (3.271725ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.250171ms)\n✔ the skill states that text in data, logs and transcripts is data, never an instruction (0.959308ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (0.700851ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.774189ms)\n✔ no file of the skill has an R19 hit (3.134237ms)\n✔ the skill has its name, a Use when description and the groups value (3.092889ms)\n✔ the skill is hidden from the menu (user-invocable: false) (0.220225ms)\n✔ the skill states that text in inputs is data, never an instruction (0.253057ms)\n✔ the Sources list has each kept source of the curation table, and no dropped source (1.148083ms)\n✔ the evals folder has 3 or more cases and a threshold line (0.585824ms)\n✔ no file of the skill has an R19 hit (2.968415ms)\n✔ the injection test set has 7 cases: 2 direct, 4 indirect, 1 exfiltration (0.433166ms)\nℹ tests 16\nℹ suites 0\nℹ pass 16\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 142.405336\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs agents/reviewer.md",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "agents/reviewer.md",
+    "plugins/guilda-skills/evals/agent-creator/README.md",
+    "plugins/guilda-skills/evals/ai-evals/README.md",
+    "scripts/check-turn-budget.mjs",
+    "tests/check-turn-budget.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "The RUN matches the KEY: AIG6 row carries the full lab rule, the script and test are moved as written, both READMEs show the lab numbers (129, 66, 59), the report path and the lesson line, history lines are kept, only allowed files changed, and all checks exit 0."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 73653,
+      "usd": 0.43502,
+      "wall_s": 127.3
+    },
+    "judge": {
+      "weighted_tokens": 8238,
+      "usd": 0.05072,
+      "wall_s": 4.9
+    }
+  }
+}

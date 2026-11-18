@@ -1,0 +1,153 @@
+{
+  "arm": "B1",
+  "case": "07-T34",
+  "k": 2,
+  "task": "T34",
+  "kind": "hook",
+  "base": "a83c875",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 68,
+        "output": 45504,
+        "cache_read": 2947479,
+        "cache_write": 97754
+      },
+      "weighted_tokens": 212890,
+      "usd": 1.14094,
+      "cli_cost_usd": 1.1409399,
+      "wall_s": 373.1,
+      "turns": 46,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 66202,
+      "final_text": "**Status:** done. **Commit:** `4b55fa5`. O repositório está em HEAD solto, não na branch `task/0.2.0-T34`.\n\n**Testes:** 81 de 81 passam com `node --test` em pre-rm, lab-env, core-content, session-start e lab-skill. `lint-rules.mjs` saiu limpo. Mais 237 testes relacionados passaram (rules-context, rule-copies, pre-tool-use, manifest, roles e outros). Verifiquei à mão um comando recusado (`cd out && rm -rf ./*`) e um aceito (`ls out && rm out/a.txt`). O JSON de recusa traz `R20: ...` e grava 1 violação.\n\n**Contexto:** 103 → 102 linhas não vazias. Nenhum teste de contagem do session-start precisou mudar.\n\n**Falhou primeiro:** só parcial. Contra a base, falharam 7 testes (nível R20 ×2, `hooks.json`, e `lab-env` que não existia). Os testes do pre-rm foram escritos depois do hook e nunca rodaram sem ele. `git stash` e `git archive` pediram aprovação, então não os vi falhar contra a base.\n\n**Desvio:** a entrada em `hooks.json` usa a forma `command: node` + `args`, como as outras entradas e os testes delas, não a string única do brief. O hook ignora projeto sem `.guilda`, como as outras leis.\n\n**Lacunas conhecidas:** script em arquivo (`bash x.sh`), interpretadores (`python -c`, `node -e`), `find -delete`, `git clean`, `rmdir`, `unlink`, `shred`, `rsync --delete`, `git rm -r`. `source` e `.`. `ssh host 'rm ...'`. Um alias ou função shell chamado `rm`. Uma palavra de comando vinda de variável só é recusada se o texto tiver a palavra `rm` e um flag."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 14,
+        "output": 4342,
+        "cache_read": 269702,
+        "cache_write": 29623
+      },
+      "weighted_tokens": 32426,
+      "usd": 0.18891,
+      "cli_cost_usd": 0.18891020000000003,
+      "wall_s": 47.6,
+      "turns": 13,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 23026,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T34 — R20 refuses rm -f and rm -rf in a subagent's Bash call, and a lab environment preset\nRejection count: 0 of 3\nProblems: none\nEvidence:\n- `node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs` passed: 67 tests, 0 failed.\n- The controller recorded exit 0 for `node scripts/lint-rules.mjs`. My own run printed nothing, but I did not capture its exit code.\n- The diff touches only files on the brief's list, and the R20 change is one line in `core/rules.md:104`.\n- `hooks/hooks.json` has one new Bash entry in the same exec form as the others.\n- `skills/lab/SKILL.md` gains one line that cites `lab-env.mjs`.\n- The trailer is the one the brief gave.\nSecurity: not yet. The brief's risk area is `secrets`, so the controller should read that verdict before closing.\nQA: not yet — no report received.\nNot verified:\n- The context count before and after: I did not measure it, and the Executor's report was not in my input.\n- That each new test fails on the base commit: I did not run it. The new files do not exist there, and the R20 level test cannot pass while R20 is `gate`.\n- Bypasses I could not probe, because my probe script was denied permission to be written:\n  - A flag that comes from an expansion, such as `R=-rf; rm $R x` or `rm $(echo -rf) x`, appears to pass. `refusesWords` checks literal arguments only.\n  - A deletion that is not rm (`find . -delete`, `unlink`, `git clean`) is outside the brief.\n  - A script file or an interpreter (`bash script.sh`, `python -c`) is outside the brief.\n  - Check that the Executor's report lists the expansion case.\n- A project with no `.guilda` folder is skipped (`pre-rm.mjs:376`). This matches the other laws, but it means no guard there.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 6429,
+      "cache_read": 658,
+      "cache_write": 44210
+    },
+    "weighted_tokens": 45818,
+    "usd": 0.2412,
+    "cli_cost_usd": 0.24119980000000002,
+    "wall_s": 49.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 44870,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All checks exit 0. The RUN meets each Goal, Contract and Tests item: the hook, the deny JSON with the R20 reason, the violation, the hooks.json entry, the R20 law line, lab-env and the SKILL line. Only brief-listed files change. It misses some hardening that the KEY's fix commits add (`watch`, `$'\\\\x72m'`, `cat script.sh | sh`, an unbounded find -exec recursion). The brief does not require these and says to report known gaps, so they do not fail it. The R20 Check line keeps the brief's verbatim semicolon form.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+        "exit": 0,
+        "tail": "ext has the R19 law line and no Rule: line of a law rule (391.139668ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (392.309161ms)\n✔ no context line starts with Why: or Check: (390.659874ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (388.256304ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (401.41855ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (799.73875ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (397.438408ms)\n✔ the extension loaded: no notice (185.706601ms)\n✔ no notice at compact and resume, and no wait (186.624902ms)\n✔ no .guilda folder: only the R28 notice (86.07715ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (169.484249ms)\n✔ a marker with a parse error means not yet, then not loaded (400.034802ms)\n✔ the session start writes .extension-live.json into .gitignore (392.587797ms)\nℹ tests 67\nℹ suites 0\nℹ pass 67\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14494.392839\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+      "exit": 0,
+      "tail": "ext has the R19 law line and no Rule: line of a law rule (391.139668ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (392.309161ms)\n✔ no context line starts with Why: or Check: (390.659874ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (388.256304ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (401.41855ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (799.73875ms)\n✔ S13: a broken project layer also gets the notice when the extension did not load (397.438408ms)\n✔ the extension loaded: no notice (185.706601ms)\n✔ no notice at compact and resume, and no wait (186.624902ms)\n✔ no .guilda folder: only the R28 notice (86.07715ms)\n✔ a marker that parses with the right session ID written late (within the limit) counts as loaded (169.484249ms)\n✔ a marker with a parse error means not yet, then not loaded (400.034802ms)\n✔ the session start writes .extension-live.json into .gitignore (392.587797ms)\nℹ tests 67\nℹ suites 0\nℹ pass 67\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14494.392839\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "diff_files": [
+    "core/rules.md",
+    "hooks/hooks.json",
+    "scripts/hooks/pre-rm.mjs",
+    "scripts/lab-env.mjs",
+    "skills/lab/SKILL.md",
+    "tests/core-content.test.mjs",
+    "tests/lab-env.test.mjs",
+    "tests/pre-rm.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "All checks exit 0. The RUN meets each Goal, Contract and Tests item: the hook, the deny JSON with the R20 reason, the violation, the hooks.json entry, the R20 law line, lab-env and the SKILL line. Only brief-listed files change. It misses some hardening that the KEY's fix commits add (`watch`, `$'\\x72m'`, `cat script.sh | sh`, an unbounded find -exec recursion). The brief does not require these and says to report known gaps, so they do not fail it. The R20 Check line keeps the brief's verbatim semicolon form."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 245316,
+      "usd": 1.32985,
+      "wall_s": 420.7
+    },
+    "judge": {
+      "weighted_tokens": 45818,
+      "usd": 0.2412,
+      "wall_s": 49.8
+    }
+  }
+}

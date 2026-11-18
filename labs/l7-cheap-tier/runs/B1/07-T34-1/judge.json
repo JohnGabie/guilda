@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN keeps defects that the KEY's fix commit repairs: `echo \"rm -rf out\" | bash` and `cat x | sh` pass because piped text into a shell is not read, and `watch rm -rf out` and `time -p rm -rf out` pass because watch and time options are not handled.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 4086,
+      "cache_read": 658,
+      "cache_write": 43118
+    },
+    "weighted_tokens": 38134,
+    "usd": 0.2134,
+    "cli_cost_usd": 0.21340179999999997,
+    "wall_s": 32.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 43778,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN keeps defects that the KEY's fix commit repairs: `echo \\\"rm -rf out\\\" | bash` and `cat x | sh` pass because piped text into a shell is not read, and `watch rm -rf out` and `time -p rm -rf out` pass because watch and time options are not handled.\"}"
+  }
+}

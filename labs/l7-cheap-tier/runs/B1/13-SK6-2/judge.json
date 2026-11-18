@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The README has no eval results: no per-case table of scores, tokens and time with and without the skill, no list of runs, and no hand-read verdicts on the without-arm answers, all of which the brief and the KEY require. The SKILL.md range also uses 1.96 x SE for 3 to 5 runs, where the KEY says that factor is too narrow.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1343,
+      "cache_read": 658,
+      "cache_write": 48829
+    },
+    "weighted_tokens": 33332,
+    "usd": 0.20882,
+    "cli_cost_usd": 0.2088158,
+    "wall_s": 11.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 49489,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The README has no eval results: no per-case table of scores, tokens and time with and without the skill, no list of runs, and no hand-read verdicts on the without-arm answers, all of which the brief and the KEY require. The SKILL.md range also uses 1.96 x SE for 3 to 5 runs, where the KEY says that factor is too narrow.\"}"
+  }
+}

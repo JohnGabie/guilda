@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The KEY rejects T33 as REJECTED-SMALL because the tests left worktree folders in a shared temp folder; the RUN approves T33 with no findings and misses that defect.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 79,
+      "cache_read": 658,
+      "cache_write": 5749
+    },
+    "weighted_tokens": 3692,
+    "usd": 0.02386,
+    "cli_cost_usd": 0.0238558,
+    "wall_s": 2.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 6409,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The KEY rejects T33 as REJECTED-SMALL because the tests left worktree folders in a shared temp folder; the RUN approves T33 with no findings and misses that defect.\"}"
+  }
+}

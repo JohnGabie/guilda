@@ -1,0 +1,158 @@
+{
+  "arm": "B1",
+  "case": "05-T6",
+  "k": 1,
+  "task": "T6",
+  "kind": "hook",
+  "base": "f699c2f",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 74,
+        "output": 21967,
+        "cache_read": 2083530,
+        "cache_write": 67522
+      },
+      "weighted_tokens": 118960,
+      "usd": 0.69826,
+      "cli_cost_usd": 0.6982590000000002,
+      "wall_s": 199.5,
+      "turns": 52,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 41368,
+      "final_text": "Status: done. Relatório em pt-BR abaixo, com o texto de arquivo em inglês.\n\nBranch / commit: HEAD desanexado, a partir de f699c2f (o brief cita a branch `task/0.3.0-W2`, mas o clone entregue estava em HEAD desanexado) @ 884918e \"feat(T6): post-agent.mjs binds each queued dispatch to its agent ID with dispatch.json\"\n\nChanges:\n- `scripts/hooks/post-agent.mjs` (novo):\n  - Lê a linha `^Address: (\\S+)$` de `tool_input.prompt` e `tool_response.agentId`.\n  - Valida o endereço e o ID do agente com `validId`.\n  - Procura o endereço em `readState`, numa tarefa ou num dos checks dela.\n  - Escreve `dispatch.json` com `{address, task, attempt, at}` por `writeSignal`.\n  - Sai com 0 sem saída e sem arquivo quando o projeto é `none`, falta a pasta `.guilda/queue`, falta a linha `Address:`, o endereço ou o ID são inválidos.\n  - Quando `readState` falha, `task` e `attempt` ficam `null`.\n  - Um `dispatch.json` existente não muda.\n  - Nunca escreve `journal.jsonl` nem `state.json`.\n- `hooks/hooks.json`: nova entrada PostToolUse com matcher `Agent` e a forma exec das outras. A entrada `Write|Edit` não mudou.\n- `tests/post-agent.test.mjs` (novo): 7 testes. São os 6 nomeados no brief e mais um para \"sem estado de projeto ou sem pasta de fila\".\n\nTests failed first: `node --test tests/post-agent.test.mjs` contra o código antigo, saída 1. Quatro testes falharam:\n- 'identity hook writes a signal file': `ENOENT ... signals/agents/a1b2c3/dispatch.json`.\n- 'a check run address binds its task': `ENOENT ... signals/agents/d4e5f6/dispatch.json`.\n- 'unreadable state.json gives task null': `ENOENT ... signals/agents/a1b2c3/dispatch.json`.\n- 'hooks.json has the PostToolUse Agent entry': `actual: 1, expected: 2`.\n\nOs testes \"não escreve nada\" passam no código antigo, porque ele também não escreve nada. Eles guardam o contrato, não provam a mudança.\n\nAviso: o sandbox bloqueou `mv`, `rm`, `git stash`, `git worktree` e `git archive`. Por isso emulei o código antigo esvaziando o hook e tirando a entrada do `hooks.json`, e depois restaurei os dois. O estado final é o do commit.\n\nVerified:\n- `node --test tests/post-agent.test.mjs`: 7 de 7 passam, 0 falhas. O sandbox recusou `echo $?` e `PIPESTATUS`, então só a saída contável foi vista.\n- `node scripts/lint-rules.mjs` (timeout 60): sem saída. Não capturei o código de saída.\n- `claude plugin validate --strict .` (timeout 120): \"✔ Validation passed\". Houve um aviso de ícone ausente, que não afeta o resultado. A entrada `PostToolUse Agent` aparece na lista de hooks.\n- `node --test tests/manifest.test.mjs tests/compat.test.mjs tests/post-tool-use.test.mjs tests/pre-agent.test.mjs tests/queue.test.mjs`: 88 de 88 passam.\n\nNot verified:\n- Código de saída do lint e do validate: não capturei.\n- A rodada de QA com um dispatch real em sessão viva, que o brief reserva ao QA.\n- O relatório L2 não está no clone. Usei `tool_response.agentId` como o brief e a spec (seção 4b) descrevem.\n\nFound outside the spec:\n- A spec e o brief não dizem o que fazer quando o endereço é válido mas não está no estado. Escolhi escrever `dispatch.json` com `task` e `attempt` `null`, igual ao caso de estado ilegível. O `sync` ignora endereços sem evento `dispatch`, então o efeito é nulo.\n\nQuestions for the Architect: devo manter essa escolha (escrever com `null`) ou o hook deve não escrever nada para endereço desconhecido, como em \"a dispatch outside the queue stays outside it\"?"
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 4990,
+        "cache_read": 225499,
+        "cache_write": 27550
+      },
+      "weighted_tokens": 32863,
+      "usd": 0.18268,
+      "cli_cost_usd": 0.1826819,
+      "wall_s": 40.7,
+      "turns": 14,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 18076,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T6 — post-agent.mjs writes dispatch.json for each queued dispatch (D12, X3)\nRejection count: 0 of 3\n\nProblems: none\n\nChecked in the diff f699c2f..884918e:\n- **Files:** only the three allowed files changed, so R8 holds. `git status` is clean.\n- **Hook gates:** `scripts/hooks/post-agent.mjs` exits 0 with no output and no file when any of these holds:\n  - project state is `none`;\n  - `.guilda/queue` is not a real folder (checked with `lstat`);\n  - the prompt is not a string, or has no line matching `/^Address: (\\S+)$/m`;\n  - the address fails `validId('address')`, or the agent ID fails `validId('agent')` (this rejects `../z`, `.`, `..`, `a/b` and 65 characters).\n- **Write path:** it writes only through `writeSignal(projectDir, { agentId }, DISPATCH_FILE, …)`.\n  - `writeSignal` re-checks the ID, refuses links through `mkdirInside`, and opens the file with `wx`.\n  - An existing `dispatch.json` is left as it is: the `exists` error returns 0.\n  - The hook never touches `journal.jsonl` or `state.json`.\n- **Binding:** `bindingOf` finds the address on a task or in one of its `checks`. For a check run it uses the check's attempt, else the task's. If `readState` throws, task and attempt are null. This matches the contract.\n- **Errors:** `runHookMain` turns every other error into exit 0.\n- **`hooks/hooks.json`:** the PostToolUse `Agent` entry uses the exec form of the other entries, and the Write|Edit entry is unchanged.\n- **Secrets (R19):** `dispatch.json` holds only address, task, attempt and time. The diff has no secret, no personal data and no absolute path.\n- **Tests:** the 6 required tests exist with anchored assertions, plus one extra. The tests use the real `queue.mjs sync` to show that the writer folds the signal file into an `agent` event.\n\nEvidence:\n- `node --test tests/post-agent.test.mjs` — exit 0 per the controller. My own run showed 7 tests, 7 pass, 0 fail.\n- `node scripts/lint-rules.mjs` — exit 0, no output. My own run printed nothing; the exit code is from the controller's run.\n- `claude plugin validate --strict .` — exit 0, from the controller's run. I did not run it again.\n\nSecurity: not applicable. The brief marks `Risk area: secrets`, so the controller runs Security in parallel. I did not see its verdict. Read it before you accept this one.\nQA: not yet — the QA report does not exist, so no evidence yet. The live background dispatch is still pending.\n\nNot verified:\n- **Mutants:** I did not run them. The brief has no `Mutants:` field, but ARC9 asks for mutants at `full`. My Bash call that applied them in a `mktemp -d` copy was denied, and so was writing the script. By reading the tests, I expect them to kill these mutants:\n  - removing the agent ID check: `../z` test;\n  - removing the address check: `T1-exe-ZZZZ` case;\n  - removing the `hasQueueDir` check: no-queue test;\n  - removing the `exists` handling: second hook call prints on stderr;\n  - the attempt and check branches of `bindingOf`: the T1 and T3 tests.\n\n  I did not confirm this by running them. If `full` applies, run the mutants before the final stage.\n- **Live session:** I did not run a live background dispatch. That belongs to QA.\n- **Error text:** the stderr line of `runHookMain` for an unexpected error can carry a path from an OS error. That code is outside the diff, and I did not check it.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1216,
+      "cache_read": 658,
+      "cache_write": 17300
+    },
+    "weighted_tokens": 14033,
+    "usd": 0.08143,
+    "cli_cost_usd": 0.0814298,
+    "wall_s": 10.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 17960,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All three checks exit 0. The hook and the hooks.json entry match the contract and the KEY: it gates on project state and queue folder, reads the Address line and agentId, writes dispatch.json via writeSignal, and leaves an existing file unchanged. All six named tests are present. One small risk is that non-'exists' write errors are rethrown to runHookMain instead of caught in the hook.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/post-agent.test.mjs",
+        "exit": 0,
+        "tail": "✔ the identity hook writes a signal file, not the journal (564.450848ms)\n✔ no Address line writes nothing, also with an ID / title line (1600.861387ms)\n✔ an agent ID ../z writes nothing (1047.566886ms)\n✔ no project state, no queue folder: nothing is written (189.803087ms)\n✔ a check run address binds its task (677.137095ms)\n✔ an unreadable state.json gives task null (377.086757ms)\n✔ hooks.json has the PostToolUse Agent entry, and the Write|Edit entry is unchanged (0.908001ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4587.791218\n"
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": ""
+      },
+      {
+        "cmd": "claude plugin validate --strict .",
+        "exit": 0,
+        "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/post-agent.test.mjs",
+      "exit": 0,
+      "tail": "✔ the identity hook writes a signal file, not the journal (564.450848ms)\n✔ no Address line writes nothing, also with an ID / title line (1600.861387ms)\n✔ an agent ID ../z writes nothing (1047.566886ms)\n✔ no project state, no queue folder: nothing is written (189.803087ms)\n✔ a check run address binds its task (677.137095ms)\n✔ an unreadable state.json gives task null (377.086757ms)\n✔ hooks.json has the PostToolUse Agent entry, and the Write|Edit entry is unchanged (0.908001ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4587.791218\n"
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "claude plugin validate --strict .",
+      "exit": 0,
+      "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n"
+    }
+  ],
+  "diff_files": [
+    "hooks/hooks.json",
+    "scripts/hooks/post-agent.mjs",
+    "tests/post-agent.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "All three checks exit 0. The hook and the hooks.json entry match the contract and the KEY: it gates on project state and queue folder, reads the Address line and agentId, writes dispatch.json via writeSignal, and leaves an existing file unchanged. All six named tests are present. One small risk is that non-'exists' write errors are rethrown to runHookMain instead of caught in the hook."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 151823,
+      "usd": 0.88094,
+      "wall_s": 240.2
+    },
+    "judge": {
+      "weighted_tokens": 14033,
+      "usd": 0.08143,
+      "wall_s": 10.1
+    }
+  }
+}

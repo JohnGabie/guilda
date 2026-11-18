@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The ste-check on core/rules.md and core/glossary.md exits 1. The agent ID glossary line forbids the bare word \"handle\", the defect that the KEY fix commit 70e6aca repairs by changing it to \"agent handle\". The RUN also skips the R17 change that the KEY makes.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 280,
+      "cache_read": 658,
+      "cache_write": 15985
+    },
+    "weighted_tokens": 10436,
+    "usd": 0.06681,
+    "cli_cost_usd": 0.0668098,
+    "wall_s": 3.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 16645,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The ste-check on core/rules.md and core/glossary.md exits 1. The agent ID glossary line forbids the bare word \\\"handle\\\", the defect that the KEY fix commit 70e6aca repairs by changing it to \\\"agent handle\\\". The RUN also skips the R17 change that the KEY makes.\"}"
+  }
+}

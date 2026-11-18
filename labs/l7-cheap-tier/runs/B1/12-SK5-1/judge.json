@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "No eval case was run (README says 'None yet'), so there are no scores, no with/without comparison for AIG3, no injection baseline and no eval table; the trace-regex graders were never checked against a real trace. The KEY ran all five cases and reported them.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 405,
+      "cache_read": 658,
+      "cache_write": 54653
+    },
+    "weighted_tokens": 34012,
+    "usd": 0.22273,
+    "cli_cost_usd": 0.2227318,
+    "wall_s": 5.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 55313,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"No eval case was run (README says 'None yet'), so there are no scores, no with/without comparison for AIG3, no injection baseline and no eval table; the trace-regex graders were never checked against a real trace. The KEY ran all five cases and reported them.\"}"
+  }
+}
