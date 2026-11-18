@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "All three checks exit 0, only allowed files change, and the hooks, hooks.json entries, tests and fixtures match the brief. The RUN avoids the double count on resume that the KEY's fix commit repairs and creates the copy as 0600. It skips the second end's tokens lines instead of counting only the new lines, which is a minor shortfall the brief does not require.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2011,
+      "cache_read": 658,
+      "cache_write": 54266
+    },
+    "weighted_tokens": 38598,
+    "usd": 0.23724,
+    "cli_cost_usd": 0.2372438,
+    "wall_s": 17.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 54926,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All three checks exit 0, only allowed files change, and the hooks, hooks.json entries, tests and fixtures match the brief. The RUN avoids the double count on resume that the KEY's fix commit repairs and creates the copy as 0600. It skips the second end's tokens lines instead of counting only the new lines, which is a minor shortfall the brief does not require.\"}"
+  }
+}

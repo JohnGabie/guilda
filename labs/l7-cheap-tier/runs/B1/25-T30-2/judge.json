@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN lacks the KEY's fix-commit repairs. A bare skill name such as `red-team`, which the lab says is what the hook sees, skips R30 because only exact `guilda:`/`guilda-skills:` prefixes are matched, as do case and space variants of the plugin name. The S16 test in session-start.test.mjs still asserts R28 is the last rule heading, so it breaks now that R30 follows R28, and the RUN did not update it.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 832,
+      "cache_read": 658,
+      "cache_write": 33182
+    },
+    "weighted_tokens": 22410,
+    "usd": 0.14112,
+    "cli_cost_usd": 0.14111780000000002,
+    "wall_s": 7.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 33842,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN lacks the KEY's fix-commit repairs. A bare skill name such as `red-team`, which the lab says is what the hook sees, skips R30 because only exact `guilda:`/`guilda-skills:` prefixes are matched, as do case and space variants of the plugin name. The S16 test in session-start.test.mjs still asserts R28 is the last rule heading, so it breaks now that R30 follows R28, and the RUN did not update it.\"}"
+  }
+}

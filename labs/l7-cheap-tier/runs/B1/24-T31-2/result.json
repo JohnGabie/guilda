@@ -1,0 +1,167 @@
+{
+  "arm": "B1",
+  "case": "24-T31",
+  "k": 2,
+  "task": "T31",
+  "kind": "hook",
+  "base": "88a8c8c",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 42,
+        "output": 12059,
+        "cache_read": 885225,
+        "cache_write": 31620
+      },
+      "weighted_tokens": 60486,
+      "usd": 0.33568,
+      "cli_cost_usd": 0.3356765,
+      "wall_s": 127.5,
+      "turns": 29,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 31617,
+      "final_text": "Status: done. Commit `1101ab1` on `task/0.3.0-W5b`.\n\n- **Fail first (base commit):** `node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs` had 8 failures out of 14. `bare-ids.mjs` was missing, 6 `pre-question` tests failed, and the `hooks.json` entry test failed.\n- **Pass:** the same 3 files now give 18 of 18. The full suite `tests/*.test.mjs` gives 1008 of 1008. `node scripts/lint-rules.mjs` printed nothing; I did not capture its exit code because the shell blocked the `echo $?` I used to read it.\n- **Files:** only the 6 allowed files changed.\n- **Not verified:** a live `AskUserQuestion` check (a G6 item).\n- **Found outside the spec:** the R13 `Check:` line in `core/rules.md` still says \"judgment — text only\". It is outside my file list, so I left it unchanged. The Architect text (T35) may cover it.\n- **Temp files:** the tests leave `guilda test *` directories in the temp folder; I removed none of them."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 3000,
+        "cache_read": 250697,
+        "cache_write": 17109
+      },
+      "weighted_tokens": 20779,
+      "usd": 0.12354,
+      "cli_cost_usd": 0.12353769999999999,
+      "wall_s": 30.1,
+      "turns": 10,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 26782,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T31 — PreToolUse hook refuses a question with a bare rule or decision ID (#53, R13)\nRejection count: 0 of 3\n\nProblems: none. The diff stays inside `Files it may touch:`, and the hook matches the contract: deny text, record fields, no .guilda folder allows, unreadable input allows.\n\nEvidence:\n- `node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs`: exit 0, 18 pass, 0 fail. I read the exit code from the output, not from a printed `$?`.\n- `node scripts/lint-rules.mjs`: no output. I did not capture its exit code. The controller's run reported exit 0.\n\nSecurity: not applicable\nQA: not yet — not yet\n\nNot verified:\n- Mutants: not run. `mktemp -d` needed approval and was refused, so I did not apply them in the worktree. By reading the tests, each mutant should be killed:\n  - Option descriptions not read: killed by 'an option description is read' (`Follows S12 only.`).\n  - An ID in parentheses after one word passes: killed by 'an ID in parentheses with one word is bare'.\n  - The record holds text: killed by 'the record has no question text'. That test only checks for `Secret` and `topic`, so a record that held only IDs would not fail it.\n- Fail-first run on the base commit (EXE2): not re-run. The base commit has no `bare-ids.mjs` or `pre-question.mjs`, so the new tests cannot pass there.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 865,
+      "cache_read": 658,
+      "cache_write": 14041
+    },
+    "weighted_tokens": 11025,
+    "usd": 0.06488,
+    "cli_cost_usd": 0.06488379999999999,
+    "wall_s": 8.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14701,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0; bareIds and the AskUserQuestion hook match the contract (deny text, option text read, record without text, fail-open), and the only difference from the KEY is the hooks.json entry order, which the brief does not specify.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs",
+        "exit": 0,
+        "tail": "✔ the audit line keeps no secret (S20) (374.486744ms)\n✔ the Bash target skips NAME=value, cd <dir> && and timeout <n>; another tool has no target (671.703879ms)\n✔ heartbeat (S42) (2289.090448ms)\n✔ no .guilda folder, no queue folder or a bad agent ID: nothing is written (463.189104ms)\n✔ a value of 300 characters is cut at 200 (92.579479ms)\n✔ a write error of the audit log exits 0 (176.052751ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (0.568832ms)\n✔ a bare ID (3.495559ms)\n✔ an ID after its words in parentheses passes (0.545188ms)\n✔ an ID in parentheses with one word is bare (0.258657ms)\n✔ no ID (0.229432ms)\n✔ a word like Dx or T-shirt is not an ID (0.205417ms)\n✔ deny names the IDs (113.666189ms)\n✔ the record has no question text (98.936763ms)\n✔ an option description is read (295.966828ms)\n✔ an ID after its words passes and nothing is recorded (95.225807ms)\n✔ no .guilda folder: allow (92.859437ms)\n✔ not JSON: allow (453.163245ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4226.496105\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs",
+      "exit": 0,
+      "tail": "✔ the audit line keeps no secret (S20) (374.486744ms)\n✔ the Bash target skips NAME=value, cd <dir> && and timeout <n>; another tool has no target (671.703879ms)\n✔ heartbeat (S42) (2289.090448ms)\n✔ no .guilda folder, no queue folder or a bad agent ID: nothing is written (463.189104ms)\n✔ a value of 300 characters is cut at 200 (92.579479ms)\n✔ a write error of the audit log exits 0 (176.052751ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (0.568832ms)\n✔ a bare ID (3.495559ms)\n✔ an ID after its words in parentheses passes (0.545188ms)\n✔ an ID in parentheses with one word is bare (0.258657ms)\n✔ no ID (0.229432ms)\n✔ a word like Dx or T-shirt is not an ID (0.205417ms)\n✔ deny names the IDs (113.666189ms)\n✔ the record has no question text (98.936763ms)\n✔ an option description is read (295.966828ms)\n✔ an ID after its words passes and nothing is recorded (95.225807ms)\n✔ no .guilda folder: allow (92.859437ms)\n✔ not JSON: allow (453.163245ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4226.496105\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "hooks/hooks.json",
+    "scripts/hooks/pre-question.mjs",
+    "scripts/lib/bare-ids.mjs",
+    "tests/agent-trace.test.mjs",
+    "tests/bare-ids.test.mjs",
+    "tests/pre-question.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0; bareIds and the AskUserQuestion hook match the contract (deny text, option text read, record without text, fail-open), and the only difference from the KEY is the hooks.json entry order, which the brief does not specify."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 81265,
+      "usd": 0.45922,
+      "wall_s": 157.6
+    },
+    "judge": {
+      "weighted_tokens": 11025,
+      "usd": 0.06488,
+      "wall_s": 8.3
+    }
+  }
+}

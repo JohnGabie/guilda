@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0 and only the two allowed files changed. The hook runs the trace check only for .md files under the specs dir and adds SUSPECT/UNKNOWN lines to the same additionalContext. It keeps the 15-line budget, exits 0 when the check throws, and the tests cover 'trace warning', 'the ste findings still show' and 'a check error adds no line and exits 0'.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1574,
+      "cache_read": 658,
+      "cache_write": 12594
+    },
+    "weighted_tokens": 12284,
+    "usd": 0.06619,
+    "cli_cost_usd": 0.0661858,
+    "wall_s": 13,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 13254,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0 and only the two allowed files changed. The hook runs the trace check only for .md files under the specs dir and adds SUSPECT/UNKNOWN lines to the same additionalContext. It keeps the 15-line budget, exits 0 when the check throws, and the tests cover 'trace warning', 'the ste findings still show' and 'a check error adds no line and exits 0'.\"}"
+  }
+}

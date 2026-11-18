@@ -1,0 +1,166 @@
+{
+  "arm": "B1",
+  "case": "26-T27",
+  "k": 2,
+  "task": "T27",
+  "kind": "hook",
+  "base": "d4d86f9",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 46,
+        "output": 17813,
+        "cache_read": 1157595,
+        "cache_write": 94630
+      },
+      "weighted_tokens": 117190,
+      "usd": 0.6725,
+      "cli_cost_usd": 0.6725015,
+      "wall_s": 163.1,
+      "turns": 33,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 37948,
+      "final_text": "Status: partial. Commit 935b271 on `task/0.2.0-T27`. The two live QA sessions were not run.\n\n- **Fail first:** on d4d86f9, `node --test tests/session-start.test.mjs tests/extension-marker.test.mjs` gave 7 failures out of 42. They were the S13 notice tests, the `.gitignore` line test and the four extension-marker tests.\n- **Pass:** the same command now passes. The `claude plugin validate --strict plugins/guilda-skills` run printed \"Validation passed\". `npm test` gave 609 pass and 0 fail.\n- **Fixes:** the \"bad stdin or an unwritable marker\" test failed once on my own test bug, and I fixed it.\n- **Hook:** the core hook waits up to 1 s at startup and clear for `.extension-live.json` with this session's ID. It adds the notice to the context and `systemMessage` when that file is missing, unreadable or from another session.\n- **No session ID:** the hook counts the extension as loaded, so it shows no notice.\n- **Gitignore:** it adds `.extension-live.json` to `.guilda/.gitignore`. That change is not in the brief.\n\nNot done:\n- **Live sessions:** the two `claude` sessions (core alone, core plus extension) are for QA.\n- **Lint and validate checks:** `lint-rules` and the root `claude plugin validate --strict .` were not run.\n\nTemp projects are left in the tmp directory."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 3934,
+        "cache_read": 204103,
+        "cache_write": 23869
+      },
+      "weighted_tokens": 27358,
+      "usd": 0.15526,
+      "cli_cost_usd": 0.1552583,
+      "wall_s": 70.8,
+      "turns": 14,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 16285,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T27 — session start notice for an extension that did not load (S13)\nRejection count: 0 of 3\nProblems: none\nEvidence:\n- `node --test tests/session-start.test.mjs tests/extension-marker.test.mjs`: exit 0, 42 pass, 0 fail. This includes the four named S13 tests and 'the hook writes the marker and nothing else'.\n- `claude plugin validate --strict plugins/guilda-skills`: \"Validation passed\". Its only warning is the missing icon, which is not part of the result.\n- `npm test`: 609 pass, 0 fail.\n- The diff touches only the five allowed files. Its notice text matches the brief character for character. It has no absolute path and no secret.\n- The wait is bounded at 1000 ms. It runs only at startup and clear. A missing, unreadable or other-session marker counts as not loaded.\n\nSecurity: not applicable\nQA: not yet — not yet\n\nNot verified:\n- Mutants were not run, because `mktemp -d` needs an approval I did not have. By reading the tests, each of these mutants is killed by a named test:\n  - Dropping the `fresh` gate: killed by 'no notice at compact and resume'.\n  - Dropping the session ID comparison: killed by the other-session state of the S13 test.\n  - Removing the wait: killed by 'the extension marker written during the wait counts as loaded'.\n  - Dropping `systemMessage`: killed by the S13 test.\n  - Treating a missing session ID as not loaded: killed by 'without a session ID...'.\n- The fail-first run (EXE2) is not verified, because the Executor's final answer was not given to me.\n- The two live sessions are for QA (acceptance).\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1558,
+      "cache_read": 658,
+      "cache_write": 19480
+    },
+    "weighted_tokens": 16367,
+    "usd": 0.09357,
+    "cli_cost_usd": 0.09356980000000001,
+    "wall_s": 15.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 20140,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN meets the S13 contract: exact notice text, one context part plus systemMessage, only at startup/clear, marker method with a bounded wait. It adds the extension marker hook, hooks.json and tests with the required names, touches only allowed files, and both listed checks exit 0. Its 1000 ms wait and treating a missing session ID as loaded differ from the KEY but fit the brief.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/session-start.test.mjs tests/extension-marker.test.mjs",
+        "exit": 0,
+        "tail": "blank lines or fewer with a 20-line project rules file (86.588357ms)\n✔ the context has the R19 law line and no Rule: line of a law rule (83.222541ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (88.518185ms)\n✔ no context line starts with Why: or Check: (81.29135ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (89.137422ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (85.921359ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (6576.606476ms)\n✔ S13: the notice shows in a broken project layer too (1090.953994ms)\n✔ the extension loaded: no notice (173.20185ms)\n✔ the extension marker written during the wait counts as loaded (243.320246ms)\n✔ no notice at compact and resume (178.084866ms)\n✔ no .guilda folder: only the R28 notice (85.700563ms)\n✔ without a session ID the core cannot tell, and it gives no extension notice (83.971463ms)\n✔ .guilda/.gitignore has .extension-live.json (1098.855451ms)\nℹ tests 42\nℹ suites 0\nℹ pass 42\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14138.914173\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": ".claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/session-start.test.mjs tests/extension-marker.test.mjs",
+      "exit": 0,
+      "tail": "blank lines or fewer with a 20-line project rules file (86.588357ms)\n✔ the context has the R19 law line and no Rule: line of a law rule (83.222541ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (88.518185ms)\n✔ no context line starts with Why: or Check: (81.29135ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (89.137422ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (85.921359ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (6576.606476ms)\n✔ S13: the notice shows in a broken project layer too (1090.953994ms)\n✔ the extension loaded: no notice (173.20185ms)\n✔ the extension marker written during the wait counts as loaded (243.320246ms)\n✔ no notice at compact and resume (178.084866ms)\n✔ no .guilda folder: only the R28 notice (85.700563ms)\n✔ without a session ID the core cannot tell, and it gives no extension notice (83.971463ms)\n✔ .guilda/.gitignore has .extension-live.json (1098.855451ms)\nℹ tests 42\nℹ suites 0\nℹ pass 42\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14138.914173\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "tail": ".claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "plugins/guilda-skills/hooks/hooks.json",
+    "plugins/guilda-skills/scripts/extension-marker.mjs",
+    "scripts/hooks/session-start.mjs",
+    "tests/extension-marker.test.mjs",
+    "tests/session-start.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "The RUN meets the S13 contract: exact notice text, one context part plus systemMessage, only at startup/clear, marker method with a bounded wait. It adds the extension marker hook, hooks.json and tests with the required names, touches only allowed files, and both listed checks exit 0. Its 1000 ms wait and treating a missing session ID as loaded differ from the KEY but fit the brief."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 144548,
+      "usd": 0.82776,
+      "wall_s": 233.9
+    },
+    "judge": {
+      "weighted_tokens": 16367,
+      "usd": 0.09357,
+      "wall_s": 15.2
+    }
+  }
+}

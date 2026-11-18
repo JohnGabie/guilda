@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "The RUN meets the S13 contract: exact notice text, one context part plus systemMessage, only at startup/clear, marker method with a bounded wait. It adds the extension marker hook, hooks.json and tests with the required names, touches only allowed files, and both listed checks exit 0. Its 1000 ms wait and treating a missing session ID as loaded differ from the KEY but fit the brief.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1558,
+      "cache_read": 658,
+      "cache_write": 19480
+    },
+    "weighted_tokens": 16367,
+    "usd": 0.09357,
+    "cli_cost_usd": 0.09356980000000001,
+    "wall_s": 15.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 20140,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN meets the S13 contract: exact notice text, one context part plus systemMessage, only at startup/clear, marker method with a bounded wait. It adds the extension marker hook, hooks.json and tests with the required names, touches only allowed files, and both listed checks exit 0. Its 1000 ms wait and treating a missing session ID as loaded differ from the KEY but fit the brief.\"}"
+  }
+}

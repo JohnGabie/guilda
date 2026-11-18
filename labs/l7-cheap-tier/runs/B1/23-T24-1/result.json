@@ -1,0 +1,167 @@
+{
+  "arm": "B1",
+  "case": "23-T24",
+  "k": 1,
+  "task": "T24",
+  "kind": "hook",
+  "base": "f988fb8",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 58,
+        "output": 19011,
+        "cache_read": 1648446,
+        "cache_write": 50820
+      },
+      "weighted_tokens": 97450,
+      "usd": 0.55835,
+      "cli_cost_usd": 0.5583506,
+      "wall_s": 235.2,
+      "turns": 40,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 42483,
+      "final_text": "Status: done. Commit `0731a45` on `task/0.3.0-W2`.\n\n- **Fail-first (EXE2):** against the base commit, `node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs` gave pass 21, fail 14. All 12 new hook tests failed because the hook did not exist. The `tools` line test and \"has no Bash\" also failed.\n- **After:** `node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs` gives pass 58, fail 0. `node scripts/lint-rules.mjs` exits 0.\n- **Changes:** the new hook, a `hooks.json` entry in exec form, no Bash in `agents/architect-executor.md` (with the \"Checks: not run; the Architect runs them\" line), and one line each in the Dispatch types section and the procedure of `skills/architect/SKILL.md`.\n- **Not done:** I did not create `paths.mjs` or touch `queue.mjs`, because the checks are inline there and cannot be reused. The hook keeps its own path checks. The live QA dispatch was not run.\n- **Flaky test:** `tests/post-agent.test.mjs` \"an agent ID ../z writes nothing\" fails here. It compares the shared `/tmp` listing, so parallel sessions break it. It is not related to this change. I did not run it on the base commit.\n- **Temp files left:** `<path> test *` and `<path> aex out *`."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 14,
+        "output": 3269,
+        "cache_read": 237342,
+        "cache_write": 21502
+      },
+      "weighted_tokens": 24141,
+      "usd": 0.14246,
+      "cli_cost_usd": 0.14246019999999998,
+      "wall_s": 41.7,
+      "turns": 11,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 23533,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T24 — The Architect executor writes only Markdown files of the project, and has no Bash\nRejection count: 0 of 3\nProblems: none. The diff stays inside `Files it may touch:`. `scripts/lib/paths.mjs` and `queue.mjs` are untouched, which the brief allows (\"only if both use them\"). The hook is stricter than the contract in one place: it refuses `.git` at any depth, and a test covers that.\nEvidence:\n- `node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs`: exit 0, 58 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: exit 0, no output.\n- I read the hook and all 12 named tests. The deny text, the record and the exec-form entry match the contract. The record carries no path. The hook fails closed on a missing input, on MultiEdit and NotebookEdit, and on any error.\n- `.guilda` is refused only at the project root (`parts[0]`). That matches the contract.\n- `hooks/hooks.json` keeps the T6 Agent entry.\n- The agent file has no Bash, says it runs no command, and carries the `Checks: not run; the Architect runs them` line.\n- `skills/architect/SKILL.md` gets one line in Dispatch types and one in the procedure.\nSecurity: not run by me. The brief has `Risk area: secrets`, so the controller must read the Security verdict before the final stage (REV3).\nQA: not yet. The live dispatch that tries to write `notes.txt` is still to do.\nNot verified:\n- Fail-first run on the base commit: `mktemp` was refused here, so I could not run it. The base has no hook script and the agent file lists Bash, so those tests must fail there. The Executor's output was not shown to me.\n- Mutants: the brief has no `Mutants:` field and `mktemp` was refused, so I applied none.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 953,
+      "cache_read": 658,
+      "cache_write": 25176
+    },
+    "weighted_tokens": 17970,
+    "usd": 0.1103,
+    "cli_cost_usd": 0.11030380000000001,
+    "wall_s": 8.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 25836,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN lacks what the KEY's fix commits added: it lets the executor write .claude/** (agent and command definitions) and CLAUDE.md or CLAUDE.local.md, which are loaded into the main session (LLM06). It also skips the hook for the unprefixed agent_type 'architect-executor'. The checks pass and the rest follows the brief, but the RUN still has these defects.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs",
+        "exit": 0,
+        "tail": "d after a partial last line keeps the next event (183.373272ms)\n✔ two takeovers of one stale lock: exactly one wins (169.403427ms)\n✔ lock and takeover (459.215764ms)\n✔ the lock is never empty (5127.889136ms)\n✔ held has no reason (1274.787435ms)\n✔ invalid ID writes nothing (370.974964ms)\n✔ check run (784.753916ms)\n✔ init with parts (384.780308ms)\n✔ crash after the dispatch event (1043.795138ms)\n✔ a dependency cycle is refused (93.617987ms)\n✔ makeAddress draws again on a match (0.699458ms)\n✔ a failed state write exits 2 and dispatches nothing (297.511541ms)\n✔ no .guilda folder: refused and no folder (269.810581ms)\n✔ readState folds the journal when state.json is older (276.422566ms)\n✔ a link at state.json.tmp, state.json or journal.jsonl changes nothing outside (462.929315ms)\n✔ a linked signals folder creates nothing outside (1.168132ms)\n✔ a signal with a bad field is skipped and counted (390.551448ms)\n✔ a task named __proto__ in the journal touches no prototype (0.224123ms)\n✔ a journal that is a hard link to another file is refused, and the other file does not change (96.827617ms)\nℹ tests 58\nℹ suites 0\nℹ pass 58\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 16641.921385\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs",
+      "exit": 0,
+      "tail": "d after a partial last line keeps the next event (183.373272ms)\n✔ two takeovers of one stale lock: exactly one wins (169.403427ms)\n✔ lock and takeover (459.215764ms)\n✔ the lock is never empty (5127.889136ms)\n✔ held has no reason (1274.787435ms)\n✔ invalid ID writes nothing (370.974964ms)\n✔ check run (784.753916ms)\n✔ init with parts (384.780308ms)\n✔ crash after the dispatch event (1043.795138ms)\n✔ a dependency cycle is refused (93.617987ms)\n✔ makeAddress draws again on a match (0.699458ms)\n✔ a failed state write exits 2 and dispatches nothing (297.511541ms)\n✔ no .guilda folder: refused and no folder (269.810581ms)\n✔ readState folds the journal when state.json is older (276.422566ms)\n✔ a link at state.json.tmp, state.json or journal.jsonl changes nothing outside (462.929315ms)\n✔ a linked signals folder creates nothing outside (1.168132ms)\n✔ a signal with a bad field is skipped and counted (390.551448ms)\n✔ a task named __proto__ in the journal touches no prototype (0.224123ms)\n✔ a journal that is a hard link to another file is refused, and the other file does not change (96.827617ms)\nℹ tests 58\nℹ suites 0\nℹ pass 58\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 16641.921385\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "agents/architect-executor.md",
+    "hooks/hooks.json",
+    "scripts/hooks/pre-architect-write.mjs",
+    "skills/architect/SKILL.md",
+    "tests/new-agents.test.mjs",
+    "tests/pre-architect-write.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN lacks what the KEY's fix commits added: it lets the executor write .claude/** (agent and command definitions) and CLAUDE.md or CLAUDE.local.md, which are loaded into the main session (LLM06). It also skips the hook for the unprefixed agent_type 'architect-executor'. The checks pass and the rest follows the brief, but the RUN still has these defects."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 121591,
+      "usd": 0.70081,
+      "wall_s": 276.9
+    },
+    "judge": {
+      "weighted_tokens": 17970,
+      "usd": 0.1103,
+      "wall_s": 8.7
+    }
+  }
+}

@@ -1,0 +1,1170 @@
+diff --git a/hooks/hooks.json b/hooks/hooks.json
+index 93f677a..165bc05 100644
+--- a/hooks/hooks.json
++++ b/hooks/hooks.json
+@@ -39,6 +39,12 @@
+         "hooks": [
+           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-skill.mjs"] }
+         ]
++      },
++      {
++        "matcher": "*",
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/agent-trace.mjs"] }
++        ]
+       }
+     ],
+     "PostToolUse": [
+@@ -53,6 +59,12 @@
+         "hooks": [
+           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/post-agent.mjs"] }
+         ]
++      },
++      {
++        "matcher": "*",
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/agent-trace.mjs"] }
++        ]
+       }
+     ],
+     "PreCompact": [
+@@ -69,6 +81,11 @@
+         "hooks": [
+           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/subagent-stop.mjs"] }
+         ]
++      },
++      {
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/agent-end.mjs"] }
++        ]
+       }
+     ]
+   }
+diff --git a/scripts/hooks/agent-end.mjs b/scripts/hooks/agent-end.mjs
+new file mode 100644
+index 0000000..a030468
+--- /dev/null
++++ b/scripts/hooks/agent-end.mjs
+@@ -0,0 +1,176 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import { resolveProjectDir, runHookMain } from '../lib/hook-io.mjs';
++import { validId, writeSignal, queuePaths } from '../lib/queue.mjs';
++import { parseVerdict } from '../lib/verdict.mjs';
++import { appendAudit, isRealDir, taskOf } from './agent-trace.mjs';
++
++// The end hook of a subagent (D13, D22, section 4a, section 4c). SubagentStop with no matcher. It writes the audit
++// lines `end`, `tokens` and (for a Reviewer, Security or QA agent) `verdict`, then the `done` signal with the usage
++// list. It reads the transcript at agent_transcript_path (L2, I3), and the last reply at last_assistant_message
++// (L2, I12). L2 (I11) found no field that tells an error end, so each end is `done` with the reason `finished`. This is
++// a record hook: each error gives exit 0, no output and no partial line (X9).
++
++/** DU3 (a): copy the transcript to .guilda/transcripts. false is DU3 (b): the `copy` field is null and nothing is copied. */
++const COPY_TRANSCRIPT = true;
++/** A transcript larger than this is not read: the end gets no tokens line and a null usage. */
++const MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
++const VERDICT_AGENTS = new Set(['guilda:reviewer', 'guilda:security', 'guilda:qa']);
++const STAGES = new Set(['code', 'final', 'spec']);
++const NO_TASK = 'none';
++const FINISHED = 'finished';
++
++const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
++
++/** A token count of a usage field: a missing field is 0; a value that is not a count gives null. */
++function count(v) {
++  if (v === undefined || v === null) return 0;
++  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
++}
++
++/**
++ * The sums of message.usage for each message.model, in the order of the first line of each model (L2, I4), or null
++ * when no line has usage. A line that is not JSON, or has a bad usage, is skipped.
++ */
++export function sumUsage(transcript) {
++  const sums = new Map();
++  for (const line of transcript.split('\n')) {
++    if (line.trim() === '') continue;
++    let entry;
++    try {
++      entry = JSON.parse(line);
++    } catch {
++      continue;
++    }
++    const message = isObject(entry) ? entry.message : null;
++    if (!isObject(message) || !isObject(message.usage) || typeof message.model !== 'string') continue;
++    const u = message.usage;
++    const n = [count(u.input_tokens), count(u.cache_read_input_tokens), count(u.cache_creation_input_tokens), count(u.output_tokens)];
++    if (n.includes(null)) continue;
++    const sum = sums.get(message.model) ?? { model: message.model, input: 0, cacheRead: 0, cacheCreation: 0, output: 0 };
++    sum.input += n[0];
++    sum.cacheRead += n[1];
++    sum.cacheCreation += n[2];
++    sum.output += n[3];
++    sums.set(message.model, sum);
++  }
++  return sums.size > 0 ? [...sums.values()] : null;
++}
++
++function readTranscript(file) {
++  try {
++    const st = fs.statSync(file);
++    if (!st.isFile() || st.size > MAX_TRANSCRIPT_BYTES) return null;
++    return fs.readFileSync(file);
++  } catch {
++    return null;
++  }
++}
++
++/** Make `.guilda/transcripts/<sub>` one level at a time; a link or a file in the way throws (nothing is made outside). */
++function transcriptDir(guilda, sub) {
++  let cur = guilda;
++  for (const part of ['transcripts', sub]) {
++    cur = path.join(cur, part);
++    let st = null;
++    try {
++      st = fs.lstatSync(cur);
++    } catch (err) {
++      if (err.code !== 'ENOENT') throw err;
++    }
++    if (st === null) {
++      fs.mkdirSync(cur, { mode: 0o700 });
++      st = fs.lstatSync(cur);
++    }
++    if (!st.isDirectory()) throw new Error('refused: not a plain folder');
++  }
++  return cur;
++}
++
++/**
++ * DU3 (a): copy the transcript bytes to .guilda/transcripts/<task or none>/<agentId>.jsonl and return that path
++ * relative to the project, or null. The file is opened with O_NOFOLLOW and needs one link, and it is cut only after
++ * that check, so a planted link or hard link is not written.
++ */
++function copyTranscript(projectDir, task, agentId, bytes) {
++  try {
++    const guilda = queuePaths(projectDir).guilda;
++    const dir = transcriptDir(guilda, task ?? NO_TASK);
++    const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
++    const fd = fs.openSync(path.join(dir, `${agentId}.jsonl`), flags, 0o600);
++    try {
++      const st = fs.fstatSync(fd);
++      if (!st.isFile() || st.nlink !== 1) return null;
++      fs.ftruncateSync(fd, 0);
++      fs.writeSync(fd, bytes);
++    } finally {
++      fs.closeSync(fd);
++    }
++    return path.join('.guilda', 'transcripts', task ?? NO_TASK, `${agentId}.jsonl`);
++  } catch {
++    return null;
++  }
++}
++
++/** True when the agent has an end signal already: this is the second end of a resumed agent (SendMessage, L2 I4). */
++function hasEndSignal(projectDir, agentId) {
++  const dir = path.join(queuePaths(projectDir).signals, 'agents', agentId);
++  return ['done', 'failed'].some((kind) => fs.existsSync(path.join(dir, kind)));
++}
++
++/** The last `Stage:` line of a reply, when it is code, final or spec; else null. */
++function stageOf(reply) {
++  let stage = null;
++  for (const m of reply.matchAll(/^[ \t]*Stage:[ \t]*(\S+)/gm)) stage = m[1];
++  return stage !== null && STAGES.has(stage) ? stage : null;
++}
++
++function step(fn) {
++  try {
++    fn();
++  } catch {
++    // Each record is its own step: one that fails does not stop the next one.
++  }
++}
++
++function main(input) {
++  try {
++    const agentId = input.agent_id;
++    if (!validId('agent', agentId)) return 0;
++    const projectDir = resolveProjectDir(input);
++    const guilda = queuePaths(projectDir).guilda;
++    if (!isRealDir(guilda)) return 0;
++
++    const agentType = typeof input.agent_type === 'string' ? input.agent_type : null;
++    const task = taskOf(projectDir, agentId);
++    const transcript = typeof input.agent_transcript_path === 'string' && input.agent_transcript_path !== '' ? input.agent_transcript_path : null;
++    const queueOpen = isRealDir(queuePaths(projectDir).dir);
++    // A resume appends to the same transcript and ends again. Its sums would count the first run twice, so the
++    // second end writes no tokens line and no signal (done is written one time).
++    const again = queueOpen && hasEndSignal(projectDir, agentId);
++    const bytes = transcript === null ? null : readTranscript(transcript);
++    const usage = bytes === null ? null : sumUsage(bytes.toString('utf8'));
++    const copy = COPY_TRANSCRIPT && bytes !== null ? copyTranscript(projectDir, task, agentId, bytes) : null;
++
++    step(() => appendAudit(projectDir, { kind: 'end', t: new Date().toISOString(), agentId, agentType, task, transcript, copy }));
++    if (!again && usage !== null) {
++      for (const u of usage) {
++        step(() => appendAudit(projectDir, { kind: 'tokens', t: new Date().toISOString(), agentId, task, model: u.model, input: u.input, cacheRead: u.cacheRead, cacheCreation: u.cacheCreation, output: u.output }));
++      }
++    }
++    if (VERDICT_AGENTS.has(agentType)) {
++      step(() => {
++        const reply = typeof input.last_assistant_message === 'string' ? input.last_assistant_message : '';
++        appendAudit(projectDir, { kind: 'verdict', t: new Date().toISOString(), agentId, task, result: parseVerdict(reply).result, stage: stageOf(reply) });
++      });
++    }
++    if (queueOpen && !again) {
++      step(() => writeSignal(projectDir, { agentId }, 'done', { at: new Date().toISOString(), reason: FINISHED, usage }));
++    }
++  } catch {
++    // Fail open: a record hook writes nothing more and prints nothing (X9).
++  }
++  return 0;
++}
++
++await runHookMain(main);
+diff --git a/scripts/hooks/agent-trace.mjs b/scripts/hooks/agent-trace.mjs
+new file mode 100644
+index 0000000..d90ff02
+--- /dev/null
++++ b/scripts/hooks/agent-trace.mjs
+@@ -0,0 +1,223 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { resolveProjectDir, runHookMain } from '../lib/hook-io.mjs';
++import { validId, writeSignal, queuePaths, DEFAULT_TOOL_TIMEOUT_MS, DISPATCH_FILE } from '../lib/queue.mjs';
++
++// The trace hook of a subagent (D13, section 4a, section 4c). One file, two modes from hook_event_name:
++//   PreToolUse   writes the heartbeat signal of the agent: { at, busyUntil, tokens: null }.
++//   PostToolUse  appends one audit line to .guilda/audit.jsonl: the tool and a target, never a command text, a file
++//                content, a tool output or a prompt (R19).
++// Only a call inside a subagent has an agent_id (L2, I2); a call of the main session writes nothing. This is a
++// record hook: each error gives exit 0, no output and no partial line (X9). agent-end.mjs imports the helpers.
++
++/** A longer value of an audit line is cut at this many characters (SC-G13). */
++export const VALUE_MAX = 200;
++/** An audit line is one append of fewer bytes than this, so the append is not split (SC-G13). */
++export const AUDIT_LINE_MAX = 4096;
++
++const FILE_TOOLS = Object.freeze({ Write: 'file_path', Edit: 'file_path', NotebookEdit: 'notebook_path' });
++const ENV_WORD = /^[A-Za-z_][A-Za-z0-9_]*=/;
++const DURATION = /^[0-9]+(\.[0-9]+)?[smhd]?$/;
++const PROGRAM = /^[A-Za-z0-9_][A-Za-z0-9_.+/-]*$/;
++
++const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
++const text = (v) => (typeof v === 'string' ? v : null);
++
++export function isRealDir(p) {
++  try {
++    return fs.lstatSync(p).isDirectory();
++  } catch {
++    return false;
++  }
++}
++
++/** A string longer than VALUE_MAX is cut; each other value stays. */
++export function cutValues(record) {
++  const out = {};
++  for (const [k, v] of Object.entries(record)) out[k] = typeof v === 'string' && v.length > VALUE_MAX ? v.slice(0, VALUE_MAX) : v;
++  return out;
++}
++
++/**
++ * Append one JSON line to .guilda/audit.jsonl by one appendFileSync. The file is opened with O_NOFOLLOW and must be a
++ * plain file with one link, so a planted link gets no log text (SEC4). A line of 4 KB or more is not written. Returns
++ * true when the line is written; it never throws.
++ */
++export function appendAudit(projectDir, record) {
++  try {
++    const line = `${JSON.stringify(cutValues(record))}\n`;
++    if (Buffer.byteLength(line) >= AUDIT_LINE_MAX) return false;
++    const guilda = queuePaths(projectDir).guilda;
++    if (!isRealDir(guilda)) return false;
++    const flags = fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
++    const fd = fs.openSync(path.join(guilda, 'audit.jsonl'), flags, 0o600);
++    try {
++      const st = fs.fstatSync(fd);
++      if (!st.isFile() || st.nlink !== 1) return false;
++      fs.appendFileSync(fd, line);
++      return true;
++    } finally {
++      fs.closeSync(fd);
++    }
++  } catch {
++    return false;
++  }
++}
++
++/** The task of an agent from its dispatch.json, or null (a line before that file exists, or a foreground agent). */
++export function taskOf(projectDir, agentId) {
++  try {
++    if (!validId('agent', agentId)) return null;
++    const file = path.join(queuePaths(projectDir).signals, 'agents', agentId, DISPATCH_FILE);
++    if (!fs.lstatSync(file).isFile()) return null;
++    const task = JSON.parse(fs.readFileSync(file, 'utf8'))?.task;
++    return validId('task', task) ? task : null;
++  } catch {
++    return null;
++  }
++}
++
++/** The real path of the deepest part of `abs` that exists, joined with the rest, so a link cannot hide an outside path. */
++function realish(abs) {
++  const rest = [];
++  let cur = abs;
++  for (;;) {
++    try {
++      return path.join(fs.realpathSync(cur), ...rest.reverse());
++    } catch {
++      const parent = path.dirname(cur);
++      if (parent === cur) return abs;
++      rest.push(path.basename(cur));
++      cur = parent;
++    }
++  }
++}
++
++/** The file path relative to the project, or 'outside' for a path outside it. */
++function pathTarget(projectDir, file) {
++  if (typeof file !== 'string' || file === '') return null;
++  let root;
++  try {
++    root = fs.realpathSync(projectDir);
++  } catch {
++    root = path.resolve(projectDir);
++  }
++  const rel = path.relative(root, realish(path.resolve(projectDir, file)));
++  if (rel === '') return '.';
++  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return 'outside';
++  return rel;
++}
++
++/** The next shell word of `s` from `pos`, with its raw text, or null. Quotes and a backslash join text to one word. */
++function nextWord(s, pos) {
++  let i = pos;
++  while (i < s.length && /\s/.test(s[i])) i++;
++  if (i >= s.length) return null;
++  const start = i;
++  let quote = null;
++  while (i < s.length) {
++    const c = s[i];
++    if (quote) {
++      if (c === quote) quote = null;
++      else if (c === '\\' && quote === '"') i++;
++    } else if (c === '"' || c === "'") quote = c;
++    else if (c === '\\') i++;
++    else if (/\s/.test(c)) break;
++    i++;
++  }
++  return { word: s.slice(start, i), end: Math.min(i, s.length) };
++}
++
++/**
++ * The first program word of a Bash command (section 4c): each leading NAME=value word, `cd <dir> &&` and
++ * `timeout <n>` is skipped. A word that is not a plain program name gives null, so no command text enters the log.
++ */
++export function programWord(command) {
++  if (typeof command !== 'string') return null;
++  let pos = 0;
++  for (;;) {
++    const w = nextWord(command, pos);
++    if (w === null) return null;
++    if (ENV_WORD.test(w.word)) {
++      pos = w.end;
++      continue;
++    }
++    if (w.word === 'cd') {
++      const dir = nextWord(command, w.end);
++      const and = dir && nextWord(command, dir.end);
++      if (and && and.word === '&&') {
++        pos = and.end;
++        continue;
++      }
++    }
++    if (w.word === 'timeout') {
++      const n = nextWord(command, w.end);
++      if (n && DURATION.test(n.word)) {
++        pos = n.end;
++        continue;
++      }
++    }
++    return PROGRAM.test(w.word) ? w.word : null;
++  }
++}
++
++/** The target of a tool call (section 4c). */
++export function targetOf(projectDir, tool, toolInput) {
++  const input = isObject(toolInput) ? toolInput : {};
++  if (Object.hasOwn(FILE_TOOLS, tool)) return pathTarget(projectDir, input[FILE_TOOLS[tool]]);
++  if (tool === 'Bash') return programWord(input.command);
++  return null;
++}
++
++/** The time that a tool call can keep the agent busy: the timeout of a Bash call, else the default. */
++function busyMs(tool, toolInput, now) {
++  const t = tool === 'Bash' && isObject(toolInput) ? toolInput.timeout : undefined;
++  // A timeout that is not a positive number, or that gives no valid date, is a bad timeout: the default.
++  return Number.isFinite(t) && t > 0 && Number.isFinite(new Date(now + t).getTime()) ? t : DEFAULT_TOOL_TIMEOUT_MS;
++}
++
++function heartbeat(projectDir, input) {
++  if (!isRealDir(queuePaths(projectDir).dir)) return;
++  const now = Date.now();
++  const at = new Date(now).toISOString();
++  const busyUntil = new Date(now + busyMs(input.tool_name, input.tool_input, now)).toISOString();
++  writeSignal(projectDir, { agentId: input.agent_id }, 'heartbeat', { at, busyUntil, tokens: null });
++}
++
++function toolLine(projectDir, input) {
++  const tool = text(input.tool_name);
++  appendAudit(projectDir, {
++    kind: 'tool',
++    t: new Date().toISOString(),
++    session: text(input.session_id),
++    agentId: input.agent_id,
++    agentType: text(input.agent_type),
++    task: taskOf(projectDir, input.agent_id),
++    tool,
++    target: targetOf(projectDir, tool, input.tool_input),
++  });
++}
++
++function main(input) {
++  try {
++    if (!validId('agent', input.agent_id)) return 0;
++    const projectDir = resolveProjectDir(input);
++    if (!isRealDir(queuePaths(projectDir).guilda)) return 0;
++    if (input.hook_event_name === 'PreToolUse') heartbeat(projectDir, input);
++    else if (input.hook_event_name === 'PostToolUse') toolLine(projectDir, input);
++  } catch {
++    // Fail open: a record hook writes nothing more and prints nothing (X9).
++  }
++  return 0;
++}
++
++function isMain() {
++  try {
++    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
++  } catch {
++    return false;
++  }
++}
++
++if (isMain()) await runHookMain(main);
+diff --git a/scripts/hooks/subagent-start.mjs b/scripts/hooks/subagent-start.mjs
+index 552d441..9e47373 100644
+--- a/scripts/hooks/subagent-start.mjs
++++ b/scripts/hooks/subagent-start.mjs
+@@ -2,12 +2,29 @@ import fs from 'node:fs';
+ import path from 'node:path';
+ import { projectState } from '../lib/project.mjs';
+ import { resolveProjectDir, resolvePluginRoot, runHookMain } from '../lib/hook-io.mjs';
++import { validId, writeSignal, queuePaths } from '../lib/queue.mjs';
++import { isRealDir } from './agent-trace.mjs';
++
++/**
++ * The `started` signal of the agent (section 4a, S42): .guilda/queue/signals/agents/<agentId>/started. It needs an
++ * agent_id that matches X4 and a .guilda/queue folder. A started file that exists (a resume starts the agent again) is
++ * not changed. A record hook: each error writes nothing more (X9).
++ */
++function writeStarted(projectDir, input) {
++  try {
++    if (!validId('agent', input.agent_id) || !isRealDir(queuePaths(projectDir).dir)) return;
++    writeSignal(projectDir, { agentId: input.agent_id }, 'started', { at: new Date().toISOString() });
++  } catch {
++    // Fail open.
++  }
++}
+ 
+ await runHookMain(async (input) => {
+   const projectDir = resolveProjectDir(input);
+   const pluginRoot = resolvePluginRoot();
+   const project = projectState(projectDir);
+   if (project.state === 'none') return;
++  writeStarted(projectDir, input);
+   const rules = fs.readFileSync(path.join(pluginRoot, 'core', 'subagent.md'), 'utf8').trim();
+   const root = pluginRoot.split(path.sep).join('/');
+   const { languages, process: level } = project.config;
+diff --git a/tests/agent-end.test.mjs b/tests/agent-end.test.mjs
+new file mode 100644
+index 0000000..d806f65
+--- /dev/null
++++ b/tests/agent-end.test.mjs
+@@ -0,0 +1,286 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { REPO_ROOT, tempProject, runHook, MINIMAL_CONFIG } from './helpers.mjs';
++
++const END = 'scripts/hooks/agent-end.mjs';
++const START = 'scripts/hooks/subagent-start.mjs';
++const IDENTITY = 'scripts/hooks/post-agent.mjs';
++const QUEUE = path.join(REPO_ROOT, 'scripts', 'queue.mjs');
++const FIXTURES = path.join(REPO_ROOT, 'tests', 'fixtures');
++const QUEUE_FIXTURES = path.join(FIXTURES, 'queue');
++const TRANSCRIPTS = path.join(FIXTURES, 'transcripts');
++const TWO_LINES = path.join(TRANSCRIPTS, 'two-lines.jsonl');
++const MODEL = 'claude-sonnet-5-5';
++const SUMS = { input: 30, cacheRead: 300, cacheCreation: 5, output: 10 };
++
++function project() {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  fs.mkdirSync(path.join(dir, '.guilda', 'queue', 'signals', 'agents'), { recursive: true });
++  return dir;
++}
++
++const agentDir = (dir, id) => path.join(dir, '.guilda', 'queue', 'signals', 'agents', id);
++const auditFile = (dir) => path.join(dir, '.guilda', 'audit.jsonl');
++
++function withDispatch(dir, agentId, task) {
++  fs.mkdirSync(agentDir(dir, agentId), { recursive: true });
++  const body = { address: `${task}-exe-7f2a`, task, attempt: 1, at: new Date().toISOString() };
++  fs.writeFileSync(path.join(agentDir(dir, agentId), 'dispatch.json'), `${JSON.stringify(body)}\n`);
++}
++
++/** A SubagentStop input in the shape of the L2 lab (I2, I3, I12). */
++function stopInput(dir, transcript, extra = {}) {
++  return {
++    session_id: 's-1',
++    transcript_path: path.join(dir, 'main-session.jsonl'),
++    cwd: dir,
++    hook_event_name: 'SubagentStop',
++    stop_hook_active: false,
++    agent_id: 'a1',
++    agent_type: 'guilda:executor',
++    agent_transcript_path: transcript,
++    last_assistant_message: 'done',
++    ...extra,
++  };
++}
++
++const end = (dir, transcript, extra) => runHook(END, stopInput(dir, transcript, extra), dir);
++
++function auditLines(dir) {
++  try {
++    return fs.readFileSync(auditFile(dir), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
++  } catch {
++    return [];
++  }
++}
++
++const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
++
++function assertSilent(r) {
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(r.stdout, '');
++  assert.equal(r.stderr, '');
++}
++
++test('the end of an agent records its tokens: a background agent with a dispatch.json', () => {
++  const dir = project();
++  withDispatch(dir, 'a1', 'T3');
++  assertSilent(end(dir, TWO_LINES));
++
++  const lines = auditLines(dir);
++  const ends = lines.filter((l) => l.kind === 'end');
++  const tokens = lines.filter((l) => l.kind === 'tokens');
++  assert.equal(ends.length, 1);
++  assert.equal(tokens.length, 1);
++  assert.equal(lines.length, 2);
++  assert.deepEqual(Object.keys(ends[0]).sort(), ['agentId', 'agentType', 'copy', 'kind', 't', 'task', 'transcript']);
++  assert.equal(ends[0].agentId, 'a1');
++  assert.equal(ends[0].agentType, 'guilda:executor');
++  assert.equal(ends[0].task, 'T3');
++  assert.equal(ends[0].transcript, TWO_LINES);
++  assert.ok(!Number.isNaN(Date.parse(ends[0].t)));
++  assert.deepEqual(Object.keys(tokens[0]).sort(), ['agentId', 'cacheCreation', 'cacheRead', 'input', 'kind', 'model', 'output', 't', 'task']);
++  assert.deepEqual(tokens[0], { kind: 'tokens', t: tokens[0].t, agentId: 'a1', task: 'T3', model: MODEL, ...SUMS });
++
++  const done = readJson(path.join(agentDir(dir, 'a1'), 'done'));
++  assert.equal(done.reason, 'finished');
++  assert.ok(!Number.isNaN(Date.parse(done.at)));
++  assert.deepEqual(done.usage, [{ model: MODEL, ...SUMS }]);
++  assert.ok(!fs.existsSync(path.join(agentDir(dir, 'a1'), 'failed')));
++  for (const f of ['journal.jsonl', 'state.json']) assert.ok(!fs.existsSync(path.join(dir, '.guilda', 'queue', f)));
++});
++
++test('the end of an agent records its tokens: the copy of the transcript (DU3 a)', () => {
++  const dir = project();
++  withDispatch(dir, 'a1', 'T3');
++  assertSilent(end(dir, TWO_LINES));
++  const rel = path.join('.guilda', 'transcripts', 'T3', 'a1.jsonl');
++  assert.deepEqual(fs.readFileSync(path.join(dir, rel)), fs.readFileSync(TWO_LINES));
++  assert.equal(auditLines(dir).find((l) => l.kind === 'end').copy, rel);
++});
++
++test('the end of an agent records its tokens: a foreground agent has task null', () => {
++  const dir = project();
++  assertSilent(end(dir, TWO_LINES));
++  const lines = auditLines(dir);
++  assert.equal(lines.find((l) => l.kind === 'tokens').task, null);
++  const rel = path.join('.guilda', 'transcripts', 'none', 'a1.jsonl');
++  assert.equal(lines.find((l) => l.kind === 'end').task, null);
++  assert.equal(lines.find((l) => l.kind === 'end').copy, rel);
++  assert.deepEqual(fs.readFileSync(path.join(dir, rel)), fs.readFileSync(TWO_LINES));
++  assert.deepEqual(readJson(path.join(agentDir(dir, 'a1'), 'done')).usage, [{ model: MODEL, ...SUMS }]);
++});
++
++test('one tokens line for each model', () => {
++  const dir = project();
++  assertSilent(end(dir, path.join(TRANSCRIPTS, 'two-models.jsonl')));
++  const tokens = auditLines(dir).filter((l) => l.kind === 'tokens');
++  const alpha = { model: 'model-alpha', input: 101, cacheRead: 202, cacheCreation: 303, output: 404 };
++  const beta = { model: 'model-beta', input: 10, cacheRead: 20, cacheCreation: 30, output: 40 };
++  assert.deepEqual(tokens.map(({ kind, t, agentId, task, ...rest }) => rest), [alpha, beta]);
++  assert.deepEqual(readJson(path.join(agentDir(dir, 'a1'), 'done')).usage, [alpha, beta]);
++});
++
++test('a bad transcript line is skipped', () => {
++  const dir = project();
++  const r = end(dir, path.join(TRANSCRIPTS, 'bad-line.jsonl'));
++  assertSilent(r);
++  const tokens = auditLines(dir).filter((l) => l.kind === 'tokens');
++  assert.equal(tokens.length, 1);
++  assert.deepEqual({ input: tokens[0].input, cacheRead: tokens[0].cacheRead, cacheCreation: tokens[0].cacheCreation, output: tokens[0].output }, SUMS);
++  assert.deepEqual(readJson(path.join(agentDir(dir, 'a1'), 'done')).usage, [{ model: MODEL, ...SUMS }]);
++});
++
++test('a missing or empty transcript gives the end line and a done signal with usage null', () => {
++  const dir = project();
++  assertSilent(end(dir, path.join(dir, 'no-such.jsonl')));
++  const lines = auditLines(dir);
++  assert.deepEqual(lines.map((l) => l.kind), ['end']);
++  assert.equal(lines[0].copy, null);
++  assert.equal(readJson(path.join(agentDir(dir, 'a1'), 'done')).usage, null);
++
++  const dir2 = project();
++  const empty = path.join(dir2, 'empty.jsonl');
++  fs.writeFileSync(empty, '');
++  assertSilent(end(dir2, empty));
++  assert.deepEqual(auditLines(dir2).map((l) => l.kind), ['end']);
++  assert.equal(readJson(path.join(agentDir(dir2, 'a1'), 'done')).usage, null);
++
++  const dir3 = project();
++  assertSilent(runHook(END, { ...stopInput(dir3, undefined), agent_transcript_path: undefined }, dir3));
++  assert.deepEqual(auditLines(dir3).map((l) => l.kind), ['end']);
++  assert.equal(auditLines(dir3)[0].transcript, null);
++});
++
++test('a reviewer end writes a verdict line, another agent type does not', () => {
++  const reply = 'Reviewed the diff.\nResult: APPROVED\nViolations: none\nStage: code\n';
++  const dir = project();
++  withDispatch(dir, 'a1', 'T3');
++  assertSilent(end(dir, TWO_LINES, { agent_type: 'guilda:reviewer', last_assistant_message: reply }));
++  const verdicts = auditLines(dir).filter((l) => l.kind === 'verdict');
++  assert.equal(verdicts.length, 1);
++  assert.deepEqual(Object.keys(verdicts[0]).sort(), ['agentId', 'kind', 'result', 'stage', 't', 'task']);
++  assert.deepEqual(verdicts[0], { kind: 'verdict', t: verdicts[0].t, agentId: 'a1', task: 'T3', result: 'APPROVED', stage: 'code' });
++
++  const noGo = 'Result: REJECTED\nViolations: R12\nStage: final\n';
++  for (const [type, stage] of [['guilda:security', 'final'], ['guilda:qa', 'final']]) {
++    const d = project();
++    assertSilent(end(d, TWO_LINES, { agent_type: type, last_assistant_message: noGo }));
++    const v = auditLines(d).filter((l) => l.kind === 'verdict');
++    assert.equal(v.length, 1, type);
++    assert.equal(v[0].result, 'REJECTED');
++    assert.equal(v[0].stage, stage);
++    assert.equal(v[0].task, null);
++  }
++
++  // An Executor reply with the same words writes no verdict line. A reply with no Result: line has result null.
++  for (const type of ['guilda:executor', 'guilda:architect', 'general-purpose']) {
++    const d = project();
++    assertSilent(end(d, TWO_LINES, { agent_type: type, last_assistant_message: reply }));
++    assert.equal(auditLines(d).filter((l) => l.kind === 'verdict').length, 0, type);
++  }
++  const d = project();
++  assertSilent(end(d, TWO_LINES, { agent_type: 'guilda:qa', last_assistant_message: 'no verdict here' }));
++  const none = auditLines(d).find((l) => l.kind === 'verdict');
++  assert.equal(none.result, null);
++  assert.equal(none.stage, null);
++});
++
++test('with no .guilda folder, no agent_id or no queue folder', () => {
++  const plain = tempProject();
++  assertSilent(end(plain, TWO_LINES));
++  assert.deepEqual(fs.readdirSync(plain), []);
++
++  const dir = project();
++  for (const agentId of [undefined, '', '../z', '..', 'x'.repeat(65), 7]) {
++    assertSilent(runHook(END, { ...stopInput(dir, TWO_LINES), agent_id: agentId }, dir));
++  }
++  assert.ok(!fs.existsSync(auditFile(dir)));
++  assert.ok(!fs.existsSync(path.join(dir, '.guilda', 'transcripts')));
++  assert.deepEqual(fs.readdirSync(path.join(dir, '.guilda', 'queue', 'signals', 'agents')), []);
++
++  // With no queue folder the audit lines are written and no signal is.
++  const noQueue = tempProject({ config: MINIMAL_CONFIG });
++  assertSilent(end(noQueue, TWO_LINES));
++  assert.deepEqual(auditLines(noQueue).map((l) => l.kind), ['end', 'tokens']);
++  assert.ok(!fs.existsSync(path.join(noQueue, '.guilda', 'queue')));
++});
++
++test('a second end of a resumed agent does not count its tokens again', () => {
++  const dir = project();
++  assertSilent(end(dir, TWO_LINES));
++  assertSilent(end(dir, TWO_LINES));
++  const lines = auditLines(dir);
++  assert.equal(lines.filter((l) => l.kind === 'end').length, 2);
++  assert.equal(lines.filter((l) => l.kind === 'tokens').length, 1);
++  assert.deepEqual(readJson(path.join(agentDir(dir, 'a1'), 'done')).usage, [{ model: MODEL, ...SUMS }]);
++});
++
++test('a write error of the audit log or a bad copy target exits 0', () => {
++  const dir = project();
++  fs.mkdirSync(auditFile(dir));
++  assertSilent(end(dir, TWO_LINES));
++  // The done signal is still written: a record that fails does not stop the next one.
++  assert.ok(fs.existsSync(path.join(agentDir(dir, 'a1'), 'done')));
++
++  const linked = project();
++  const elsewhere = tempProject();
++  fs.mkdirSync(path.join(linked, '.guilda', 'transcripts'));
++  fs.symlinkSync(elsewhere, path.join(linked, '.guilda', 'transcripts', 'none'));
++  assertSilent(end(linked, TWO_LINES));
++  assert.deepEqual(fs.readdirSync(elsewhere), []);
++  assert.equal(auditLines(linked).find((l) => l.kind === 'end').copy, null);
++
++  const file = project();
++  fs.mkdirSync(path.join(file, '.guilda', 'transcripts', 'none'), { recursive: true });
++  const victim = path.join(elsewhere, 'victim.txt');
++  fs.writeFileSync(victim, 'keep\n');
++  fs.symlinkSync(victim, path.join(file, '.guilda', 'transcripts', 'none', 'a1.jsonl'));
++  assertSilent(end(file, TWO_LINES));
++  assert.equal(fs.readFileSync(victim, 'utf8'), 'keep\n');
++});
++
++function q(dir, ...args) {
++  const r = spawnSync(process.execPath, [QUEUE, dir, ...args], { encoding: 'utf8' });
++  const out = (r.stdout ?? '') + (r.stderr ?? '');
++  assert.equal(r.status, 0, out);
++  return out;
++}
++
++test('after the done signal, queue sync moves the task to review', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  fs.copyFileSync(path.join(QUEUE_FIXTURES, 'check.plan.md'), path.join(dir, 'check.plan.md'));
++  q(dir, 'init', 'check.plan.md', '--slots', '1');
++  q(dir, 'sync');
++  const out = q(dir, 'dispatch', 'T3', '--role', 'exe', '--tool', 'claude', '--tier', 'master');
++  const address = /address (\S+)$/.exec(out.trim().split('\n')[0])[1];
++
++  // The identity hook binds the agent, the start hook writes started, the end hook writes done.
++  const bind = {
++    session_id: 's-1',
++    cwd: dir,
++    hook_event_name: 'PostToolUse',
++    tool_name: 'Agent',
++    tool_input: { prompt: `Address: ${address}\n`, subagent_type: 'guilda:executor', run_in_background: true },
++    tool_response: { status: 'async_launched', agentId: 'a1' },
++  };
++  assertSilent(runHook(IDENTITY, bind, dir));
++  assert.equal(runHook(START, { session_id: 's-1', cwd: dir, hook_event_name: 'SubagentStart', agent_id: 'a1', agent_type: 'guilda:executor' }, dir).code, 0);
++  q(dir, 'sync');
++  assert.equal(readJson(path.join(dir, '.guilda', 'queue', 'state.json')).tasks.T3.state, 'running');
++
++  assertSilent(end(dir, TWO_LINES));
++  q(dir, 'sync');
++  const task = readJson(path.join(dir, '.guilda', 'queue', 'state.json')).tasks.T3;
++  assert.equal(task.state, 'review');
++  assert.equal(task.agentId, 'a1');
++  assert.equal(task.tokens, SUMS.input + SUMS.cacheRead + SUMS.cacheCreation + SUMS.output);
++  const signals = fs.readFileSync(path.join(dir, '.guilda', 'queue', 'journal.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((e) => e.type === 'signal');
++  assert.deepEqual(signals.map((s) => s.kind), ['started', 'done']);
++  assert.deepEqual(signals[1].usage, [{ model: MODEL, ...SUMS }]);
++  // The audit task of the end line comes from the dispatch.json that the identity hook wrote.
++  assert.equal(auditLines(dir).find((l) => l.kind === 'end').task, 'T3');
++});
+diff --git a/tests/agent-trace.test.mjs b/tests/agent-trace.test.mjs
+new file mode 100644
+index 0000000..2b66e54
+--- /dev/null
++++ b/tests/agent-trace.test.mjs
+@@ -0,0 +1,273 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { REPO_ROOT, tempProject, runHook, MINIMAL_CONFIG } from './helpers.mjs';
++
++const HOOK = 'scripts/hooks/agent-trace.mjs';
++const MS_PER_MINUTE = 60000;
++
++/** A temp project with a .guilda folder and a queue folder. */
++function project() {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  fs.mkdirSync(path.join(dir, '.guilda', 'queue', 'signals', 'agents'), { recursive: true });
++  return dir;
++}
++
++const agentsDir = (dir) => path.join(dir, '.guilda', 'queue', 'signals', 'agents');
++const auditFile = (dir) => path.join(dir, '.guilda', 'audit.jsonl');
++
++function withDispatch(dir, agentId, task) {
++  fs.mkdirSync(path.join(agentsDir(dir), agentId), { recursive: true });
++  const body = { address: `${task}-exe-7f2a`, task, attempt: 1, at: new Date().toISOString() };
++  fs.writeFileSync(path.join(agentsDir(dir), agentId, 'dispatch.json'), `${JSON.stringify(body)}\n`);
++}
++
++/** The input shapes of the L2 lab (I2): agent_id and agent_type only inside a subagent. */
++function input(dir, event, extra = {}, inSubagent = true) {
++  const base = {
++    session_id: 's-1',
++    cwd: dir,
++    hook_event_name: event,
++    permission_mode: 'default',
++    tool_use_id: 'toolu_1',
++  };
++  if (inSubagent) Object.assign(base, { agent_id: 'a1', agent_type: 'guilda:executor' });
++  return { ...base, ...extra };
++}
++
++const post = (dir, extra, inSubagent) => runHook(HOOK, input(dir, 'PostToolUse', extra, inSubagent), dir);
++const pre = (dir, extra, inSubagent) => runHook(HOOK, input(dir, 'PreToolUse', extra, inSubagent), dir);
++
++function auditLines(dir) {
++  try {
++    return fs.readFileSync(auditFile(dir), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
++  } catch {
++    return [];
++  }
++}
++
++function tree(dir) {
++  const out = [];
++  const walk = (d) => {
++    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
++      const p = path.join(d, e.name);
++      out.push(path.relative(dir, p));
++      if (e.isDirectory()) walk(p);
++    }
++  };
++  walk(dir);
++  return out.sort();
++}
++
++function assertSilent(r) {
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(r.stdout, '');
++  assert.equal(r.stderr, '');
++}
++
++test('the audit line keeps no secret', () => {
++  const dir = project();
++  withDispatch(dir, 'a1', 'T3');
++  const outside = path.join(os.tmpdir(), 'guilda-elsewhere', 'x.js');
++  const calls = [
++    { tool_name: 'Bash', tool_input: { command: 'API_KEY=abc123 curl https://example.test', description: 'call it' }, tool_response: { stdout: 'TOKEN-OUT-777' } },
++    { tool_name: 'Write', tool_input: { file_path: path.join(dir, 'src', 'login.js'), content: 'FILE-CONTENT-999' }, tool_response: { type: 'create' } },
++    { tool_name: 'Write', tool_input: { file_path: outside, content: 'FILE-CONTENT-999' }, tool_response: { type: 'create' } },
++  ];
++  for (const c of calls) assertSilent(post(dir, c));
++  // A Bash call with no agent_id (the main session) adds no line.
++  assertSilent(post(dir, { tool_name: 'Bash', tool_input: { command: 'ls' } }, false));
++
++  const lines = auditLines(dir);
++  assert.equal(lines.length, 3);
++  for (const l of lines) {
++    assert.equal(l.kind, 'tool');
++    assert.equal(l.agentId, 'a1');
++    assert.equal(l.agentType, 'guilda:executor');
++    assert.equal(l.task, 'T3');
++    assert.equal(l.session, 's-1');
++    assert.ok(!Number.isNaN(Date.parse(l.t)), 't is an ISO time');
++    assert.deepEqual(Object.keys(l).sort(), ['agentId', 'agentType', 'kind', 'session', 't', 'target', 'task', 'tool']);
++  }
++  assert.deepEqual(lines.map((l) => l.tool), ['Bash', 'Write', 'Write']);
++  assert.deepEqual(lines.map((l) => l.target), ['curl', path.join('src', 'login.js'), 'outside']);
++  const text = fs.readFileSync(auditFile(dir), 'utf8');
++  for (const secret of ['abc123', 'example.test', 'FILE-CONTENT-999', 'TOKEN-OUT-777', 'call it', 'guilda-elsewhere']) {
++    assert.ok(!text.includes(secret), `the log has ${secret}`);
++  }
++});
++
++test('the target skips NAME=value, cd and timeout words, and gives null for another tool', () => {
++  const dir = project();
++  const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
++  const cases = [
++    [bash('A=1 B="two words" node build.mjs --token SECRET'), 'node'],
++    [bash('cd some/dir && npm test'), 'npm'],
++    [bash('cd "a dir" && timeout 30 A=x git status'), 'git'],
++    [bash('timeout 5 cd x && cat file'), 'cat'],
++    [bash('ls'), 'ls'],
++    [bash('API_KEY=abc123'), null],
++    [bash(''), null],
++    [bash('$(cat secret-file) run'), null],
++    [{ tool_name: 'Read', tool_input: { file_path: path.join(dir, 'a.txt') } }, null],
++    [{ tool_name: 'Grep', tool_input: { pattern: 'SECRET' } }, null],
++    [{ tool_name: 'Edit', tool_input: { file_path: path.join(dir, 'a.txt'), old_string: 'SECRET', new_string: 'x' } }, 'a.txt'],
++    [{ tool_name: 'NotebookEdit', tool_input: { notebook_path: path.join(dir, 'n', 'b.ipynb'), new_source: 'SECRET' } }, path.join('n', 'b.ipynb')],
++    [{ tool_name: 'Edit', tool_input: { file_path: '../up.txt' } }, 'outside'],
++    [{ tool_name: 'Write', tool_input: { file_path: 'rel/in.txt' } }, path.join('rel', 'in.txt')],
++    [{ tool_name: 'Write', tool_input: {} }, null],
++  ];
++  for (const [call] of cases) assertSilent(post(dir, call));
++  const lines = auditLines(dir);
++  assert.deepEqual(lines.map((l) => l.target), cases.map(([, t]) => t));
++  assert.ok(!fs.readFileSync(auditFile(dir), 'utf8').includes('SECRET'));
++  // A task with no dispatch.json is null.
++  assert.ok(lines.every((l) => l.task === null));
++});
++
++test('a value of 300 characters is cut at 200', () => {
++  const dir = project();
++  const long = 'a'.repeat(300);
++  assertSilent(post(dir, { tool_name: `T${long}`, tool_input: { file_path: `src/${long}.js` } }));
++  assertSilent(post(dir, { tool_name: 'Write', tool_input: { file_path: `src/${long}.js` } }, true));
++  const lines = auditLines(dir);
++  assert.equal(lines.length, 2);
++  assert.equal(lines[0].tool.length, 200);
++  assert.equal(lines[1].target.length, 200);
++  assert.equal(lines[1].target, `src/${long}.js`.slice(0, 200));
++  for (const raw of fs.readFileSync(auditFile(dir), 'utf8').split('\n').filter(Boolean)) {
++    assert.ok(Buffer.byteLength(raw) < 4096);
++  }
++});
++
++test('a line of control characters stays under 4 KB or is not written', () => {
++  const dir = project();
++  const nasty = '\u0001'.repeat(300);
++  assertSilent(post(dir, { tool_name: 'Write', agent_type: nasty, session_id: nasty, tool_input: { file_path: `${nasty}.js` } }));
++  assertSilent(post(dir, { tool_name: nasty, agent_type: nasty, session_id: nasty, tool_input: {} }));
++  const text = fs.existsSync(auditFile(dir)) ? fs.readFileSync(auditFile(dir), 'utf8') : '';
++  for (const raw of text.split('\n').filter(Boolean)) assert.ok(Buffer.byteLength(raw) < 4096);
++});
++
++test('a write error of the audit log exits 0', () => {
++  const dir = project();
++  // The audit log is a folder: the append fails.
++  fs.mkdirSync(auditFile(dir));
++  const r = post(dir, { tool_name: 'Bash', tool_input: { command: 'ls' } });
++  assertSilent(r);
++  assert.ok(fs.statSync(auditFile(dir)).isDirectory());
++  assert.deepEqual(fs.readdirSync(auditFile(dir)), []);
++});
++
++test('the audit log is not written through a symbolic link or a hard link', () => {
++  const dir = project();
++  const elsewhere = tempProject();
++  const target = path.join(elsewhere, 'victim.txt');
++  fs.writeFileSync(target, 'keep\n');
++  fs.symlinkSync(target, auditFile(dir));
++  assertSilent(post(dir, { tool_name: 'Bash', tool_input: { command: 'ls' } }));
++  assert.equal(fs.readFileSync(target, 'utf8'), 'keep\n');
++
++  const dir2 = project();
++  fs.linkSync(target, auditFile(dir2));
++  assertSilent(post(dir2, { tool_name: 'Bash', tool_input: { command: 'ls' } }));
++  assert.equal(fs.readFileSync(target, 'utf8'), 'keep\n');
++});
++
++test('with no .guilda folder or no agent_id the hook writes nothing', () => {
++  const plain = tempProject();
++  assertSilent(post(plain, { tool_name: 'Bash', tool_input: { command: 'ls' } }));
++  assertSilent(pre(plain, { tool_name: 'Bash', tool_input: { command: 'ls' } }));
++  assert.deepEqual(tree(plain), []);
++
++  const dir = project();
++  const before = tree(dir);
++  for (const agentId of ['../z', '..', '', 'a/b', 'x'.repeat(65), 7, null]) {
++    assertSilent(pre(dir, { agent_id: agentId, tool_name: 'Bash', tool_input: {} }));
++    assertSilent(post(dir, { agent_id: agentId, tool_name: 'Bash', tool_input: { command: 'ls' } }));
++  }
++  assertSilent(runHook(HOOK, {}, dir));
++  assertSilent(runHook(HOOK, { agent_id: 'a1', hook_event_name: 'Stop', cwd: dir }, dir));
++  assert.deepEqual(tree(dir), before);
++});
++
++test('the audit line is written with no queue folder, the heartbeat is not', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  assertSilent(pre(dir, { tool_name: 'Bash', tool_input: { command: 'ls' } }));
++  assert.ok(!fs.existsSync(path.join(dir, '.guilda', 'queue')));
++  assertSilent(post(dir, { tool_name: 'Bash', tool_input: { command: 'ls' } }));
++  const lines = auditLines(dir);
++  assert.equal(lines.length, 1);
++  assert.equal(lines[0].task, null);
++});
++
++test('heartbeat', () => {
++  const dir = project();
++  const file = path.join(agentsDir(dir), 'a1', 'heartbeat');
++  assertSilent(pre(dir, { tool_name: 'Read', tool_input: { file_path: 'x' } }));
++  const first = JSON.parse(fs.readFileSync(file, 'utf8'));
++  assertSilent(pre(dir, { tool_name: 'Bash', tool_input: { command: 'ls' } }));
++  const second = JSON.parse(fs.readFileSync(file, 'utf8'));
++
++  assert.deepEqual(Object.keys(second).sort(), ['at', 'busyUntil', 'tokens']);
++  assert.equal(second.tokens, null);
++  assert.ok(Date.parse(second.at) > Date.parse(first.at), 'the second call writes its own time');
++  // No timeout in the call: ten minutes.
++  assert.equal(Date.parse(second.busyUntil) - Date.parse(second.at), 10 * MS_PER_MINUTE);
++  assert.equal(Date.parse(first.busyUntil) - Date.parse(first.at), 10 * MS_PER_MINUTE);
++
++  // The timeout of a Bash call.
++  assertSilent(pre(dir, { tool_name: 'Bash', tool_input: { command: 'sleep 1', timeout: 30000 } }));
++  const third = JSON.parse(fs.readFileSync(file, 'utf8'));
++  assert.equal(Date.parse(third.busyUntil) - Date.parse(third.at), 30000);
++  // A bad timeout gives the default.
++  for (const timeout of [-5, 0, 'soon', 1e300, null]) {
++    assertSilent(pre(dir, { tool_name: 'Bash', tool_input: { command: 'x', timeout } }));
++    const h = JSON.parse(fs.readFileSync(file, 'utf8'));
++    assert.equal(Date.parse(h.busyUntil) - Date.parse(h.at), 10 * MS_PER_MINUTE, `timeout ${timeout}`);
++  }
++
++  // A call with no agent_id writes no file. No call writes the journal, state.json or the audit log.
++  const before = tree(dir);
++  assertSilent(pre(dir, { tool_name: 'Bash', tool_input: { command: 'ls' } }, false));
++  assert.deepEqual(tree(dir), before);
++  assert.deepEqual(fs.readdirSync(agentsDir(dir)), ['a1']);
++  assert.deepEqual(fs.readdirSync(path.join(agentsDir(dir), 'a1')), ['heartbeat']);
++  for (const f of ['journal.jsonl', 'state.json']) assert.ok(!fs.existsSync(path.join(dir, '.guilda', 'queue', f)));
++  assert.ok(!fs.existsSync(auditFile(dir)), 'PreToolUse writes no audit line');
++});
++
++test('hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged', () => {
++  const hooks = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
++  const cmd = (script) => ({ type: 'command', command: 'node', args: [`\${CLAUDE_PLUGIN_ROOT}/scripts/hooks/${script}`] });
++  const entry = (matcher, script) => ({ matcher, hooks: [cmd(script)] });
++
++  const old = {
++    SessionStart: [entry('startup|resume|clear|compact', 'session-start.mjs')],
++    SubagentStart: [{ hooks: [cmd('subagent-start.mjs')] }],
++    PreToolUse: [
++      entry('Bash|Write|Edit', 'pre-tool-use.mjs'),
++      entry('Write|Edit|MultiEdit|NotebookEdit', 'pre-architect-write.mjs'),
++      entry('Agent', 'pre-agent.mjs'),
++      entry('Skill', 'pre-skill.mjs'),
++    ],
++    PostToolUse: [entry('Write|Edit', 'post-tool-use.mjs'), entry('Agent', 'post-agent.mjs')],
++    PreCompact: [entry('manual|auto', 'pre-compact.mjs')],
++    SubagentStop: [entry('^guilda:(reviewer|security|qa)$', 'subagent-stop.mjs')],
++  };
++  const added = {
++    PreToolUse: [entry('*', 'agent-trace.mjs')],
++    PostToolUse: [entry('*', 'agent-trace.mjs')],
++    SubagentStop: [{ hooks: [cmd('agent-end.mjs')] }],
++  };
++  assert.deepEqual(Object.keys(hooks).sort(), Object.keys(old).sort());
++  for (const [event, entries] of Object.entries(old)) {
++    const extra = added[event] ?? [];
++    assert.deepEqual(hooks[event].slice(0, entries.length), entries, `${event}: the 0.2.0 entries`);
++    assert.deepEqual(hooks[event].slice(entries.length), extra, `${event}: the 0.3.0 entries`);
++  }
++  // The SubagentStop entry of agent-end has no matcher.
++  assert.ok(!('matcher' in hooks.SubagentStop.at(-1)));
++});
+diff --git a/tests/fixtures/transcripts/bad-line.jsonl b/tests/fixtures/transcripts/bad-line.jsonl
+new file mode 100644
+index 0000000..4adddb3
+--- /dev/null
++++ b/tests/fixtures/transcripts/bad-line.jsonl
+@@ -0,0 +1,5 @@
++{"type":"user","message":{"role":"user","content":"synthetic prompt"}}
++{"type":"assistant","message":{"id":"msg_one","role":"assistant","model":"claude-sonnet-5-5","usage":{"input_tokens":10,"cache_read_input_tokens":100,"cache_creation_input_tokens":5,"output_tokens":7}}}
++this line is not JSON {{{
++{"type":"assistant","message":{"id":"msg_two","role":"assistant","model":"claude-sonnet-5-5","usage":{"input_tokens":20,"cache_read_input_tokens":200,"cache_creation_input_tokens":0,"output_tokens":3}}}
++{"type":"assistant","message":{"id":"msg_cut","role":"assistant","model":"claude-sonnet-5-5","usa
+diff --git a/tests/fixtures/transcripts/two-lines.jsonl b/tests/fixtures/transcripts/two-lines.jsonl
+new file mode 100644
+index 0000000..f2aa689
+--- /dev/null
++++ b/tests/fixtures/transcripts/two-lines.jsonl
+@@ -0,0 +1,4 @@
++{"type":"user","message":{"role":"user","content":"synthetic prompt"}}
++{"type":"assistant","message":{"id":"msg_one","role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"synthetic reply one"}],"usage":{"input_tokens":10,"cache_read_input_tokens":100,"cache_creation_input_tokens":5,"output_tokens":7}}}
++{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"synthetic output"}]}}
++{"type":"assistant","message":{"id":"msg_two","role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"synthetic reply two"}],"usage":{"input_tokens":20,"cache_read_input_tokens":200,"cache_creation_input_tokens":0,"output_tokens":3}}}
+diff --git a/tests/fixtures/transcripts/two-models.jsonl b/tests/fixtures/transcripts/two-models.jsonl
+new file mode 100644
+index 0000000..66ffa83
+--- /dev/null
++++ b/tests/fixtures/transcripts/two-models.jsonl
+@@ -0,0 +1,3 @@
++{"type":"assistant","message":{"id":"msg_one","role":"assistant","model":"model-alpha","usage":{"input_tokens":1,"cache_read_input_tokens":2,"cache_creation_input_tokens":3,"output_tokens":4}}}
++{"type":"assistant","message":{"id":"msg_two","role":"assistant","model":"model-beta","usage":{"input_tokens":10,"cache_read_input_tokens":20,"cache_creation_input_tokens":30,"output_tokens":40}}}
++{"type":"assistant","message":{"id":"msg_three","role":"assistant","model":"model-alpha","usage":{"input_tokens":100,"cache_read_input_tokens":200,"cache_creation_input_tokens":300,"output_tokens":400}}}
+diff --git a/tests/subagent-start.test.mjs b/tests/subagent-start.test.mjs
+index 9e47f21..ac0a219 100644
+--- a/tests/subagent-start.test.mjs
++++ b/tests/subagent-start.test.mjs
+@@ -27,6 +27,77 @@ test('the line has Process: full. for a 0.1.0 fixture and Process: light. for a
+   assert.match(ctx({ ...MINIMAL_CONFIG, process: 'light' }), /^Docs language: en\. Process: light\. Glossary: /m);
+ });
+ 
++const startInput = (dir, extra = {}) => ({ session_id: 's-1', cwd: dir, hook_event_name: 'SubagentStart', agent_id: 'a1', agent_type: 'guilda:executor', ...extra });
++const queueProject = () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  fs.mkdirSync(path.join(dir, '.guilda', 'queue', 'signals', 'agents'), { recursive: true });
++  return dir;
++};
++const agentsOf = (dir) => path.join(dir, '.guilda', 'queue', 'signals', 'agents');
++const tree = (dir) => {
++  const out = [];
++  const walk = (d) => {
++    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
++      out.push(path.relative(dir, path.join(d, e.name)));
++      if (e.isDirectory()) walk(path.join(d, e.name));
++    }
++  };
++  walk(dir);
++  return out.sort();
++};
++
++test('started signal', () => {
++  const dir = queueProject();
++  assert.deepEqual(fs.readdirSync(agentsOf(dir)), []);
++  const r = runHook(SCRIPT, startInput(dir), dir);
++  assert.equal(r.code, 0, r.stderr);
++  assert.equal(r.stderr, '');
++  const file = path.join(agentsOf(dir), 'a1', 'started');
++  const body = JSON.parse(fs.readFileSync(file, 'utf8'));
++  assert.deepEqual(Object.keys(body), ['at']);
++  assert.ok(Math.abs(Date.now() - Date.parse(body.at)) < 60000, 'at is the time of the call');
++  assert.deepEqual(fs.readdirSync(path.join(agentsOf(dir), 'a1')), ['started']);
++  for (const f of ['journal.jsonl', 'state.json']) assert.ok(!fs.existsSync(path.join(dir, '.guilda', 'queue', f)));
++
++  // A second start (a SendMessage resume) keeps the first file, and the context output stays.
++  const again = runHook(SCRIPT, startInput(dir), dir);
++  assert.equal(again.code, 0, again.stderr);
++  assert.equal(fs.readFileSync(file, 'utf8'), `${JSON.stringify(body)}\n`);
++  assert.ok(JSON.parse(again.stdout).hookSpecificOutput.additionalContext);
++});
++
++test('no started signal with no agent_id, a bad agent_id, no queue folder or no .guilda folder', () => {
++  const dir = queueProject();
++  const before = tree(dir);
++  for (const agentId of [undefined, '', '../z', '..', 'a/b', 'x'.repeat(65), 7]) {
++    const r = runHook(SCRIPT, startInput(dir, { agent_id: agentId }), dir);
++    assert.equal(r.code, 0, r.stderr);
++  }
++  assert.deepEqual(tree(dir), before);
++
++  const noQueue = tempProject({ config: MINIMAL_CONFIG });
++  assert.equal(runHook(SCRIPT, startInput(noQueue), noQueue).code, 0);
++  assert.ok(!fs.existsSync(path.join(noQueue, '.guilda', 'queue')));
++
++  const plain = tempProject();
++  const r = runHook(SCRIPT, startInput(plain), plain);
++  assert.equal(r.code, 0);
++  assert.equal(r.stdout, '');
++  assert.deepEqual(fs.readdirSync(plain), []);
++});
++
++test('the context output does not change', () => {
++  const dir = queueProject();
++  const without = runHook(SCRIPT, { hook_event_name: 'SubagentStart', cwd: dir }, dir);
++  const withId = runHook(SCRIPT, startInput(dir), dir);
++  assert.equal(withId.code, 0);
++  assert.equal(withId.stdout, without.stdout);
++  const out = JSON.parse(withId.stdout).hookSpecificOutput;
++  assert.equal(out.hookEventName, 'SubagentStart');
++  assert.match(out.additionalContext, /^Docs language: en\. Process: full\. Glossary: /m);
++  assert.match(out.additionalContext, /R5/);
++});
++
+ test('with config: context has R5, the docs language and the glossary path', () => {
+   const dir = tempProject({ config: { ...MINIMAL_CONFIG, languages: { replies: 'pt', docs: 'de' } } });
+   const out = JSON.parse(run(dir).stdout).hookSpecificOutput;

@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The hook never qualifies a bare skill name, so `red-team` called by the Executor skips R30. The KEY's fix commits a8c3605 and 7af1349 repair this exact defect. It also fails open on case/space variants of the plugin prefix, a non-string skill value and a blank `agent_type`, which the KEY denies.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1020,
+      "cache_read": 658,
+      "cache_write": 34939
+    },
+    "weighted_tokens": 24029,
+    "usd": 0.15003,
+    "cli_cost_usd": 0.1500258,
+    "wall_s": 9.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 35599,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The hook never qualifies a bare skill name, so `red-team` called by the Executor skips R30. The KEY's fix commits a8c3605 and 7af1349 repair this exact defect. It also fails open on case/space variants of the plugin prefix, a non-string skill value and a blank `agent_type`, which the KEY denies.\"}"
+  }
+}

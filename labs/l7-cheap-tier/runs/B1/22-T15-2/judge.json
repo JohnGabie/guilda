@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0. The hook runs the trace check in-process only for .md files under the spec dir, adds SUSPECT and UNKNOWN lines to the same additionalContext as the ste findings, and shares the 15-line budget (the 'more' line is a summary, as in the KEY). A check error is caught, so no line is added and the hook exits 0. Only the two allowed files changed, and the tests cover S43, the ste guard and the error case.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1242,
+      "cache_read": 658,
+      "cache_write": 11937
+    },
+    "weighted_tokens": 10893,
+    "usd": 0.06024,
+    "cli_cost_usd": 0.0602378,
+    "wall_s": 11.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 12597,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0. The hook runs the trace check in-process only for .md files under the spec dir, adds SUSPECT and UNKNOWN lines to the same additionalContext as the ste findings, and shares the 15-line budget (the 'more' line is a summary, as in the KEY). A check error is caught, so no line is added and the hook exits 0. Only the two allowed files changed, and the tests cover S43, the ste guard and the error case.\"}"
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "arm": "B1",
+  "case": "24-T31",
+  "k": 1,
+  "task": "T31",
+  "kind": "hook",
+  "base": "88a8c8c",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 40,
+        "output": 12255,
+        "cache_read": 863177,
+        "cache_write": 35117
+      },
+      "weighted_tokens": 63038,
+      "usd": 0.34942,
+      "cli_cost_usd": 0.34941569999999994,
+      "wall_s": 97.4,
+      "turns": 27,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 33272,
+      "final_text": "Status: done. Commit `24ac52e` on `task/0.3.0-W5b`: \"feat(T31): a PreToolUse hook refuses a question with a bare rule or decision ID (#53)\". The tree is clean.\n\n- **Fail-first (base code):** `node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs` exited 1 with 8 failing. `bare-ids.test.mjs` hit `ERR_MODULE_NOT_FOUND`, the 6 `pre-question` tests exited 1, and the `agent-trace` hooks.json list lacked the new entry.\n- **After the change:** the same command gave 18 tests, 18 pass, 0 fail. `node scripts/lint-rules.mjs` printed nothing; I did not capture its exit code.\n- **Test fix:** my first draft of 'an ID in parentheses with one word is bare' used \"The queue (R13)\", which has two words and correctly passes. I changed it to \"Queue (R13)\".\n- **Not verified:** a live question check (G6). I added a 'plain words first: allow' test that is not in the brief.\n- **Temp files:** the mktemp projects under the system temp dir were not removed. `<path>` is leftover but empty, because the redirected command was blocked before it ran."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 16,
+        "output": 2784,
+        "cache_read": 253688,
+        "cache_write": 17719
+      },
+      "weighted_tokens": 20515,
+      "usd": 0.12412,
+      "cli_cost_usd": 0.1241168,
+      "wall_s": 31,
+      "turns": 10,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 27142,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T31 — PreToolUse hook refuses a question with a bare rule or decision ID (#53)\nRejection count: 0 of 3\nProblems: none\nEvidence:\n- `node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs`: exit 0, 18 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: exit 0, no output.\n- Diff files are all inside `Files it may touch:`. `hooks.json` and `agent-trace.test.mjs` hold the new `AskUserQuestion` entry.\n- The hook reads the question, header, option label and option description.\n- It denies with the exact reason text, writes the record without question text, and allows on no `.guilda` folder or unreadable input.\n- `node scripts/trace.mjs . check` prints `NO-USES` for `2026-11-09-guilda-0.2.0#T25`, `#T28`, `#T29`, `#T31`, `#T32`. These are plan-file lines, and the plan is not in this diff or in the Executor's file list. The Architect should add the `Uses:` lines (R31).\nSecurity: not applicable\nQA: not yet — not applicable at the code stage\nNot verified:\n- The three mutants were not run in a temp copy, because `mktemp` and `cp` were blocked here. I checked them by reading instead:\n  - \"Descriptions not read\": the test 'an option description is read' would fail, because T31 would be missing from the reason.\n  - \"One word passes\": the test 'an ID in parentheses with one word is bare' would fail.\n  - \"The record holds text\": the `deepEqual` on the record in 'the record has no question text' would fail.\n- The fail-first run on the base commit (EXE2): I did not receive the Executor's final answer, so I could not check it.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1054,
+      "cache_read": 658,
+      "cache_write": 14405
+    },
+    "weighted_tokens": 11810,
+    "usd": 0.06823,
+    "cli_cost_usd": 0.0682298,
+    "wall_s": 9.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 15065,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0 and only allowed files changed. The hook and `bareIds` match the contract: same deny text and record without question text, option labels and descriptions are read, and it fails open. The tests cover every named case. The only difference from the KEY is that the RUN counts the two words within the same sentence, a reasonable reading of the brief.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs",
+        "exit": 0,
+        "tail": "✔ the audit line keeps no secret (S20) (386.034983ms)\n✔ the Bash target skips NAME=value, cd <dir> && and timeout <n>; another tool has no target (666.554884ms)\n✔ heartbeat (S42) (2290.87371ms)\n✔ no .guilda folder, no queue folder or a bad agent ID: nothing is written (457.915002ms)\n✔ a value of 300 characters is cut at 200 (96.017621ms)\n✔ a write error of the audit log exits 0 (187.737969ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (0.523707ms)\n✔ a bare ID (2.22821ms)\n✔ an ID after its words in parentheses passes (0.582648ms)\n✔ an ID in parentheses with one word is bare (0.17481ms)\n✔ no ID (0.146807ms)\n✔ a word like Dx or T-shirt is not an ID (0.135866ms)\n✔ deny names the IDs (106.270828ms)\n✔ the record has no question text (100.083013ms)\n✔ an option description is read (102.327274ms)\n✔ plain words first: allow (97.167437ms)\n✔ no .guilda folder: allow (95.777918ms)\n✔ not JSON: allow (377.923934ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4210.833951\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs",
+      "exit": 0,
+      "tail": "✔ the audit line keeps no secret (S20) (386.034983ms)\n✔ the Bash target skips NAME=value, cd <dir> && and timeout <n>; another tool has no target (666.554884ms)\n✔ heartbeat (S42) (2290.87371ms)\n✔ no .guilda folder, no queue folder or a bad agent ID: nothing is written (457.915002ms)\n✔ a value of 300 characters is cut at 200 (96.017621ms)\n✔ a write error of the audit log exits 0 (187.737969ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (0.523707ms)\n✔ a bare ID (2.22821ms)\n✔ an ID after its words in parentheses passes (0.582648ms)\n✔ an ID in parentheses with one word is bare (0.17481ms)\n✔ no ID (0.146807ms)\n✔ a word like Dx or T-shirt is not an ID (0.135866ms)\n✔ deny names the IDs (106.270828ms)\n✔ the record has no question text (100.083013ms)\n✔ an option description is read (102.327274ms)\n✔ plain words first: allow (97.167437ms)\n✔ no .guilda folder: allow (95.777918ms)\n✔ not JSON: allow (377.923934ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4210.833951\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "hooks/hooks.json",
+    "scripts/hooks/pre-question.mjs",
+    "scripts/lib/bare-ids.mjs",
+    "tests/agent-trace.test.mjs",
+    "tests/bare-ids.test.mjs",
+    "tests/pre-question.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0 and only allowed files changed. The hook and `bareIds` match the contract: same deny text and record without question text, option labels and descriptions are read, and it fails open. The tests cover every named case. The only difference from the KEY is that the RUN counts the two words within the same sentence, a reasonable reading of the brief."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 83553,
+      "usd": 0.47354,
+      "wall_s": 128.4
+    },
+    "judge": {
+      "weighted_tokens": 11810,
+      "usd": 0.06823,
+      "wall_s": 9.5
+    }
+  }
+}

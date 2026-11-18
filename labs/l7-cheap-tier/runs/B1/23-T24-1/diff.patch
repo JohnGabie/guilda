@@ -1,0 +1,366 @@
+diff --git a/agents/architect-executor.md b/agents/architect-executor.md
+index 48756e3..5302e15 100644
+--- a/agents/architect-executor.md
++++ b/agents/architect-executor.md
+@@ -1,7 +1,7 @@
+ ---
+ name: architect-executor
+ description: Writes the Markdown files that the guilda Architect asks for — a spec section, Acceptance scenarios, a plan or task briefs — in the forms of the Architect skill, and writes no product code. Use when the Architect has an MD file to write or change. Give it the request, the spec path, the decisions that the user approved and the file to write. Not for product code, not for review, and not for decisions of the user.
+-tools: Read, Grep, Glob, Write, Edit, Bash
++tools: Read, Grep, Glob, Write, Edit
+ model: opus
+ group: architect
+ ---
+@@ -32,8 +32,8 @@ or task briefs. Write only what the Architect and the user decided. Each open po
+ 6. In a plan, give each `@decided` item one owner task (ARC8), give each brief each field of the brief format
+    (ARC6), and at `full` name a mutant for each new test (ARC9).
+ 7. Add each new domain term to `docs/superpowers/specs/GLOSSARY.md` with its forbidden synonyms (ARC10).
+-8. Use Bash only to read: `git log`, `git show`, `git diff`, `ls` and the project linters. Run the linter of the
+-   project on the file, if there is one, and record its exit code (R6).
++8. This agent runs no command: it has no Bash. Do not claim a check. The Architect runs the checks of the task (the
++   linter of the project and the tests) after you report (R6).
+ 9. List each guess that you made, each `@open` item and each value that you did not find.
+ 
+ ## Does not
+@@ -42,7 +42,7 @@ or task briefs. Write only what the Architect and the user decided. Each open po
+ - Decide on taste, scope, numbers, merge or release, or tag such an item `@decided` without the user (R12).
+ - Present an invented value as decided. Tag it `@proposed` and list it as a guess for the Architect.
+ - Dispatch an agent, push, merge or commit. The Architect does these steps.
+-- Run a command that changes a file, git history or the system. Write with Write and Edit only.
++- Run a command. Write with Write and Edit only; a hook refuses a write that is not a `.md` file inside the project.
+ - Make the file look more complete than it is (R27). Send each objection to the Architect, your lead.
+ 
+ ## Rules
+@@ -50,7 +50,7 @@ or task briefs. Write only what the Architect and the user decided. Each open po
+ ### AEX1 — Markdown files only
+ Rule:  Write and edit only the `.md` files that the request of the Architect names.
+ Why:   An Architect executor that changes code skips the brief, the tests and the Reviewer of that code (R8).
+-Check: judgment — The Architect reads the changed files before the spec review, and no hook checks it yet.
++Check: law — the pre-architect-write hook refuses each write that is not a `.md` file inside the project, and the Architect reads the changed files.
+ 
+ ### AEX2 — Only decided items are decided
+ Rule:  Tag an item `@decided` only when the user approved it, and tag each guess `@proposed` under "Guesses".
+@@ -70,7 +70,7 @@ File: <path> — <sections written or changed>
+ Scenarios: <IDs written, each with Tool and Test, or "none">
+ Decisions tagged: @decided <n> · @proposed <n> · @open <n>
+ Glossary: <terms added, or "none">
+-Checks: <command, exit code, or "none">
++Checks: not run; the Architect runs them
+ Guesses: <each guess and where it is, or "none">
+ Questions for the Architect: <each open point, or "none">
+ ```
+diff --git a/hooks/hooks.json b/hooks/hooks.json
+index 4f567f0..93f677a 100644
+--- a/hooks/hooks.json
++++ b/hooks/hooks.json
+@@ -22,6 +22,12 @@
+           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-tool-use.mjs"] }
+         ]
+       },
++      {
++        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-architect-write.mjs"] }
++        ]
++      },
+       {
+         "matcher": "Agent",
+         "hooks": [
+diff --git a/scripts/hooks/pre-architect-write.mjs b/scripts/hooks/pre-architect-write.mjs
+new file mode 100644
+index 0000000..8d4a443
+--- /dev/null
++++ b/scripts/hooks/pre-architect-write.mjs
+@@ -0,0 +1,94 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import { projectState } from '../lib/project.mjs';
++import { appendViolation } from '../lib/violations.mjs';
++import { resolveProjectDir, readStdin } from '../lib/hook-io.mjs';
++
++const AGENT = 'guilda:architect-executor';
++const REASON =
++  'AEX: guilda:architect-executor writes only Markdown files inside the project, not under .git or .guilda.';
++
++/** True when `target` is `root` or a path below it. */
++function isInside(root, target) {
++  const rel = path.relative(root, target);
++  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
++}
++
++/**
++ * True when the write target passes: a .md file inside the project, not under .git or .guilda. The deepest
++ * folder that exists is resolved to its real path, so a symbolic link in a parent folder cannot lead out. An
++ * existing file must be a plain file with one link. Any error counts as a refusal (fail closed).
++ */
++function mdInsideProject(projectDir, filePath) {
++  if (typeof filePath !== 'string' || filePath === '' || filePath.includes('\0')) return false;
++  const rootLexical = path.resolve(projectDir);
++  const rootReal = fs.realpathSync(rootLexical);
++  let target = path.resolve(rootLexical, filePath);
++  // A path written under the project folder as the user named it maps to the real root.
++  if (isInside(rootLexical, target)) target = path.join(rootReal, path.relative(rootLexical, target));
++  if (!isInside(rootReal, target)) return false;
++  if (!target.endsWith('.md') || path.basename(target) === '.md') return false;
++
++  // The deepest part that exists: lstat does not follow a link, realpath resolves it.
++  let existing = target;
++  const tail = [];
++  for (;;) {
++    try {
++      fs.lstatSync(existing);
++      break;
++    } catch (err) {
++      if (err.code !== 'ENOENT') return false;
++    }
++    tail.unshift(path.basename(existing));
++    const up = path.dirname(existing);
++    if (up === existing) return false;
++    existing = up;
++  }
++  const real = path.join(fs.realpathSync(existing), ...tail);
++  if (!isInside(rootReal, real)) return false;
++
++  const parts = path.relative(rootReal, real).split(path.sep);
++  if (parts.some((p) => p.toLowerCase() === '.git')) return false;
++  if (parts[0].toLowerCase() === '.guilda') return false;
++
++  if (tail.length === 0) {
++    // The file exists: a plain file with one link, not a link to a file elsewhere.
++    const st = fs.lstatSync(target);
++    if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1) return false;
++    if (real !== target) return false;
++  }
++  return true;
++}
++
++function deny(projectDir) {
++  appendViolation(projectDir, { rule: 'AEX', level: 'law', source: 'pre-architect-write', action: 'write refused' });
++  process.stdout.write(
++    JSON.stringify({
++      hookSpecificOutput: {
++        hookEventName: 'PreToolUse',
++        permissionDecision: 'deny',
++        permissionDecisionReason: REASON,
++      },
++    }) + '\n',
++  );
++}
++
++// PreToolUse on Write, Edit, MultiEdit and NotebookEdit: the Architect executor writes only Markdown files inside
++// the project (AEX1). It fails closed: an error or an odd input for that agent is a refusal.
++const input = (await readStdin()) ?? {};
++const projectDir = resolveProjectDir(input);
++try {
++  const agent = typeof input.agent_type === 'string' ? input.agent_type.trim().toLowerCase() : '';
++  if (agent === AGENT && projectState(projectDir).state !== 'none') {
++    const tool = input.tool_name;
++    const toolInput = input.tool_input;
++    let ok = false;
++    if (tool === 'Write' || tool === 'Edit') {
++      ok = mdInsideProject(projectDir, toolInput !== null && typeof toolInput === 'object' ? toolInput.file_path : undefined);
++    }
++    if (!ok) deny(projectDir);
++  }
++} catch {
++  deny(projectDir);
++}
++process.exitCode = 0;
+diff --git a/skills/architect/SKILL.md b/skills/architect/SKILL.md
+index 59af4d2..48e68fc 100644
+--- a/skills/architect/SKILL.md
++++ b/skills/architect/SKILL.md
+@@ -92,6 +92,7 @@ Check: gate — The Reviewer rejects a spec that uses a domain term that the glo
+     Order at `full`, for each task: Executor → Reviewer (code stage) → QA → Reviewer (final stage).
+     Security runs in parallel with the code Reviewer if `Risk area:` is not `none`.
+     Order at `light`: all Executors, then one Reviewer. Then Security for each marked zone, QA and the final Reviewer for the integration.
++    After an Architect executor reports, run the checks of the task yourself: the commands of the `checks` key and `node --test` on the test files that git tracks.
+ 12. **Rejections.** A `REJECTED-SMALL` verdict goes back to the Executor. A `REJECTED-LARGE` verdict comes to you: change the spec, the contract or the brief. On the third rejection of a review unit, stop and ask the user (R11).
+     For a Reviewer question and the count of rejections, see Review verdicts.
+ 13. **Findings.** Sort each out-of-scope finding of QA and the Executor. Each finding becomes a new `@open` scenario, a decision for the user, or a backlog item.
+@@ -218,6 +219,7 @@ Set the `subagent_type` of each dispatch to the guilda agent of the job:
+ | Research | `guilda:lab-researcher` |
+ 
+ Dispatch each role yourself. There is no intermediate agent that dispatches another agent.
++`guilda:architect-executor` has no Bash and a hook lets it write only `.md` files inside the project; it runs no check.
+ 
+ ## Tier choice
+ 
+diff --git a/tests/new-agents.test.mjs b/tests/new-agents.test.mjs
+index 3ca3401..1ee492b 100644
+--- a/tests/new-agents.test.mjs
++++ b/tests/new-agents.test.mjs
+@@ -16,7 +16,7 @@ const AGENTS = {
+   'devops-advisor': { group: 'engineering', tools: 'Read, Grep, Glob', prefix: 'DEV', lead: true },
+   'ai-lead': { group: 'ai', tools: 'Read, Grep, Glob', prefix: 'AIL', lead: true },
+   'architect-executor': {
+-    group: 'architect', tools: 'Read, Grep, Glob, Write, Edit, Bash', prefix: 'AEX', lead: false,
++    group: 'architect', tools: 'Read, Grep, Glob, Write, Edit', prefix: 'AEX', lead: false,
+   },
+   'coherence-validator': { group: 'architect', tools: 'Read, Grep, Glob', prefix: 'COH', lead: false },
+ };
+@@ -61,6 +61,15 @@ for (const [name, spec] of Object.entries(AGENTS)) {
+     assert.equal(parse(rel).fields.tools, spec.tools);
+   });
+ 
++  if (name === 'architect-executor') {
++    test('architect-executor has no Bash', () => {
++      const { fields, body } = parse(rel);
++      assert.ok(!fields.tools.split(',').map((t) => t.trim()).includes('Bash'));
++      assert.match(body, /runs no command/i);
++      assert.match(body, /Checks: not run; the Architect runs them/);
++    });
++  }
++
+   test(`${name}: the body has the role sections in order and 150 lines or fewer`, () => {
+     assert.ok(exists(rel), `${rel} exists`);
+     const { body } = parse(rel);
+diff --git a/tests/pre-architect-write.test.mjs b/tests/pre-architect-write.test.mjs
+new file mode 100644
+index 0000000..cf0bca3
+--- /dev/null
++++ b/tests/pre-architect-write.test.mjs
+@@ -0,0 +1,143 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT } from './helpers.mjs';
++
++const HOOK = 'scripts/hooks/pre-architect-write.mjs';
++const AEX = 'guilda:architect-executor';
++const REASON =
++  'AEX: guilda:architect-executor writes only Markdown files inside the project, not under .git or .guilda.';
++
++const project = () => tempProject({ config: MINIMAL_CONFIG });
++const write = (dir, rel, agent = AEX, tool = 'Write') => ({
++  tool_name: tool,
++  agent_type: agent,
++  tool_input: { file_path: path.isAbsolute(rel) ? rel : path.join(dir, rel), content: 'x' },
++});
++
++function records(dir) {
++  const file = path.join(dir, '.guilda', 'violations.jsonl');
++  if (!fs.existsSync(file)) return [];
++  return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
++}
++
++function assertDenied(r) {
++  assert.equal(r.code, 0);
++  const out = JSON.parse(r.stdout).hookSpecificOutput;
++  assert.equal(out.hookEventName, 'PreToolUse');
++  assert.equal(out.permissionDecision, 'deny');
++  assert.equal(out.permissionDecisionReason, REASON);
++}
++
++function assertPassed(r) {
++  assert.equal(r.code, 0);
++  assert.equal(r.stdout, '');
++}
++
++test('a .md file inside the project passes', () => {
++  const dir = project();
++  fs.mkdirSync(path.join(dir, 'docs'));
++  assertPassed(runHook(HOOK, write(dir, 'docs/new.md'), dir));
++  assertPassed(runHook(HOOK, write(dir, 'docs/new.md', ' Guilda:Architect-Executor ', 'Edit'), dir));
++  fs.writeFileSync(path.join(dir, 'docs', 'old.md'), 'a');
++  assertPassed(runHook(HOOK, write(dir, 'docs/old.md', AEX, 'Edit'), dir));
++  assert.equal(records(dir).length, 0);
++});
++
++test('a .js file, a file under .git/ and a file under .guilda/ are refused', () => {
++  const dir = project();
++  fs.mkdirSync(path.join(dir, '.git'));
++  for (const rel of ['notes.txt', 'a.js', 'a.MD', '.git/NOTES.md', '.guilda/rules.md', 'docs/.git/x.md']) {
++    assertDenied(runHook(HOOK, write(dir, rel), dir));
++  }
++  assert.equal(records(dir).length, 6);
++});
++
++test('a path with .. out of the project is refused', () => {
++  const dir = project();
++  const outside = path.join(path.dirname(dir), 'outside.md');
++  assertDenied(runHook(HOOK, write(dir, dir + '/docs/../../outside.md'), dir));
++  assertDenied(runHook(HOOK, write(dir, outside), dir));
++});
++
++test('a symlinked folder that points out is refused', () => {
++  const dir = project();
++  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda aex out '));
++  fs.symlinkSync(out, path.join(dir, 'link'));
++  assertDenied(runHook(HOOK, write(dir, 'link/x.md'), dir));
++  // A symlink to a plain .md file outside is refused too.
++  fs.writeFileSync(path.join(out, 'real.md'), 'a');
++  fs.symlinkSync(path.join(out, 'real.md'), path.join(dir, 'file.md'));
++  assertDenied(runHook(HOOK, write(dir, 'file.md', AEX, 'Edit'), dir));
++  // A symlink inside the project that leads under .git is refused.
++  fs.mkdirSync(path.join(dir, '.git'));
++  fs.symlinkSync(path.join(dir, '.git'), path.join(dir, 'ingit'));
++  assertDenied(runHook(HOOK, write(dir, 'ingit/x.md'), dir));
++});
++
++test('a hard link is refused', () => {
++  const dir = project();
++  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda aex out '));
++  fs.writeFileSync(path.join(out, 'real.md'), 'a');
++  fs.linkSync(path.join(out, 'real.md'), path.join(dir, 'hard.md'));
++  assertDenied(runHook(HOOK, write(dir, 'hard.md', AEX, 'Edit'), dir));
++});
++
++test('MultiEdit and NotebookEdit are refused', () => {
++  const dir = project();
++  for (const tool of ['MultiEdit', 'NotebookEdit']) {
++    assertDenied(runHook(HOOK, write(dir, 'a.md', AEX, tool), dir));
++  }
++});
++
++test('a missing file_path is refused', () => {
++  const dir = project();
++  for (const tool_input of [undefined, {}, { file_path: '' }, { file_path: 5 }, { file_path: ['a.md'] }]) {
++    assertDenied(runHook(HOOK, { tool_name: 'Write', agent_type: AEX, tool_input }, dir));
++  }
++});
++
++test('the same Write from guilda:executor passes', () => {
++  const dir = project();
++  assertPassed(runHook(HOOK, write(dir, 'notes.txt', 'guilda:executor'), dir));
++  assert.equal(records(dir).length, 0);
++});
++
++test('the main session passes', () => {
++  const dir = project();
++  const input = write(dir, 'notes.txt');
++  delete input.agent_type;
++  assertPassed(runHook(HOOK, input, dir));
++  assert.equal(records(dir).length, 0);
++});
++
++test('no .guilda folder: nothing is refused', () => {
++  const dir = tempProject();
++  assertPassed(runHook(HOOK, write(dir, 'notes.txt'), dir));
++  assert.equal(fs.existsSync(path.join(dir, '.guilda')), false);
++});
++
++test('the record has no path', () => {
++  const dir = project();
++  assertDenied(runHook(HOOK, write(dir, 'secret-name.txt'), dir));
++  const recs = records(dir);
++  assert.equal(recs.length, 1);
++  assert.deepEqual(
++    { rule: recs[0].rule, level: recs[0].level, source: recs[0].source, action: recs[0].action },
++    { rule: 'AEX', level: 'law', source: 'pre-architect-write', action: 'write refused' },
++  );
++  assert.equal(JSON.stringify(recs[0]).includes('secret-name'), false);
++  assert.equal(JSON.stringify(recs[0]).includes(dir), false);
++});
++
++test('hooks.json has the entry in exec form', () => {
++  const hooks = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
++  const entry = hooks.PreToolUse.find((e) => e.matcher === 'Write|Edit|MultiEdit|NotebookEdit');
++  assert.ok(entry);
++  assert.equal(entry.hooks.length, 1);
++  assert.equal(entry.hooks[0].type, 'command');
++  assert.equal(entry.hooks[0].command, 'node');
++  assert.deepEqual(entry.hooks[0].args, ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-architect-write.mjs']);
++});

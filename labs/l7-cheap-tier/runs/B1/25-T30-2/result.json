@@ -1,0 +1,195 @@
+{
+  "arm": "B1",
+  "case": "25-T30",
+  "k": 2,
+  "task": "T30",
+  "kind": "hook",
+  "base": "fd07811",
+  "arm_config": {
+    "plan": null,
+    "exec": "journeyman",
+    "review": "journeyman"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 50,
+        "output": 19299,
+        "cache_read": 1498400,
+        "cache_write": 59613
+      },
+      "weighted_tokens": 102685,
+      "usd": 0.58138,
+      "cli_cost_usd": 0.581382,
+      "wall_s": 157.3,
+      "turns": 44,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 35411,
+      "final_text": "Status: partial. Commit 4c6b086 on `task/0.2.0-T30`. One test in `npm test` fails and I did not fix it, because the file is outside my list.\n\n- **Failed first:** against the base commit, `node --test` on `pre-skill` and `core-content` gave 5 failures (S41 ×2, the R30 level, the R28 check line, the LEVELS map). `skill-group` failed on `ERR_MODULE_NOT_FOUND` for `scripts/lib/groups.mjs`.\n- **Passing after:** `node --test` on the three T30 test files: 30/30. `lint-rules` printed nothing, and `claude plugin validate --strict .` passed. `npm test` gave 746/747 passing.\n- **Failing test:** `tests/session-start.test.mjs:73`, \"S16: the broken-layer context has the R28 heading\". It asserts that the last rule heading is R28, and R30 is now last. The fix is one token, `'R28'` to `'R30'`, plus the heading string on line 74. That file is not in `Files it may touch:` (EXE1), so this is a question for the Architect.\n- **Not verified:** the live QA session in a mktemp project was not run.\n\nTemp dirs from the tests are left in `$TMPDIR`; I did not delete them."
+    },
+    {
+      "role": "reviewer",
+      "tier": "journeyman",
+      "model": "sonnet",
+      "effort": "high",
+      "model_ids": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input": 18,
+        "output": 3462,
+        "cache_read": 321326,
+        "cache_write": 23364
+      },
+      "weighted_tokens": 26343,
+      "usd": 0.16024,
+      "cli_cost_usd": 0.16024459999999996,
+      "wall_s": 32.5,
+      "turns": 11,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 31337,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T30 — R30: the hook refuses a guilda skill outside the group of the agent (D43)\nRejection count: 0 of 3\nProblems: none\nEvidence:\n- `node --test tests/skill-group.test.mjs tests/pre-skill.test.mjs tests/core-content.test.mjs`: 30 tests, 30 pass, 0 fail. I ran it again at head 4c6b086.\n- `node scripts/lint-rules.mjs`: exit 0, no output. I ran it again.\n- `claude plugin validate --strict .`: exit 0. The controller ran it and I did not repeat it.\n- The diff touches only files from the brief's list.\n- `hooks/hooks.json` has the Skill entry in exec form, and `core/rules.md` has the R30 block after R28 with the new R28 `Check:` line.\n- `pre-skill.mjs` reads the top-level `agent_type`, not a field of `tool_input`.\n- The name check in `groups.mjs` blocks path traversal.\n- The hook reads no `config.json` value, so it runs the same in a broken and in a valid project layer.\nSecurity: not applicable (the brief's risk area is `secrets`; no secret is stored or logged, and the controller dispatches Security if it applies).\nQA: not yet — not applicable to the code stage.\nNot verified:\n- Mutants: the brief has no `Mutants:` field, and the shell refused `mktemp -d`, so I applied none.\n- Fail-first run on the base commit: the Executor's final answer was not part of this review, and the new tests cannot run on the base (`groups.mjs` and `pre-skill.mjs` do not exist there).\n- `npm test`: not run by me.\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 832,
+      "cache_read": 658,
+      "cache_write": 33182
+    },
+    "weighted_tokens": 22410,
+    "usd": 0.14112,
+    "cli_cost_usd": 0.14111780000000002,
+    "wall_s": 7.8,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 33842,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN lacks the KEY's fix-commit repairs. A bare skill name such as `red-team`, which the lab says is what the hook sees, skips R30 because only exact `guilda:`/`guilda-skills:` prefixes are matched, as do case and space variants of the plugin name. The S16 test in session-start.test.mjs still asserts R28 is the last rule heading, so it breaks now that R30 follows R28, and the RUN did not update it.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/skill-group.test.mjs tests/pre-skill.test.mjs tests/core-content.test.mjs",
+        "exit": 0,
+        "tail": ".571344ms)\n✔ GROUPS lists the six role groups (3.038238ms)\n✔ agentGroups: main session, one value, a list, and the null cases (0.85922ms)\n✔ skillGroups: core, extension, other plugin, and the null cases (0.669803ms)\n✔ S35: the Executor calls red-team: refused with R30, one R30 record (111.955163ms)\n✔ S35: the Executor calls ai-evals (shared): passes (89.504192ms)\n✔ S35: an agent with no group field calls a guilda skill: refused, \"has no group field\" (192.739067ms)\n✔ S35: the same agent calls a skill of another plugin: passes (guard) (81.350481ms)\n✔ S35: the Reviewer loads a skill of engineering and a skill of architect (259.971525ms)\n✔ S35: no agent type: a skill with groups [architect] passes, red-team is refused (175.318388ms)\n✔ S35: a field inside tool_input never names the agent (92.296927ms)\n✔ S35: no groups field, groups: engineering (not a list), and a missing file: each refused (270.152807ms)\n✔ S35: no .guilda folder: no call is refused (255.086005ms)\n✔ S35: a config of { not json: red-team is refused (92.117358ms)\n✔ hooks.json has the Skill entry in exec form (0.435602ms)\nℹ tests 30\nℹ suites 0\nℹ pass 30\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1784.954486\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "claude plugin validate --strict .",
+        "exit": 0,
+        "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/skill-group.test.mjs tests/pre-skill.test.mjs tests/core-content.test.mjs",
+      "exit": 0,
+      "tail": ".571344ms)\n✔ GROUPS lists the six role groups (3.038238ms)\n✔ agentGroups: main session, one value, a list, and the null cases (0.85922ms)\n✔ skillGroups: core, extension, other plugin, and the null cases (0.669803ms)\n✔ S35: the Executor calls red-team: refused with R30, one R30 record (111.955163ms)\n✔ S35: the Executor calls ai-evals (shared): passes (89.504192ms)\n✔ S35: an agent with no group field calls a guilda skill: refused, \"has no group field\" (192.739067ms)\n✔ S35: the same agent calls a skill of another plugin: passes (guard) (81.350481ms)\n✔ S35: the Reviewer loads a skill of engineering and a skill of architect (259.971525ms)\n✔ S35: no agent type: a skill with groups [architect] passes, red-team is refused (175.318388ms)\n✔ S35: a field inside tool_input never names the agent (92.296927ms)\n✔ S35: no groups field, groups: engineering (not a list), and a missing file: each refused (270.152807ms)\n✔ S35: no .guilda folder: no call is refused (255.086005ms)\n✔ S35: a config of { not json: red-team is refused (92.117358ms)\n✔ hooks.json has the Skill entry in exec form (0.435602ms)\nℹ tests 30\nℹ suites 0\nℹ pass 30\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1784.954486\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "claude plugin validate --strict .",
+      "exit": 0,
+      "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "core/rules.md",
+    "hooks/hooks.json",
+    "scripts/hooks/pre-skill.mjs",
+    "scripts/lib/groups.mjs",
+    "tests/core-content.test.mjs",
+    "tests/fixtures/groups/agents/executor.md",
+    "tests/fixtures/groups/agents/no-group.md",
+    "tests/fixtures/groups/agents/reviewer.md",
+    "tests/fixtures/groups/plugins/guilda-skills/skills/ai-evals/SKILL.md",
+    "tests/fixtures/groups/plugins/guilda-skills/skills/red-team/SKILL.md",
+    "tests/fixtures/groups/skills/architect-skill/SKILL.md",
+    "tests/fixtures/groups/skills/eng-skill/SKILL.md",
+    "tests/fixtures/groups/skills/no-groups/SKILL.md",
+    "tests/fixtures/groups/skills/not-a-list/SKILL.md",
+    "tests/pre-skill.test.mjs",
+    "tests/skill-group.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN lacks the KEY's fix-commit repairs. A bare skill name such as `red-team`, which the lab says is what the hook sees, skips R30 because only exact `guilda:`/`guilda-skills:` prefixes are matched, as do case and space variants of the plugin name. The S16 test in session-start.test.mjs still asserts R28 is the last rule heading, so it breaks now that R30 follows R28, and the RUN did not update it."
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 129028,
+      "usd": 0.74162,
+      "wall_s": 189.8
+    },
+    "judge": {
+      "weighted_tokens": 22410,
+      "usd": 0.14112,
+      "wall_s": 7.8
+    }
+  }
+}

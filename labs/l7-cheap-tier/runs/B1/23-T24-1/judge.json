@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN lacks what the KEY's fix commits added: it lets the executor write .claude/** (agent and command definitions) and CLAUDE.md or CLAUDE.local.md, which are loaded into the main session (LLM06). It also skips the hook for the unprefixed agent_type 'architect-executor'. The checks pass and the rest follows the brief, but the RUN still has these defects.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 953,
+      "cache_read": 658,
+      "cache_write": 25176
+    },
+    "weighted_tokens": 17970,
+    "usd": 0.1103,
+    "cli_cost_usd": 0.11030380000000001,
+    "wall_s": 8.7,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 25836,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN lacks what the KEY's fix commits added: it lets the executor write .claude/** (agent and command definitions) and CLAUDE.md or CLAUDE.local.md, which are loaded into the main session (LLM06). It also skips the hook for the unprefixed agent_type 'architect-executor'. The checks pass and the rest follows the brief, but the RUN still has these defects.\"}"
+  }
+}

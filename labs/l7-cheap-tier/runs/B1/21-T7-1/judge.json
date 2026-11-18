@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "All checks exit 0. The RUN covers the brief: trace and end hooks, started signal, hooks.json entries identical to the KEY, 4 KB/200-char cuts, no command text in the log, 0600 copy, and resume handled by subtracting tokens already logged. Differences from the KEY (no verdict line when the result is null, stage limited to code/final/spec, started signal skipped when state is none) are minor.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1828,
+      "cache_read": 658,
+      "cache_write": 51334
+    },
+    "weighted_tokens": 36290,
+    "usd": 0.22369,
+    "cli_cost_usd": 0.2236858,
+    "wall_s": 15.4,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 51994,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"All checks exit 0. The RUN covers the brief: trace and end hooks, started signal, hooks.json entries identical to the KEY, 4 KB/200-char cuts, no command text in the log, 0600 copy, and resume handled by subtracting tokens already logged. Differences from the KEY (no verdict line when the result is null, stage limited to code/final/spec, started signal skipped when state is none) are minor.\"}"
+  }
+}

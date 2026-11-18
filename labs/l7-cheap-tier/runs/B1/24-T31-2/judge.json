@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0; bareIds and the AskUserQuestion hook match the contract (deny text, option text read, record without text, fail-open), and the only difference from the KEY is the hooks.json entry order, which the brief does not specify.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 865,
+      "cache_read": 658,
+      "cache_write": 14041
+    },
+    "weighted_tokens": 11025,
+    "usd": 0.06488,
+    "cli_cost_usd": 0.06488379999999999,
+    "wall_s": 8.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14701,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0; bareIds and the AskUserQuestion hook match the contract (deny text, option text read, record without text, fail-open), and the only difference from the KEY is the hooks.json entry order, which the brief does not specify.\"}"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0. The RUN adds the exact notice as one context part and the systemMessage at startup and clear only, in valid and broken layers. It adds the marker hook, a SessionStart-only hooks.json in exec form, and every test the brief names. It stays within the allowed files and skips the KEY's extra .gitignore change, which the brief does not require.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1341,
+      "cache_read": 658,
+      "cache_write": 19015
+    },
+    "weighted_tokens": 15437,
+    "usd": 0.08954,
+    "cli_cost_usd": 0.0895398,
+    "wall_s": 11.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 19675,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0. The RUN adds the exact notice as one context part and the systemMessage at startup and clear only, in valid and broken layers. It adds the marker hook, a SessionStart-only hooks.json in exec form, and every test the brief names. It stays within the allowed files and skips the KEY's extra .gitignore change, which the brief does not require.\"}"
+  }
+}

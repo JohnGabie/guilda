@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0 and only allowed files changed. The hook and `bareIds` match the contract: same deny text and record without question text, option labels and descriptions are read, and it fails open. The tests cover every named case. The only difference from the KEY is that the RUN counts the two words within the same sentence, a reasonable reading of the brief.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1054,
+      "cache_read": 658,
+      "cache_write": 14405
+    },
+    "weighted_tokens": 11810,
+    "usd": 0.06823,
+    "cli_cost_usd": 0.0682298,
+    "wall_s": 9.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 15065,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0 and only allowed files changed. The hook and `bareIds` match the contract: same deny text and record without question text, option labels and descriptions are read, and it fails open. The tests cover every named case. The only difference from the KEY is that the RUN counts the two words within the same sentence, a reasonable reading of the brief.\"}"
+  }
+}

@@ -1,0 +1,223 @@
+diff --git a/scripts/hooks/post-tool-use.mjs b/scripts/hooks/post-tool-use.mjs
+index d8ff754..5e98332 100644
+--- a/scripts/hooks/post-tool-use.mjs
++++ b/scripts/hooks/post-tool-use.mjs
+@@ -4,8 +4,22 @@ import { loadConfig } from '../lib/project.mjs';
+ import { appendViolation } from '../lib/violations.mjs';
+ import { resolveProjectDir, resolvePluginRoot, runHookMain } from '../lib/hook-io.mjs';
+ import { steCheck, checkScope, readGlossaries, DEFAULT_VAGUE } from '../lib/ste.mjs';
++import { check as traceCheck, SPEC_DIR } from '../lib/trace.mjs';
+ 
+ const MAX_LISTED = 15;
++const TRACE_KINDS = ['SUSPECT', 'UNKNOWN'];
++
++/** The SUSPECT and UNKNOWN lines of the trace check. An error of the check gives no line (D27). */
++function traceLines(projectDir) {
++  try {
++    return traceCheck(projectDir)
++      .filter((f) => TRACE_KINDS.includes(f.kind))
++      .map((f) => f.lines[0])
++      .slice(0, MAX_LISTED);
++  } catch {
++    return [];
++  }
++}
+ 
+ await runHookMain(async (input) => {
+   const projectDir = resolveProjectDir(input);
+@@ -19,35 +33,53 @@ await runHookMain(async (input) => {
+   const rel = path.relative(projectDir, abs).split(path.sep).join('/');
+   // A file outside the project is not project text.
+   if (!rel || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return 0;
+-  if (!checkScope(rel, loaded.config).check) return 0;
+ 
+-  let text;
+-  try {
+-    text = fs.readFileSync(abs, 'utf8');
+-  } catch {
+-    return 0;
++  let findings = [];
++  if (checkScope(rel, loaded.config).check) {
++    try {
++      const text = fs.readFileSync(abs, 'utf8');
++      const glossary = readGlossaries(resolvePluginRoot(), projectDir);
++      findings = steCheck(text, { glossary, vague: DEFAULT_VAGUE });
++    } catch {
++      findings = [];
++    }
+   }
+-  const glossary = readGlossaries(resolvePluginRoot(), projectDir);
+-  const findings = steCheck(text, { glossary, vague: DEFAULT_VAGUE });
+-  if (findings.length === 0) return 0;
++  const indexed = rel.startsWith(`${SPEC_DIR}/`) && rel.endsWith('.md');
++  const trace = indexed ? traceLines(projectDir) : [];
++  if (findings.length === 0 && trace.length === 0) return 0;
+ 
+-  const lines = findings.slice(0, MAX_LISTED).map((f) => `${rel}:${f.line} ${f.kind} ${f.detail}`);
+-  if (findings.length > MAX_LISTED) {
+-    lines.push(`${findings.length - MAX_LISTED} more: run scripts/ste-check.mjs on ${rel}`);
++  // With trace lines, the two parts together have MAX_LISTED lines at most, the "more" pointer included.
++  // One line stays for the findings, so the trace part has MAX_LISTED - 1 lines at most.
++  // Without trace lines, the findings keep their old limit: MAX_LISTED lines and the pointer.
++  const traceShown = findings.length > 0 ? trace.slice(0, MAX_LISTED - 1) : trace;
++  const room = MAX_LISTED - traceShown.length;
++  const parts = [];
++  if (findings.length > 0) {
++    const shown = traceShown.length === 0 ? Math.min(findings.length, MAX_LISTED) : findings.length <= room ? findings.length : room - 1;
++    const lines = findings.slice(0, shown).map((f) => `${rel}:${f.line} ${f.kind} ${f.detail}`);
++    if (findings.length > shown) {
++      lines.push(`${findings.length - shown} more: run scripts/ste-check.mjs on ${rel}`);
++    }
++    parts.push(`R15: fix these lines:\n${lines.join('\n')}`);
++  }
++  if (traceShown.length > 0) {
++    parts.push(`R31: a cited block changed or is unknown. Run scripts/trace.mjs check:\n${traceShown.join('\n')}`);
+   }
+   process.stdout.write(
+     JSON.stringify({
+       hookSpecificOutput: {
+         hookEventName: 'PostToolUse',
+-        additionalContext: `R15: fix these lines:\n${lines.join('\n')}`,
++        additionalContext: parts.join('\n'),
+       },
+     }) + '\n',
+   );
+-  appendViolation(projectDir, {
+-    rule: 'R15',
+-    level: 'gate',
+-    source: 'ste-check',
+-    action: `${findings.length} findings in ${rel}`,
+-  });
++  if (findings.length > 0) {
++    appendViolation(projectDir, {
++      rule: 'R15',
++      level: 'gate',
++      source: 'ste-check',
++      action: `${findings.length} findings in ${rel}`,
++    });
++  }
+   return 0;
+ });
+diff --git a/tests/post-tool-use.test.mjs b/tests/post-tool-use.test.mjs
+index 7d657c9..560b414 100644
+--- a/tests/post-tool-use.test.mjs
++++ b/tests/post-tool-use.test.mjs
+@@ -2,7 +2,9 @@ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import fs from 'node:fs';
+ import path from 'node:path';
++import { execFileSync } from 'node:child_process';
+ import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT } from './helpers.mjs';
++import { buildIndex } from '../scripts/lib/trace.mjs';
+ 
+ const HOOK = 'scripts/hooks/post-tool-use.mjs';
+ const LONG = Array.from({ length: 30 }, (_, i) => `word${i + 1}`).join(' ') + '.\n';
+@@ -109,3 +111,108 @@ test('hooks.json runs post-tool-use on Write|Edit', () => {
+     args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/post-tool-use.mjs'],
+   });
+ });
++
++// ---- the trace warning (S43, D27) ----
++
++const SPEC_REL = 'docs/superpowers/specs/a.md';
++const PLAN_REL = 'docs/superpowers/specs/a.plan.md';
++const SPEC_TEXT = '# A\n\n### D14 — Queue\n\nThe queue has one writer.\n';
++const MAX_LINES = 15;
++
++function git(dir, ...args) {
++  return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
++}
++
++/** A project with a spec block D14 and a plan task T2 that cites D14 at its hash now. */
++function traceProject() {
++  const dir = tempProject({ config: MINIMAL_CONFIG, git: true });
++  write(dir, SPEC_REL, SPEC_TEXT);
++  const hash = buildIndex(dir).blocks.D14.hash;
++  write(dir, PLAN_REL, `# Plan\n\n### T2 — Build\n\nOwns: D14\nUses: D14@${hash}\n`);
++  git(dir, 'add', '--', SPEC_REL, PLAN_REL);
++  git(dir, 'commit', '-q', '-m', 'base');
++  return dir;
++}
++
++const context = (r) => JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
++
++test('trace warning', () => {
++  const dir = traceProject();
++  write(dir, SPEC_REL, `${SPEC_TEXT}The queue also has one reader.\n`);
++  const r = post(dir, path.join(dir, SPEC_REL), 'Edit');
++  assert.equal(r.code, 0);
++  const hit = context(r).split('\n').filter((l) => l.startsWith('SUSPECT'));
++  assert.equal(hit.length, 1, r.stdout);
++  assert.match(hit[0], /a\.plan#T2/);
++  assert.match(hit[0], /D14/);
++
++  const src = post(dir, write(dir, 'src/a.js', 'export const a = 1;\n'), 'Edit');
++  assert.equal(src.code, 0);
++  assert.doesNotMatch(src.stdout, /SUSPECT/);
++});
++
++test('trace warning: a Write of the spec file gives an UNKNOWN line', () => {
++  const dir = traceProject();
++  write(dir, SPEC_REL, '# A\n\n### D15 — Other\n\nThe block D14 is gone.\n');
++  const r = post(dir, path.join(dir, SPEC_REL), 'Write');
++  assert.equal(r.code, 0);
++  assert.ok(context(r).split('\n').some((l) => l.startsWith('UNKNOWN') && l.includes('D14')), r.stdout);
++});
++
++test('trace warning: the trace lines and the ste findings are 15 at most together', () => {
++  const dir = traceProject();
++  const noise = Array.from({ length: 20 }, (_, i) => `Line ${i} must handle it.`).join('\n');
++  write(dir, SPEC_REL, `${SPEC_TEXT}The queue also has one reader.\n\n${noise}\n`);
++  const r = post(dir, path.join(dir, SPEC_REL), 'Edit');
++  assert.equal(r.code, 0);
++  const ctx = context(r);
++  assert.match(ctx, /^SUSPECT/m);
++  const listed = ctx.split('\n').filter((l) => /^SUSPECT|^UNKNOWN|vague-word/.test(l));
++  assert.ok(listed.length <= MAX_LINES, `${listed.length} lines`);
++});
++
++test('trace warning: many trace lines and many ste findings are 15 lines at most with the pointer', () => {
++  for (const tasks of [14, 15, 20]) {
++    const dir = tempProject({ config: MINIMAL_CONFIG, git: true });
++    write(dir, SPEC_REL, SPEC_TEXT);
++    const hash = buildIndex(dir).blocks.D14.hash;
++    const plan = Array.from({ length: tasks }, (_, i) => `### T${i + 2} — Build\n\nOwns: D14\nUses: D14@${hash}\n`).join('\n');
++    write(dir, PLAN_REL, `# Plan\n\n${plan}`);
++    git(dir, 'add', '--', SPEC_REL, PLAN_REL);
++    git(dir, 'commit', '-q', '-m', 'base');
++    const noise = Array.from({ length: 20 }, (_, i) => `Line ${i} has ${LONG.trim()}`).join('\n\n');
++    write(dir, SPEC_REL, `${SPEC_TEXT}The queue also has one reader.\n\n${noise}\n`);
++    const r = post(dir, path.join(dir, SPEC_REL), 'Edit');
++    assert.equal(r.code, 0);
++    const ctx = context(r);
++    assert.match(ctx, /^SUSPECT/m, `${tasks} tasks`);
++    assert.match(ctx, /more: run scripts\/ste-check\.mjs/, `${tasks} tasks`);
++    const listed = ctx.split('\n').filter((l) => /^SUSPECT|^UNKNOWN|long-sentence|more: run /.test(l));
++    assert.ok(listed.length <= MAX_LINES, `${tasks} tasks: ${listed.length} lines`);
++  }
++});
++
++test('the ste findings still show', () => {
++  const dir = traceProject();
++  write(dir, SPEC_REL, `${SPEC_TEXT}The queue also has one reader.\n\n${LONG}`);
++  const r = post(dir, path.join(dir, SPEC_REL), 'Edit');
++  assert.equal(r.code, 0);
++  const ctx = context(r);
++  assert.match(ctx, /R15: fix these lines:/);
++  assert.match(ctx, /a\.md:\d+ long-sentence 30 words/);
++  assert.match(ctx, /^SUSPECT/m);
++  assert.equal(records(dir).length, 1);
++});
++
++test('a check error adds no line and exits 0', { skip: process.getuid?.() === 0 }, () => {
++  const dir = traceProject();
++  const bad = write(dir, 'docs/superpowers/specs/b.md', '# B\n');
++  fs.chmodSync(bad, 0o000);
++  write(dir, SPEC_REL, `${SPEC_TEXT}\n${LONG}`);
++  const r = post(dir, path.join(dir, SPEC_REL), 'Edit');
++  fs.chmodSync(bad, 0o644);
++  assert.equal(r.code, 0);
++  const ctx = context(r);
++  assert.doesNotMatch(ctx, /SUSPECT|UNKNOWN/);
++  assert.match(ctx, /long-sentence/);
++});
