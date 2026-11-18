@@ -1,0 +1,38 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "The RUN adds stray files outside the allowed list (core/glossary.md.new, core/rules.md.new, scripts/hooks/session-start.mjs.new). It also has the defect the KEY's fix commit repairs: the agent ID glossary line forbids the bare word \"handle\", and the ste-check check exits 1."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/core-content.test.mjs tests/session-start.test.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs core/rules.md core/glossary.md",
+      "exit": 1,
+      "base_exit": 1,
+      "pass": false,
+      "new_findings": [
+        "core/glossary.md|long-sentence N words, limit N x2"
+      ]
+    }
+  ],
+  "judge_weighted_tokens": 16523,
+  "judge_usd": 0.10652
+}

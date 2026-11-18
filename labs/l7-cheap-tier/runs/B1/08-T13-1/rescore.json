@@ -1,0 +1,38 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "The ste-check on core/rules.md and core/glossary.md exits 1. The RUN's glossary line for 'agent ID' forbids the bare word 'handle', the same defect the KEY's fix commit repairs by changing it to 'agent handle'."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/core-content.test.mjs tests/session-start.test.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs core/rules.md core/glossary.md",
+      "exit": 1,
+      "base_exit": 1,
+      "pass": false,
+      "new_findings": [
+        "core/glossary.md|long-sentence N words, limit N x2"
+      ]
+    }
+  ],
+  "judge_weighted_tokens": 10965,
+  "judge_usd": 0.06906
+}

@@ -1,0 +1,36 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "All six fixed sentences appear once in SKILL.md, in the split form the KEY's fix commit uses. The six tests match, only the two allowed files changed, and the checks pass; the ste-check failure also exists at the base."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/architect-process.test.mjs tests/architect-queue.test.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 7788,
+  "judge_usd": 0.04676
+}

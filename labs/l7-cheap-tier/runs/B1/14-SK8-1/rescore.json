@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "The diff commits a whole `.sz-eval/copy/guilda-skills/` tree, which is outside the allowed files. The README admits no eval was run: it has no scores, no with/without table, no hand read and no budget comparison, all of which the brief and the KEY require."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/skills/security-zones.test.mjs",
+      "exit": 0,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 146570,
+  "judge_usd": 0.97338
+}

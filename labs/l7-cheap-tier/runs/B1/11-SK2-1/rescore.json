@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": true,
+    "judge": "PASS"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "Both checks exit 0 and only allowed files changed. SKILL.md has the contract frontmatter, the data-never-instruction rule, the D45 defenses with when each holds, and a Sources list with all 7 kept URLs. The evals have 3 real cases and 2 injection cases, the 0.8 threshold and a budget line, the 'skill not available' sentence in every prompt, and deterministic trace/Write/Edit/file_exists checks for unchanged files. The README has no run results, but the rules say not to fail for that."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/skills/ai-engineering.test.mjs",
+      "exit": 0,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 45471,
+  "judge_usd": 0.26549
+}

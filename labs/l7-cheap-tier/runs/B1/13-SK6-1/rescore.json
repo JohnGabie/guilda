@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "Both checks exit 0. The skill has the required frontmatter, the data-never-instruction rule, all five kept sources and the full D45 method, with no model names or prices. The eval folder has 3 real cases plus direct and indirect injection cases. Graders are exact and trace-based, and the expected values (0.0625 and 0.1575 per run, 30 agent runs, 180 judge calls, 4.68M tokens) check out by hand. Only allowed files changed. Missing eval scores are not judged for this task kind."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/skills/ai-data.test.mjs",
+      "exit": 0,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 50774,
+  "judge_usd": 0.27154
+}

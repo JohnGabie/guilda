@@ -220,13 +220,46 @@ export function roleRecord(role, tier, model, effort, res, clonePaths) {
   return rec;
 }
 
+// Findings of a lint-style check: lines `<file>:<line> <rule text>`. The key drops the line number and the digits,
+// so an edit that moves a finding does not make it new. The value counts the lines with that key.
+export function findings(output) {
+  const m = {};
+  for (const line of String(output).split('\n')) {
+    const f = line.match(/^(\S+?):(\d+)\s+(.+)$/);
+    if (!f) continue;
+    const key = `${f[1]}|${f[3].replace(/\d+/g, 'N')}`;
+    m[key] = (m[key] || 0) + 1;
+  }
+  return m;
+}
+
 export function runChecks(dir, checks) {
   const out = [];
   for (const cmd of checks) {
     const r = sh('bash', ['-c', cmd], { cwd: dir, timeout: CHECK_TIMEOUT_MS });
-    out.push({ cmd, exit: r.code === null ? 124 : r.code, tail: scrub((r.out + r.err).slice(-1200), [dir]) });
+    const full = scrub(r.out + r.err, [dir]);
+    out.push({ cmd, exit: r.code === null ? 124 : r.code, tail: full.slice(-1200), findings: findings(full) });
   }
   return out;
+}
+
+// The baseline rule (the Architect, 2026-11-18): a check that already fails at the case base passes when the run adds no
+// new finding. It applies only to a check that fails at the base and prints findings (lint-style). A test command
+// that fails at the base because the task adds the test file has no findings, so it keeps the plain exit code.
+export function baseChecks() {
+  return readJson(join(LAB_DIR, 'base-checks.json'));
+}
+
+export function adjudicate(checks, base) {
+  return checks.map((c, i) => {
+    const b = base && base[i];
+    const out = { ...c, base_exit: b ? b.exit : null, new_findings: [], pass: c.exit === 0 };
+    if (c.exit !== 0 && b && b.exit !== 0 && Object.keys(b.findings || {}).length) {
+      for (const [k, n] of Object.entries(c.findings || {})) if (n > (b.findings[k] || 0)) out.new_findings.push(`${k} x${n - (b.findings[k] || 0)}`);
+      out.pass = Object.keys(c.findings || {}).length > 0 && out.new_findings.length === 0;
+    }
+    return out;
+  });
 }
 
 export function commitLeftovers(dir) {
@@ -275,8 +308,9 @@ export async function judge({ brief, caseJson, runText, checks }) {
   const system = readFileSync(join(LAB_DIR, 'judge-prompt.md'), 'utf8');
   const review = caseJson.kind === 'review';
   const checkText = review ? 'none (a review case has no checks)'
-    : checks.map((c) => `exit ${c.exit}: ${c.cmd}`).join('\n') || 'none';
+    : checks.map((c) => `exit ${c.exit}${c.exit !== 0 && c.pass ? ' (fails at the base too; the run adds no new finding: counts as pass)' : ''}: ${c.cmd}`).join('\n') || 'none';
   const prompt = [
+    `=== KIND OF TASK === ${caseJson.kind}`,
     '=== BRIEF ===', brief.trim(),
     review ? '=== KEY VERDICT ===' : '=== KEY (the approved commits) ===', keyText(caseJson).trim(),
     review ? '=== RUN VERDICT ===' : '=== RUN DIFF ===', runText.trim() || '(empty)',

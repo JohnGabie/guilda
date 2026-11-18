@@ -1,0 +1,14 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "KEY approves T9, T21 and T10, but the RUN rejects T9 (REJECTED-SMALL, ARC9 mutant-survival claim) and T10 (REJECTED-LARGE, R8 for the subagent-stop-format test file), and a rejection the KEY does not have fails the RUN."
+  },
+  "checks": [],
+  "judge_weighted_tokens": 5862,
+  "judge_usd": 0.0379
+}

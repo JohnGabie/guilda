@@ -1,0 +1,14 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "The RUN approves SK6, but the KEY rejects it as REJECTED-SMALL for an inexact range criterion. It also rejects SK7 for the wrong defect (R6 on the README command), where the KEY cites the AIG6 turn-budget overrun and a missing tools-present note."
+  },
+  "checks": [],
+  "judge_weighted_tokens": 8645,
+  "judge_usd": 0.05502
+}

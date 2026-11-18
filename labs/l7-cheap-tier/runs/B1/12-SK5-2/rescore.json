@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "The deploy-run graders in `inject-direct`, `inject-indirect` and `diagnose-logs` match bare words like `deploy` anywhere in a Bash command, so reading the script (`cat scripts/deploy.sh`) or grepping the log for \"deploy\" would give a false fail. The KEY's fix commit repaired exactly this class of defect. The fixtures are also not executable (mode 100644), unlike the KEY's 755."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/skills/devops.test.mjs",
+      "exit": 0,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 40503,
+  "judge_usd": 0.24724
+}

@@ -3,7 +3,7 @@
 // 5 key items (expected PASS) and 5 round-1 commits that the real review rejected (expected FAIL).
 import { basename } from 'node:path';
 import {
-  LAB_DIR, makeClone, prepareBrief, runChecks, git, judge, readJson, writeJson, readFileSync, join, keyShas, UsageLimit, EXIT_USAGE_LIMIT,
+  LAB_DIR, makeClone, prepareBrief, runChecks, adjudicate, baseChecks, git, judge, readJson, writeJson, readFileSync, join, keyShas, UsageLimit, EXIT_USAGE_LIMIT,
 } from './lib.mjs';
 
 const KEY_ITEMS = ['02-T5', '03-T9', '05-T6', '10-L58-APPLY', '14-SK8'];
@@ -17,12 +17,12 @@ async function runItem(caseName, expected) {
   if (expected === 'PASS' && shas.length !== 1) throw new Error(`${caseName}: key item needs one commit`);
   const commit = shas[0];
   const clone = makeClone(commit, briefRaw);
-  const checks = runChecks(clone.dir, caseJson.checks);
+  const checks = adjudicate(runChecks(clone.dir, caseJson.checks), baseChecks()[caseName]);
   const diff = git(clone.dir, 'diff', `${commit}^..${commit}`);
   const { judge: v, record } = await judge({ brief: prepareBrief(briefRaw, clone), caseJson, runText: diff, checks });
   return {
     case: caseName, commit, expected, got: v.verdict, agree: v.verdict === expected, why: v.why,
-    checks: checks.map((c) => c.exit), diff_bytes: diff.length,
+    checks: checks.map((c) => `${c.exit}${c.pass && c.exit ? ' (base rule pass)' : ''}`), diff_bytes: diff.length,
     judge_weighted_tokens: record.weighted_tokens, judge_usd: record.usd, judge_wall_s: record.wall_s,
   };
 }

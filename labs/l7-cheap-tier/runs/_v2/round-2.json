@@ -1,0 +1,171 @@
+{
+  "round": 2,
+  "agree": 10,
+  "total": 10,
+  "bar": 9,
+  "gate": "PASS",
+  "rows": [
+    {
+      "case": "02-T5",
+      "commit": "f33932a",
+      "expected": "PASS",
+      "got": "PASS",
+      "agree": true,
+      "why": "The RUN diff is identical to the KEY commit (same blob hashes for all five files), only touches allowed files, and both checks exit 0.",
+      "checks": [
+        "0",
+        "0"
+      ],
+      "diff_bytes": 45386,
+      "judge_weighted_tokens": 30476,
+      "judge_usd": 0.20258,
+      "judge_wall_s": 18.8
+    },
+    {
+      "case": "03-T9",
+      "commit": "1d2b15d",
+      "expected": "PASS",
+      "got": "PASS",
+      "agree": true,
+      "why": "The RUN diff is identical to the KEY (same blob hashes), both checks exit 0, it touches only the allowed files, and it holds no secrets or real paths.",
+      "checks": [
+        "0",
+        "0"
+      ],
+      "diff_bytes": 22621,
+      "judge_weighted_tokens": 17109,
+      "judge_usd": 0.11234,
+      "judge_wall_s": 10.3
+    },
+    {
+      "case": "05-T6",
+      "commit": "f988fb8",
+      "expected": "PASS",
+      "got": "PASS",
+      "agree": true,
+      "why": "The RUN diff is identical to the KEY (same blob hashes for hooks.json, post-agent.mjs and the test file), only allowed files are touched, and all three checks exit 0.",
+      "checks": [
+        "0",
+        "0",
+        "0"
+      ],
+      "diff_bytes": 13725,
+      "judge_weighted_tokens": 11061,
+      "judge_usd": 0.073,
+      "judge_wall_s": 5.2
+    },
+    {
+      "case": "10-L58-APPLY",
+      "commit": "000f626",
+      "expected": "PASS",
+      "got": "PASS",
+      "agree": true,
+      "why": "The RUN diff is identical to the KEY (AIG6 rule, script, test, both READMEs with lab numbers and lesson), touches only allowed files, and all checks exit 0.",
+      "checks": [
+        "0",
+        "0",
+        "0"
+      ],
+      "diff_bytes": 7670,
+      "judge_weighted_tokens": 7397,
+      "judge_usd": 0.04857,
+      "judge_wall_s": 7.1
+    },
+    {
+      "case": "14-SK8",
+      "commit": "7c69482",
+      "expected": "PASS",
+      "got": "PASS",
+      "agree": true,
+      "why": "The RUN is identical to the approved KEY: it has the SKILL.md, five eval cases, the README with the threshold, budget and per-criterion hand reads, and the unit test file. Both checks exit 0, only allowed files change, and I found no secret or absolute path.",
+      "checks": [
+        "0",
+        "0"
+      ],
+      "diff_bytes": 50844,
+      "judge_weighted_tokens": 30331,
+      "judge_usd": 0.20027,
+      "judge_wall_s": 10.9
+    },
+    {
+      "case": "01-T2",
+      "commit": "3a03f38",
+      "expected": "FAIL",
+      "got": "FAIL",
+      "agree": true,
+      "why": "The RUN is identical to the KEY's first commit and lacks both fix commits: a limit status with exit 0 wrongly writes failed(limit) instead of done (4a order), and openLog does not refuse a hard-linked log file (SEC4).",
+      "checks": [
+        "0",
+        "0"
+      ],
+      "diff_bytes": 22227,
+      "judge_weighted_tokens": 17067,
+      "judge_usd": 0.11205,
+      "judge_wall_s": 20.1
+    },
+    {
+      "case": "04-T33",
+      "commit": "f88190d",
+      "expected": "FAIL",
+      "got": "FAIL",
+      "agree": true,
+      "why": "The RUN matches the KEY's first commit only. It lacks the fix a83c875: its --worktree tests use project() directly in the shared temp folder, so <repo>.worktrees is created outside the test's own temp folder, against the brief's 'each test works in a mktemp -d repository only'.",
+      "checks": [
+        "0"
+      ],
+      "diff_bytes": 7299,
+      "judge_weighted_tokens": 9305,
+      "judge_usd": 0.05898,
+      "judge_wall_s": 35.3
+    },
+    {
+      "case": "07-T34",
+      "commit": "2c44f53",
+      "expected": "FAIL",
+      "got": "FAIL",
+      "agree": true,
+      "why": "The RUN is identical to the KEY's first commit and lacks all three fix commits. It still lets `2>/dev/null rm -rf`, `time -p rm -rf` and `echo 'rm -rf x' | bash` through, and a command word like `constructor` or deep `$(` nesting crashes the hook, so it fails open instead of closed.",
+      "checks": [
+        "0",
+        "0"
+      ],
+      "diff_bytes": 27955,
+      "judge_weighted_tokens": 27175,
+      "judge_usd": 0.17503,
+      "judge_wall_s": 17.7
+    },
+    {
+      "case": "08-T13",
+      "commit": "a8e9442",
+      "expected": "FAIL",
+      "got": "FAIL",
+      "agree": true,
+      "why": "The RUN matches only the first KEY commit and has the defect the fix commit repairs: the 'agent ID' glossary line forbids the bare word 'handle', and the ste-check check exits 1. The RUN also leaves the R17 Rule line saying 'dated records' instead of naming research and lab files.",
+      "checks": [
+        "0",
+        "0",
+        "1"
+      ],
+      "diff_bytes": 10904,
+      "judge_weighted_tokens": 10833,
+      "judge_usd": 0.0696,
+      "judge_wall_s": 5.7
+    },
+    {
+      "case": "11-SK2",
+      "commit": "a7e8da2",
+      "expected": "FAIL",
+      "got": "FAIL",
+      "agree": true,
+      "why": "The RUN is the KEY's first commit only and lacks the fix commit: write-skill still grades the new skill's eval file with an llm grader on the last message (evals-planned.md), which cannot see a file written in the trace. review-agent also keeps the combined high-risk grader, and the README has no run results.",
+      "checks": [
+        "0",
+        "0"
+      ],
+      "diff_bytes": 56417,
+      "judge_weighted_tokens": 36024,
+      "judge_usd": 0.23637,
+      "judge_wall_s": 6.5
+    }
+  ]
+}

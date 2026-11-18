@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "The RUN adds the four optional lines under a '# Optional' marker and keeps Base commit as the last required line. The text covers task-start with --part N, Brief file:, review-package, the reply language, the timeout and the commit per green item. Only the allowed files changed and the test run exits 0. The ste-check failure also occurs at the base, so it counts as a pass."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/architect-brief.test.mjs tests/roles.test.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 8906,
+  "judge_usd": 0.0509
+}

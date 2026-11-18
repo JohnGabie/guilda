@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "evals/ai-data/README.md records no eval run at all: no list of runs, no table of scores/tokens/time with and without, no injection baseline, and no hand-read verdict per criterion on the without-arm answers, all of which the brief requires and the KEY has."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/skills/ai-data.test.mjs",
+      "exit": 0,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 33914,
+  "judge_usd": 0.21125
+}

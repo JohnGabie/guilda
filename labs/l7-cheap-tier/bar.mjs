@@ -4,6 +4,8 @@ import { readdirSync } from 'node:fs';
 import { LAB_DIR, readJson, join, existsSync } from './lib.mjs';
 
 const arm = process.argv[2] || 'B1';
+const ORIGINAL = process.argv.includes('--original');
+// A rescore.json (offline re-judge with the fixed rules) replaces the pass flag unless --original.
 const K = 2;
 const cases = readdirSync(join(LAB_DIR, 'cases')).sort();
 const rows = [];
@@ -11,7 +13,12 @@ for (const c of cases) {
   const runs = [];
   for (let k = 1; k <= K; k++) {
     const p = join(LAB_DIR, 'runs', arm, `${c}-${k}`, 'result.json');
-    if (existsSync(p)) runs.push(readJson(p));
+    if (!existsSync(p)) continue;
+    const r = readJson(p);
+    const rp = join(LAB_DIR, 'runs', arm, `${c}-${k}`, 'rescore.json');
+    if (!ORIGINAL && existsSync(rp)) r.pass = readJson(rp).after.pass;
+    if (r.kind === 'review') r.rejections = 0; // a review case has no Reviewer of the arm: its verdict words are not rejections
+    runs.push(r);
   }
   rows.push({ c, kind: readJson(join(LAB_DIR, 'cases', c, 'case.json')).kind, runs });
 }

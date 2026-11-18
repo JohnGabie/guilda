@@ -1,0 +1,36 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "All required checks pass (ste-check failed at base too), and the skill text covers all seven steps and the Uses line. The dispatch-checks case reads the trace, and record-task is left unwritten with the step-1 reason stated, as in the KEY. One risk: the brief template Uses line became a placeholder, and tests/architect-brief.test.mjs, which was not run, may validate it."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 25583,
+  "judge_usd": 0.14359
+}

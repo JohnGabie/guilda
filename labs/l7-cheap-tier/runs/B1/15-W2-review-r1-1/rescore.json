@@ -1,0 +1,14 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "The run approves T2 and T24, but the KEY rejects both: T2 for the end-state order (exit 0 after a limit must end done), T24 for the AEX1 deny text being a gate when the spec makes it law. It rejects T13 as SMALL where the KEY says LARGE, citing a different defect (the 'agent handle' text) and missing the 'handle' ban flagging every verb and the R17 gap."
+  },
+  "checks": [],
+  "judge_weighted_tokens": 9667,
+  "judge_usd": 0.06294
+}

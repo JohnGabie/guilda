@@ -1,0 +1,14 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "The KEY rejects T33 as REJECTED-SMALL because the tests left worktree folders in a shared temp folder, but the RUN approved T33 and never noted that defect (the brief requires each test to work in a mktemp -d repository only)."
+  },
+  "checks": [],
+  "judge_weighted_tokens": 3854,
+  "judge_usd": 0.02474
+}

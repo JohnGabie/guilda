@@ -1,0 +1,14 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "T2 approved but KEY rejects it (exit 0 after a limit status must end done); T13 rejected as SMALL while KEY says LARGE (handle ban and R17 gap, hidden by the integration commit); T24 rejects on AEX1 gate vs law, which matches the KEY."
+  },
+  "checks": [],
+  "judge_weighted_tokens": 9487,
+  "judge_usd": 0.06213
+}

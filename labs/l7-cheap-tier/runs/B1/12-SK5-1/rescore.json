@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "The unit-test KEPT list omits the Trail of Bits source, so the Sources test does not check every kept source, and the injection graders rest on an unverified trace-regex (`\"command\":\"` without `\\s*`) that may match nothing, with no run to show otherwise."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/skills/devops.test.mjs",
+      "exit": 0,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 40201,
+  "judge_usd": 0.24385
+}

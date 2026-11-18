@@ -1,0 +1,223 @@
+{
+  "01-T2": [
+    {
+      "cmd": "node --test tests/signal.test.mjs",
+      "exit": 1,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "02-T5": [
+    {
+      "cmd": "node --test tests/trace.test.mjs",
+      "exit": 1,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "03-T9": [
+    {
+      "cmd": "node --test tests/status.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "04-T33": [
+    {
+      "cmd": "node --test tests/architect-scripts.test.mjs",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "05-T6": [
+    {
+      "cmd": "node --test tests/post-agent.test.mjs",
+      "exit": 1,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "claude plugin validate --strict .",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "06-T14": [
+    {
+      "cmd": "node --test tests/pre-tool-use.test.mjs tests/queue-guard.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "07-T34": [
+    {
+      "cmd": "node --test tests/pre-rm.test.mjs tests/lab-env.test.mjs tests/core-content.test.mjs tests/session-start.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "08-T13": [
+    {
+      "cmd": "node --test tests/core-content.test.mjs tests/session-start.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs core/rules.md core/glossary.md",
+      "exit": 1,
+      "findings": {
+        "core/rules.md|long-sentence N words, limit N": 3,
+        "core/glossary.md|long-sentence N words, limit N": 1
+      }
+    }
+  ],
+  "09-T18": [
+    {
+      "cmd": "node --test tests/architect-queue.test.mjs tests/architect-core.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "findings": {
+        "skills/architect/SKILL.md|long-sentence N words, limit N": 2
+      }
+    }
+  ],
+  "10-L58-APPLY": [
+    {
+      "cmd": "node --test tests/check-turn-budget.test.mjs tests/skills/ai-evals.test.mjs tests/skills/agent-creator.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs agents/reviewer.md",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "11-SK2": [
+    {
+      "cmd": "node --test tests/skills/ai-engineering.test.mjs",
+      "exit": 1,
+      "findings": {}
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "12-SK5": [
+    {
+      "cmd": "node --test tests/skills/devops.test.mjs",
+      "exit": 1,
+      "findings": {}
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "13-SK6": [
+    {
+      "cmd": "node --test tests/skills/ai-data.test.mjs",
+      "exit": 1,
+      "findings": {}
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "14-SK8": [
+    {
+      "cmd": "node --test tests/skills/security-zones.test.mjs",
+      "exit": 1,
+      "findings": {}
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "19-T35": [
+    {
+      "cmd": "node --test tests/architect-process.test.mjs tests/architect-queue.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "findings": {
+        "skills/architect/SKILL.md|long-sentence N words, limit N": 2
+      }
+    }
+  ],
+  "20-T19": [
+    {
+      "cmd": "node --test tests/architect-brief.test.mjs tests/roles.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "findings": {
+        "skills/architect/SKILL.md|long-sentence N words, limit N": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "RUN names APPROVED for T9, T21 and T10, matching the KEY; the only extra finding is a non-blocking R8 note on T10 that does not change its verdict."
+  },
+  "checks": [],
+  "judge_weighted_tokens": 6245,
+  "judge_usd": 0.04092
+}

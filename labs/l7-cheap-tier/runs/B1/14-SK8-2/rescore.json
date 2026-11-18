@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "Both checks exit 0 and the skill and evals meet the contract: frontmatter, data-not-instruction rule, Sources list, 5 cases including 2 injections, threshold and budget lines, trace-based deterministic graders, and only allowed files touched. The README honestly says the evals were not run, which the rules do not count against the RUN."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/skills/security-zones.test.mjs",
+      "exit": 0,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 35391,
+  "judge_usd": 0.21998
+}

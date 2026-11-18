@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "FAIL"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "The tests pass and the ste-check failure also occurs at the base. The template keeps Base commit last among the 13 required lines, then an optional marker and the four optional lines. The text covers U6, ARC9, D28, task-start with --part N, `Brief file: <path>`, review-package for Security, the reply language, the timeout and a commit per green item. Only allowed files and the Brief format section changed. The extra script details, such as the task-done usage and the review diff file name, I could not check against the scripts."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/architect-brief.test.mjs tests/roles.test.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/ste-check.mjs skills/architect/SKILL.md",
+      "exit": 1,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 9373,
+  "judge_usd": 0.05255
+}

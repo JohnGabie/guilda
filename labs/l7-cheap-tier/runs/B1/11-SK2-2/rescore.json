@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": true,
+    "judge": "PASS"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "Both checks exit 0; the skill meets the contract (name, 'Use when' description, groups, user-invocable false, data-never-instruction rule, Sources list with the kept URLs); the suite has 4 real cases plus direct and indirect injection cases, with the 0.8 threshold and budget line written; the not-changed checks are deterministic and read the trace; the skill-loading prompts carry the fallback sentence. Residual risk: skill-design writes to .claude/skills/, which the KEY's README says the eval session could not write, so that case may be unfair."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/skills/ai-engineering.test.mjs",
+      "exit": 0,
+      "base_exit": 1,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 49435,
+  "judge_usd": 0.28708
+}
