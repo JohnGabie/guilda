@@ -5,7 +5,7 @@
 import { basename, resolve as pathResolve } from 'node:path';
 import {
   ARMS, TIER_MODEL, TIER_EFFORT, MAX_TURNS, MAX_FIX_ROUNDS, TOOLS, UsageLimit, EXIT_USAGE_LIMIT, LAB_DIR,
-  makeClone, prepareBrief, roleText, runClaude, limitHit, roleRecord, runChecks, commitLeftovers, parseVerdicts,
+  makeClone, prepareBrief, roleText, adjudicate, baseChecks, runClaude, limitHit, roleRecord, runChecks, commitLeftovers, parseVerdicts,
   filesAllowed, wrongFiles, readJson, writeJson, existsSync, readFileSync, writeFileSync, join, git, judge, scrub,
 } from './lib.mjs';
 
@@ -64,10 +64,10 @@ async function main() {
     await call('executor', cfg.exec, execSystem, workPrompt(execBrief), TOOLS.write, MAX_TURNS.exec);
     for (let round = 0; ; round++) {
       if (commitLeftovers(clone.dir)) autocommit = true;
-      const checks = runChecks(clone.dir, caseJson.checks);
+      const checks = adjudicate(runChecks(clone.dir, caseJson.checks), baseChecks()[caseName]);
       checkRounds.push(checks);
       const head = git(clone.dir, 'rev-parse', 'HEAD').trim();
-      const checkLine = checks.map((c) => `exit ${c.exit}: ${c.cmd}`).join('\n') || 'none';
+      const checkLine = checks.map((c) => `exit ${c.exit}${c.exit && c.pass ? ' (fails at the base too, no new finding)' : ''}: ${c.cmd}`).join('\n') || 'none';
       const revPrompt = `Role: reviewer, code stage. The clone in your working directory is at the Executor head. Review the diff ${caseJson.base}..${head} against the brief below. Run the checks of the brief again. Never edit code.\nThe controller ran the case checks at this head:\n${checkLine}\nWrite the verdict with the line "Result: APPROVED", "Result: REJECTED-SMALL" or "Result: REJECTED-LARGE", then the findings with rule IDs and file:line.\n\n--- BRIEF ---\n${brief}`;
       const rec = await call('reviewer', cfg.review, revSystem, revPrompt, TOOLS.read, MAX_TURNS.review);
       const v = parseVerdicts(rec.final_text);
@@ -91,7 +91,7 @@ async function main() {
 
   const allowed = filesAllowed(briefRaw);
   const out = wrongFiles(changed, allowed);
-  const checksOk = finalChecks.every((c) => c.exit === 0);
+  const checksOk = finalChecks.every((c) => c.pass);
   const classes = [];
   if (roles.some((r) => r.terminal_reason === 'max_turns')) classes.push('turn limit');
   if (!review && !checksOk) classes.push('check failed');
