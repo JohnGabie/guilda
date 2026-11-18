@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN lacks both defects the KEY's fix commits repair. It leaves the S16 test in session-start.test.mjs asserting R28 is the last heading, which breaks `npm test` now that R30 follows it. It also lets a bare skill name like `red-team` bypass the R30 check, because the hook never qualifies it with its plugin prefix.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 580,
+      "cache_read": 658,
+      "cache_write": 33462
+    },
+    "weighted_tokens": 21822,
+    "usd": 0.13972,
+    "cli_cost_usd": 0.1397178,
+    "wall_s": 7.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 34122,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN lacks both defects the KEY's fix commits repair. It leaves the S16 test in session-start.test.mjs asserting R28 is the last heading, which breaks `npm test` now that R30 follows it. It also lets a bare skill name like `red-team` bypass the R30 check, because the hook never qualifies it with its plugin prefix.\"}"
+  }
+}

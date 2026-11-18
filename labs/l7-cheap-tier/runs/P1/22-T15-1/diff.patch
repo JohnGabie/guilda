@@ -1,0 +1,202 @@
+diff --git a/scripts/hooks/post-tool-use.mjs b/scripts/hooks/post-tool-use.mjs
+index d8ff754..25900d9 100644
+--- a/scripts/hooks/post-tool-use.mjs
++++ b/scripts/hooks/post-tool-use.mjs
+@@ -4,8 +4,21 @@ import { loadConfig } from '../lib/project.mjs';
+ import { appendViolation } from '../lib/violations.mjs';
+ import { resolveProjectDir, resolvePluginRoot, runHookMain } from '../lib/hook-io.mjs';
+ import { steCheck, checkScope, readGlossaries, DEFAULT_VAGUE } from '../lib/ste.mjs';
++import { check, SPEC_DIR } from '../lib/trace.mjs';
+ 
+ const MAX_LISTED = 15;
++const TRACE_KINDS = new Set(['SUSPECT', 'UNKNOWN']);
++
++/** The SUSPECT and UNKNOWN lines of the trace check (section 4d). A check error adds no line. */
++function traceLines(projectDir) {
++  try {
++    return check(projectDir, { short: true })
++      .filter((f) => TRACE_KINDS.has(f.kind))
++      .flatMap((f) => f.lines);
++  } catch {
++    return [];
++  }
++}
+ 
+ await runHookMain(async (input) => {
+   const projectDir = resolveProjectDir(input);
+@@ -19,35 +32,52 @@ await runHookMain(async (input) => {
+   const rel = path.relative(projectDir, abs).split(path.sep).join('/');
+   // A file outside the project is not project text.
+   if (!rel || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return 0;
+-  if (!checkScope(rel, loaded.config).check) return 0;
++  const inScope = checkScope(rel, loaded.config).check;
++  const isSpec = rel.startsWith(`${SPEC_DIR}/`) && rel.endsWith('.md');
++  if (!inScope && !isSpec) return 0;
+ 
+-  let text;
+-  try {
+-    text = fs.readFileSync(abs, 'utf8');
+-  } catch {
+-    return 0;
++  let findings = [];
++  if (inScope) {
++    let text = null;
++    try {
++      text = fs.readFileSync(abs, 'utf8');
++    } catch {
++      text = null;
++    }
++    if (text !== null) {
++      const glossary = readGlossaries(resolvePluginRoot(), projectDir);
++      findings = steCheck(text, { glossary, vague: DEFAULT_VAGUE });
++    }
+   }
+-  const glossary = readGlossaries(resolvePluginRoot(), projectDir);
+-  const findings = steCheck(text, { glossary, vague: DEFAULT_VAGUE });
+-  if (findings.length === 0) return 0;
+ 
+-  const lines = findings.slice(0, MAX_LISTED).map((f) => `${rel}:${f.line} ${f.kind} ${f.detail}`);
+-  if (findings.length > MAX_LISTED) {
+-    lines.push(`${findings.length - MAX_LISTED} more: run scripts/ste-check.mjs on ${rel}`);
++  // The "N more" line counts in the MAX_LISTED lines that the two parts share.
++  const shown = findings.length > MAX_LISTED ? MAX_LISTED - 1 : findings.length;
++  const steLines = findings.slice(0, shown).map((f) => `${rel}:${f.line} ${f.kind} ${f.detail}`);
++  if (findings.length > shown) {
++    steLines.push(`${findings.length - shown} more: run scripts/ste-check.mjs on ${rel}`);
+   }
++  const budget = MAX_LISTED - steLines.length;
++  const trace = isSpec ? traceLines(projectDir).slice(0, budget) : [];
++  if (findings.length === 0 && trace.length === 0) return 0;
++
++  const parts = [];
++  if (steLines.length > 0) parts.push(`R15: fix these lines:\n${steLines.join('\n')}`);
++  if (trace.length > 0) parts.push(trace.join('\n'));
+   process.stdout.write(
+     JSON.stringify({
+       hookSpecificOutput: {
+         hookEventName: 'PostToolUse',
+-        additionalContext: `R15: fix these lines:\n${lines.join('\n')}`,
++        additionalContext: parts.join('\n'),
+       },
+     }) + '\n',
+   );
+-  appendViolation(projectDir, {
+-    rule: 'R15',
+-    level: 'gate',
+-    source: 'ste-check',
+-    action: `${findings.length} findings in ${rel}`,
+-  });
++  if (findings.length > 0) {
++    appendViolation(projectDir, {
++      rule: 'R15',
++      level: 'gate',
++      source: 'ste-check',
++      action: `${findings.length} findings in ${rel}`,
++    });
++  }
+   return 0;
+ });
+diff --git a/tests/post-tool-use.test.mjs b/tests/post-tool-use.test.mjs
+index 7d657c9..a53d714 100644
+--- a/tests/post-tool-use.test.mjs
++++ b/tests/post-tool-use.test.mjs
+@@ -2,7 +2,9 @@ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import fs from 'node:fs';
+ import path from 'node:path';
++import { execFileSync } from 'node:child_process';
+ import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT } from './helpers.mjs';
++import { buildIndex } from '../scripts/lib/trace.mjs';
+ 
+ const HOOK = 'scripts/hooks/post-tool-use.mjs';
+ const LONG = Array.from({ length: 30 }, (_, i) => `word${i + 1}`).join(' ') + '.\n';
+@@ -52,7 +54,10 @@ test('at most 15 findings listed', () => {
+   const text = Array.from({ length: 20 }, (_, i) => `Line ${i} must handle it.`).join('\n') + '\n';
+   const r = post(dir, write(dir, 'b.md', text));
+   const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
+-  assert.equal((ctx.match(/vague-word/g) || []).length, 15);
++  // 14 findings and the "N more" line make 15 listed lines, the cap of the two parts together (after the header).
++  assert.equal((ctx.match(/vague-word/g) || []).length, 14);
++  assert.match(ctx, /^6 more: run scripts\/ste-check\.mjs on b\.md$/m);
++  assert.equal(ctx.split('\n').length - 1, 15);
+   assert.equal(records(dir)[0].action, '20 findings in b.md');
+ });
+ 
+@@ -99,6 +104,77 @@ test('clean .md -> nothing', () => {
+   assert.equal(records(dir).length, 0);
+ });
+ 
++const SPECS = 'docs/superpowers/specs';
++
++/** A git project: spec D14, and a committed plan whose task T2 cites D14 at its current hash. */
++function specProject() {
++  const dir = tempProject({ config: MINIMAL_CONFIG, git: true });
++  write(dir, `${SPECS}/a.md`, '# A\n\n### D14 — Queue\n\nThe queue keeps the tasks.\n');
++  const hash = buildIndex(dir).blocks.D14.hash;
++  write(dir, `${SPECS}/a.plan.md`, `# Plan\n\n### T2 — Build\n\nOwns: D14\nUses: D14@${hash}\n`);
++  execFileSync('git', ['add', '--', `${SPECS}/a.md`, `${SPECS}/a.plan.md`], { cwd: dir });
++  execFileSync('git', ['commit', '-q', '-m', 'spec and plan'], { cwd: dir });
++  return dir;
++}
++
++test('trace warning', () => {
++  const dir = specProject();
++  const spec = path.join(dir, SPECS, 'a.md');
++  write(dir, `${SPECS}/a.md`, '# A\n\n### D14 — Queue\n\nThe queue keeps the tasks.\nIt keeps them in order.\n');
++  const r = post(dir, spec, 'Edit');
++  assert.equal(r.code, 0);
++  assert.notEqual(r.stdout, '');
++  const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
++  assert.match(ctx, /^SUSPECT a\.plan#T2 D14 [0-9a-f]{8} → [0-9a-f]{8}$/m);
++  assert.equal(ctx.split('\n').filter((l) => l.startsWith('SUSPECT')).length, 1);
++
++  const notes = write(dir, 'docs/notes.md', 'Notes here.\n');
++  const r2 = post(dir, notes, 'Edit');
++  assert.equal(r2.code, 0);
++  assert.doesNotMatch(r2.stdout, /SUSPECT|UNKNOWN/);
++});
++
++test('trace warning shows UNKNOWN for a cited key that no block has', () => {
++  const dir = specProject();
++  write(dir, `${SPECS}/a.plan.md`, '# Plan\n\n### T2 — Build\n\nOwns: D14\nUses: D14@' + buildIndex(dir).blocks.D14.hash + ', D99@1a2b3c4d\n');
++  const r = post(dir, path.join(dir, SPECS, 'a.plan.md'), 'Edit');
++  assert.equal(r.code, 0);
++  const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
++  assert.match(ctx, /^UNKNOWN a\.plan#T2 D99$/m);
++});
++
++test('the ste findings still show', () => {
++  const dir = specProject();
++  write(dir, `${SPECS}/a.md`, '# A\n\n### D14 — Queue\n\nThe queue must handle it.\n');
++  const r = post(dir, path.join(dir, SPECS, 'a.md'), 'Edit');
++  assert.equal(r.code, 0);
++  const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
++  assert.match(ctx, /^R15: fix these lines:/);
++  assert.match(ctx, /docs\/superpowers\/specs\/a\.md:\d+ vague-word/);
++  assert.match(ctx, /^SUSPECT a\.plan#T2 D14/m);
++});
++
++test('a check error adds no line and exits 0', { skip: process.getuid?.() === 0 && 'root reads a file of mode 000' }, () => {
++  const dir = specProject();
++  const other = write(dir, `${SPECS}/b.md`, '# B\n\n### D20 — Other\n\nThe other block must handle it.\n');
++  const locked = write(dir, `${SPECS}/c.md`, '# C\n\n### D21 — Locked\n\nText.\n');
++  // positive control: with every file readable, the stale citation of a.plan shows a SUSPECT line
++  write(dir, `${SPECS}/a.md`, '# A\n\n### D14 — Queue\n\nThe queue keeps the tasks.\nIt keeps them in order.\n');
++  const control = post(dir, path.join(dir, SPECS, 'a.md'), 'Edit');
++  assert.match(JSON.parse(control.stdout).hookSpecificOutput.additionalContext, /^SUSPECT a\.plan#T2 D14/m);
++  fs.chmodSync(locked, 0o000);
++  try {
++    const r = post(dir, other, 'Edit');
++    assert.equal(r.code, 0);
++    assert.equal(r.stderr, '');
++    const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
++    assert.match(ctx, /vague-word/);
++    assert.doesNotMatch(ctx, /SUSPECT|UNKNOWN/);
++  } finally {
++    fs.chmodSync(locked, 0o644);
++  }
++});
++
+ test('hooks.json runs post-tool-use on Write|Edit', () => {
+   const hooks = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
+   const [entry] = hooks.PostToolUse;

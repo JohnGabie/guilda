@@ -1,0 +1,29 @@
+{
+  "verdict": "ERROR",
+  "why": "no JSON in the judge reply",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1105,
+      "cache_read": 658,
+      "cache_write": 17852
+    },
+    "weighted_tokens": 14031,
+    "usd": 0.08253,
+    "cli_cost_usd": 0.0825278,
+    "wall_s": 11.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 18512,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN meets the S13 contract: exact notice text as one context part plus systemMessage, only at startup and clear, a bounded wait on the session-ID marker, and a marker hook that writes only {sessionId, at}. All named tests exist, and both checks exit 0. It omits the KEY's .gitignore entry for the marker, which the brief does not require.\"}"
+  }
+}

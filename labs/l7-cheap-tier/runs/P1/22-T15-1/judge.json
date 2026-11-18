@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "why": "Both checks exit 0 and the RUN meets every Contract item: trace SUSPECT/UNKNOWN lines after a spec edit, a shared 15-line cap, no refusal, and a check error adds no line. The one deviation is that it counts the 'N more' line in the cap and edits the old 15-findings test to match. That is a defensible reading of '15 lines at most' and stays inside the allowed files.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1559,
+      "cache_read": 658,
+      "cache_write": 12255
+    },
+    "weighted_tokens": 12035,
+    "usd": 0.06468,
+    "cli_cost_usd": 0.06467980000000001,
+    "wall_s": 13.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 12915,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0 and the RUN meets every Contract item: trace SUSPECT/UNKNOWN lines after a spec edit, a shared 15-line cap, no refusal, and a check error adds no line. The one deviation is that it counts the 'N more' line in the cap and edits the old 15-findings test to match. That is a defensible reading of '15 lines at most' and stays inside the allowed files.\"}"
+  }
+}

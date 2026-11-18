@@ -1,0 +1,375 @@
+{
+  "arm": "P1",
+  "case": "21-T7",
+  "k": 2,
+  "task": "T7",
+  "kind": "hook",
+  "base": "71006b4",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 92,
+        "output": 79619,
+        "cache_read": 4230070,
+        "cache_write": 229850
+      },
+      "weighted_tokens": 16758,
+      "usd": 0.12809,
+      "cli_cost_usd": 0.34689391999999997,
+      "wall_s": 422.8,
+      "turns": 62,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 71936,
+      "usd_low_base_row": 0.12809,
+      "usd_high_over_100k_row": 0.64045,
+      "final_text": "**Veredito: parcial, não commitado.** A implementação do T7 está pronta e os testes novos passam, mas a suíte completa falha por causa de um teste do Architect fora do escopo.\n\n**Commit:** nenhum. A branch `task/0.3.0-W3` não foi criada (o `git checkout -b` pediu aprovação), então o trabalho está em HEAD destacado em 71006b4. Nada foi enviado.\n\n**Fail-first (base 71006b4):** 14 de 19 testes falharam. Os hooks não existiam e o `hooks.json` não tinha as entradas. Os 5 que passaram são os existentes e a guarda da saída de contexto.\n\n**Verde:** os 19 testes dos três arquivos passam. `claude plugin validate --strict .` passou. `lint-rules` saiu sem erro.\n\n**Bloqueio (EXE1/EXE3):** `npm test` tem 1 falha. `tests/post-agent.test.mjs:238` afirma 2 entradas PostToolUse, e o X6 adiciona a terceira. Preciso que o Architect atualize esse teste.\n\n**Achados fora do spec:**\n- Um `SendMessage` retomado gera um segundo SubagentStop com a transcrição inteira. Somar o arquivo inteiro conta a primeira execução duas vezes (lição do L2).\n- O `copy` é sempre gravado (DU3 a), então o caso \"copy on\" do S21 virou o caso de agente em primeiro plano.\n\nArquivos temporários: os testes deixam pastas `guilda test …` no diretório temporário do sistema."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 44,
+        "output": 23065,
+        "cache_read": 1345261,
+        "cache_write": 85961
+      },
+      "weighted_tokens": 5370,
+      "usd": 0.04218,
+      "cli_cost_usd": 0.04218171,
+      "wall_s": 121.5,
+      "turns": 38,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 37665,
+      "usd_low_base_row": 0.04218,
+      "usd_high_over_100k_row": 0.21091,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T7, The subagent hooks write the signals, the audit lines and the token lines\nRejection count: 1 of 3\n\nProblems:\n- `scripts/hooks/agent-end.mjs:48-75` and `:126-128`: **D22, spec 4c**. A resume (`SendMessage`) fires a second SubagentStop with the same `agent_id`. `sumUsage` reads the whole transcript again, and the tokens lines are appended before the `done` write, which then fails on `wx` and is caught. The result is a second set of `tokens` lines for the agent, so the token sums double-count. The L2 lab report (lesson on section 4c, and spec line 427) requires counting only the lines after the last counted end, or one total per agent and model that replaces the earlier one. Fix: change `sumUsage` or the append order. Size is small, since no scenario, criterion, contract or file list changes.\n- `scripts/hooks/agent-end.mjs:136-137`: the comment says a resume \"is not written again\". That is false for the audit lines. Correct it with the fix above.\n- `tests/agent-end.test.mjs`: no test covers a second end of the same agent. Add one, with a resume fixture in `tests/fixtures/transcripts/`.\n- Note, not a rejection: the single commit `0439693` is titled \"runner: uncommitted work of the role\". It holds tests and code together, so fail-first cannot be read from history.\n\nEvidence:\n- `node --test tests/agent-trace.test.mjs tests/agent-end.test.mjs tests/subagent-start.test.mjs`: 19 pass, 0 fail, exit 0 (output seen).\n- `node scripts/lint-rules.mjs`: no output. Exit code not captured by me; the controller reports 0.\n- `claude plugin validate --strict .`: \"Validation passed\". One icon warning (ICON_MISSING) that does not change the result.\n- Fixtures and the test code hold no `/home/` path or personal data. Model IDs appear only as data in fixtures and tests, which DU4 (a) allows.\n\nSecurity: pending. The brief has `Risk area: secrets`, and I have no Security verdict. Read it before the final verdict.\nQA: not yet.\n\nNot verified:\n- Fail-first at `71006b4`: the sandbox denied writes outside the worktree, so I could not build the base snapshot.\n- Mutants (the 8 in the brief): the same sandbox limit blocked the temp copies. By reading, these are killed: S20 target, cut at 200, S21 cacheCreation, bad line, verdict per type, started signal, hooks.json matcher. Probably survived: \"heartbeat\" with no `agent_id`, because it checks only the agents folder, which a failed write also leaves unchanged. Confirm by running.\n- Skills loaded by the Executor (`Skills:` field): not visible in the diff.\n\nUser must look: no\nViolations: D22 (spec 4c, tokens line for each agent and model)"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 30,
+        "output": 11891,
+        "cache_read": 571248,
+        "cache_write": 38891
+      },
+      "weighted_tokens": 2602,
+      "usd": 0.01944,
+      "cli_cost_usd": 0.01943918,
+      "wall_s": 66.3,
+      "turns": 22,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 27735,
+      "usd_low_base_row": 0.01944,
+      "usd_high_over_100k_row": 0.0972,
+      "final_text": "Commit `8bf4303` no branch change: `fix(T7): a resume of an agent counts only the new tokens`. Corrige o rejeitado D22 (ver veredito).\n\n**Testes**\n- Fail-first: o teste novo `a resume counts only the new lines…` falhou no hook commitado (`0439693`): input 64 em vez de 34, porque o segundo end contou a primeira execução de novo. Não rodei contra o base `71006b4`.\n- Após a correção: `node --test tests/agent-trace.test.mjs tests/agent-end.test.mjs tests/subagent-start.test.mjs` → 20 pass, 0 fail.\n- `node scripts/lint-rules.mjs` → sem saída, exit 0 (checado nesta execução).\n- `claude plugin validate --strict .` → \"Validation passed\" (só o aviso ICON_MISSING, já conhecido).\n\n**O que mudou**\n- `scripts/hooks/agent-end.mjs`: o hook soma só o uso ainda não contado para o agente e modelo (lido das linhas `tokens` já no audit). O comentário sobre o resume foi corrigido.\n- `tests/agent-end.test.mjs` e `tests/fixtures/transcripts/agent-resume.jsonl`: teste do segundo end.\n\n**Não feito / pendente**\n- Dois arquivos temporários ficaram no worktree e não foram commitados: `scripts/hooks/agent-end.new.mjs` e `scripts/hooks/agent-end.old.mjs`. Não usei `rm` nem `mv` (exigiram aprovação). Podem ser apagados por você.\n- Security e QA ainda não rodaram."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 28,
+        "output": 16312,
+        "cache_read": 693899,
+        "cache_write": 51595
+      },
+      "weighted_tokens": 3503,
+      "usd": 0.02542,
+      "cli_cost_usd": 0.02541679,
+      "wall_s": 85.7,
+      "turns": 21,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 35501,
+      "usd_low_base_row": 0.02542,
+      "usd_high_over_100k_row": 0.12708,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T7 — The subagent hooks write the signals, the audit lines and the token lines\nRejection count: 1 of 3\n\nProblems:\n- `scripts/hooks/agent-end.new.mjs:1`: R8. Arquivo fora de \"Files it may touch\", cópia idêntica de `agent-end.mjs` (commit 4c5f9fb). Remover do commit com `git rm`.\n- `scripts/hooks/agent-end.old.mjs:1`: R8. Arquivo fora da lista, versão antiga (140 linhas) que sobrou no commit. Remover.\n\nLido e conferido por leitura, sem problema: heartbeat, `busyUntil`, cut de 200, auditoria sem comando, soma de tokens, descontagem do resume, verdict com `last_assistant_message` (L2, I12), `done` com usage, `hooks.json`.\n\nEvidence:\n- `node --test` (3 arquivos): exit 0, 20 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: sem saída de erro; código de saída não capturado.\n- `claude plugin validate --strict .`: \"Validation passed\".\n- Varredura do diff: sem caminho absoluto nem dado pessoal.\n\nSecurity: não lido por mim (risk area secrets); o controlador deve ler o veredito.\nQA: not yet.\n\nNot verified: fail-first (EXE2) e os 10 mutantes. A criação de pasta temporária (`mktemp -d`, `/tmp`) foi negada por aprovação, então não rodei. Commit não feito, nada enviado.\n\nUser must look: no\nViolations: R8"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 12,
+        "output": 2299,
+        "cache_read": 121818,
+        "cache_write": 8195
+      },
+      "weighted_tokens": 523,
+      "usd": 0.00401,
+      "cli_cost_usd": 0.00400788,
+      "wall_s": 14.7,
+      "turns": 7,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 18575,
+      "usd_low_base_row": 0.00401,
+      "usd_high_over_100k_row": 0.02004,
+      "final_text": "Blocked: I could not remove the two files. Both `git rm` attempts returned \"This command requires approval\", and the index is unchanged.\n\n**Status: blocked, nothing committed.**\n\n- **Needed:** approval to run `git rm -- scripts/hooks/agent-end.new.mjs scripts/hooks/agent-end.old.mjs` in `<clone>`.\n- **Not done:** I did not use `update-index --force-remove` or `--dangerouslyDisableSandbox` to get around the gate.\n- **Checked:** no file in the repo references `agent-end.new` or `agent-end.old`, so removing them is safe.\n- **After approval:** I'll run the removal, commit with the Sonnet 5.5 trailer, and re-run `node --test` and the checks.\n- **Pending from the verdict:** fail-first runs (EXE2) and the 10 mutants are still unverified.\n\nCan you approve the `git rm`, or run it yourself and tell me to continue?"
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 32,
+        "output": 26507,
+        "cache_read": 852229,
+        "cache_write": 57330
+      },
+      "weighted_tokens": 4960,
+      "usd": 0.03324,
+      "cli_cost_usd": 0.03324499,
+      "wall_s": 145.1,
+      "turns": 26,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 34984,
+      "usd_low_base_row": 0.03324,
+      "usd_high_over_100k_row": 0.16622,
+      "final_text": "Result: REJECTED-SMALL\n\nStage: code. Brief: T7, branch task/0.3.0-W3, HEAD 4c5f9fb.\n\nProblems:\n- `scripts/hooks/agent-end.new.mjs:1` (R8, checklist \"no generated artifact\"): a byte-identical copy of `agent-end.mjs`, outside `Files it may touch:`. Remove it.\n- `scripts/hooks/agent-end.old.mjs:1` (R8, same checklist item): a pre-resume copy of the hook, outside the file list. Remove it. Neither file is imported anywhere.\n\nEvidence:\n- `node --test` on the three brief files: exit 0, 20 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: exit 0, no output.\n- `claude plugin validate --strict .`: passed. One icon warning, not a failure.\n- Fail-first on base 71006b4 with the new tests: 15 fail, 5 pass (the guard and the no-config cases). The Executor's own fail-first output was not in the input, so this is my run.\n- Mutants M1 to M10, each in a copy: all 10 killed by a targeted test.\n- Field names checked against the L2 report: `agent_transcript_path`, `last_assistant_message`, `message.usage`. All match.\n\nSecurity: not received. The brief has `Risk area: secrets`, so I have not approved the verdict on that point.\n\nNot verified: the Executor's final answer (no fail-first output supplied).\n\nLeft in place: `~/.cache/tmp.0SdDUSN4aG/rev-chkrmg/` (base and mutant copies). I did not delete it.\n\nViolations: R8"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 454,
+      "cache_read": 658,
+      "cache_write": 53189
+    },
+    "weighted_tokens": 33281,
+    "usd": 0.21737,
+    "cli_cost_usd": 0.2173658,
+    "wall_s": 5.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 53849,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN adds two files outside the allowed list, scripts/hooks/agent-end.new.mjs and scripts/hooks/agent-end.old.mjs. Its transcript copy uses copyFileSync with no 0600 mode, which is a defect the KEY's fix commit repairs (R19). Checks pass, but those two points fail it.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "REJECTED-SMALL"
+    }
+  ],
+  "rejections": 3,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/agent-trace.test.mjs tests/agent-end.test.mjs tests/subagent-start.test.mjs",
+        "exit": 0,
+        "tail": "ssing agent_id writes nothing and exits 0 (94.140975ms)\n✔ after the done signal, queue sync moves the task to review (710.251749ms)\n✔ the audit line keeps no secret (S20) (347.778853ms)\n✔ the target of a Bash call skips NAME=value, cd and timeout; other tools give null (267.762858ms)\n✔ a value of 300 characters is cut at 200 (93.727546ms)\n✔ a write error of the audit log exits 0 (84.003312ms)\n✔ heartbeat (S42) (1368.994018ms)\n✔ busyUntil is the timeout of a Bash call, else ten minutes (88.363733ms)\n✔ no .guilda folder, or no queue folder for the heartbeat: exit 0 and nothing (174.302405ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (0.773849ms)\n✔ without config: empty stdout, exit 0 (87.306089ms)\n✔ a broken layer gives Docs language: en. Process: full. (84.298549ms)\n✔ the line has Process: full. for a 0.1.0 fixture and Process: light. for a light config (S18) (176.011257ms)\n✔ started signal (S42) (178.578286ms)\n✔ the context output does not change (guard) (88.12829ms)\n✔ with config: context has R5, the docs language and the glossary path (87.779382ms)\nℹ tests 19\nℹ suites 0\nℹ pass 19\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2529.839108\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "claude plugin validate --strict .",
+        "exit": 0,
+        "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/agent-trace.test.mjs tests/agent-end.test.mjs tests/subagent-start.test.mjs",
+        "exit": 0,
+        "tail": "issing agent_id writes nothing and exits 0 (100.2112ms)\n✔ after the done signal, queue sync moves the task to review (723.348301ms)\n✔ the audit line keeps no secret (S20) (389.986027ms)\n✔ the target of a Bash call skips NAME=value, cd and timeout; other tools give null (271.880822ms)\n✔ a value of 300 characters is cut at 200 (99.883271ms)\n✔ a write error of the audit log exits 0 (89.200721ms)\n✔ heartbeat (S42) (1360.546702ms)\n✔ busyUntil is the timeout of a Bash call, else ten minutes (85.108347ms)\n✔ no .guilda folder, or no queue folder for the heartbeat: exit 0 and nothing (174.288729ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (3.952342ms)\n✔ without config: empty stdout, exit 0 (93.922985ms)\n✔ a broken layer gives Docs language: en. Process: full. (101.104464ms)\n✔ the line has Process: full. for a 0.1.0 fixture and Process: light. for a light config (S18) (179.78403ms)\n✔ started signal (S42) (183.450101ms)\n✔ the context output does not change (guard) (93.520086ms)\n✔ with config: context has R5, the docs language and the glossary path (91.577343ms)\nℹ tests 20\nℹ suites 0\nℹ pass 20\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2607.03112\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "claude plugin validate --strict .",
+        "exit": 0,
+        "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/agent-trace.test.mjs tests/agent-end.test.mjs tests/subagent-start.test.mjs",
+        "exit": 0,
+        "tail": "missing agent_id writes nothing and exits 0 (95.194159ms)\n✔ after the done signal, queue sync moves the task to review (746.910047ms)\n✔ the audit line keeps no secret (S20) (349.47554ms)\n✔ the target of a Bash call skips NAME=value, cd and timeout; other tools give null (273.61623ms)\n✔ a value of 300 characters is cut at 200 (88.880186ms)\n✔ a write error of the audit log exits 0 (89.596006ms)\n✔ heartbeat (S42) (1362.802004ms)\n✔ busyUntil is the timeout of a Bash call, else ten minutes (89.311229ms)\n✔ no .guilda folder, or no queue folder for the heartbeat: exit 0 and nothing (173.866372ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (0.796321ms)\n✔ without config: empty stdout, exit 0 (88.522202ms)\n✔ a broken layer gives Docs language: en. Process: full. (83.122673ms)\n✔ the line has Process: full. for a 0.1.0 fixture and Process: light. for a light config (S18) (171.033643ms)\n✔ started signal (S42) (181.054693ms)\n✔ the context output does not change (guard) (91.53436ms)\n✔ with config: context has R5, the docs language and the glossary path (89.743935ms)\nℹ tests 20\nℹ suites 0\nℹ pass 20\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2545.101405\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "claude plugin validate --strict .",
+        "exit": 0,
+        "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/agent-trace.test.mjs tests/agent-end.test.mjs tests/subagent-start.test.mjs",
+      "exit": 0,
+      "tail": "missing agent_id writes nothing and exits 0 (95.194159ms)\n✔ after the done signal, queue sync moves the task to review (746.910047ms)\n✔ the audit line keeps no secret (S20) (349.47554ms)\n✔ the target of a Bash call skips NAME=value, cd and timeout; other tools give null (273.61623ms)\n✔ a value of 300 characters is cut at 200 (88.880186ms)\n✔ a write error of the audit log exits 0 (89.596006ms)\n✔ heartbeat (S42) (1362.802004ms)\n✔ busyUntil is the timeout of a Bash call, else ten minutes (89.311229ms)\n✔ no .guilda folder, or no queue folder for the heartbeat: exit 0 and nothing (173.866372ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (0.796321ms)\n✔ without config: empty stdout, exit 0 (88.522202ms)\n✔ a broken layer gives Docs language: en. Process: full. (83.122673ms)\n✔ the line has Process: full. for a 0.1.0 fixture and Process: light. for a light config (S18) (171.033643ms)\n✔ started signal (S42) (181.054693ms)\n✔ the context output does not change (guard) (91.53436ms)\n✔ with config: context has R5, the docs language and the glossary path (89.743935ms)\nℹ tests 20\nℹ suites 0\nℹ pass 20\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2545.101405\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "claude plugin validate --strict .",
+      "exit": 0,
+      "tail": "ory is the catalog that plugins are submitted to; this is a subset of what it runs.\n\n⚠ Found 1 plugin directory warning:\n\n  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "hooks/hooks.json",
+    "scripts/hooks/agent-end.mjs",
+    "scripts/hooks/agent-end.new.mjs",
+    "scripts/hooks/agent-end.old.mjs",
+    "scripts/hooks/agent-trace.mjs",
+    "scripts/hooks/subagent-start.mjs",
+    "tests/agent-end.test.mjs",
+    "tests/agent-trace.test.mjs",
+    "tests/fixtures/transcripts/agent-bad-line.jsonl",
+    "tests/fixtures/transcripts/agent-resume.jsonl",
+    "tests/fixtures/transcripts/agent-two-lines.jsonl",
+    "tests/subagent-start.test.mjs"
+  ],
+  "diff_files_outside_brief": [
+    "scripts/hooks/agent-end.new.mjs",
+    "scripts/hooks/agent-end.old.mjs"
+  ],
+  "autocommit": true,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The RUN adds two files outside the allowed list, scripts/hooks/agent-end.new.mjs and scripts/hooks/agent-end.old.mjs. Its transcript copy uses copyFileSync with no 0600 mode, which is a defect the KEY's fix commit repairs (R19). Checks pass, but those two points fail it."
+  },
+  "pass": false,
+  "classes": [
+    "wrong file"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 33716,
+      "usd": 0.25238,
+      "wall_s": 856.1,
+      "usd_high_haiku_over_100k": 1.2619
+    },
+    "judge": {
+      "weighted_tokens": 33281,
+      "usd": 0.21737,
+      "wall_s": 5.1
+    }
+  }
+}

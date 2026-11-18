@@ -1,0 +1,171 @@
+{
+  "arm": "P1",
+  "case": "26-T27",
+  "k": 1,
+  "task": "T27",
+  "kind": "hook",
+  "base": "d4d86f9",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 38,
+        "output": 34763,
+        "cache_read": 901056,
+        "cache_write": 109071
+      },
+      "weighted_tokens": 7298,
+      "usd": 0.04821,
+      "cli_cost_usd": 0.048210060000000006,
+      "wall_s": 237.3,
+      "turns": 27,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 37414,
+      "usd_low_base_row": 0.04821,
+      "usd_high_over_100k_row": 0.24105,
+      "final_text": "**Veredito:** concluído, com uma pergunta para o Architect.\n\n**Commit:** `31d8679` em `task/0.2.0-T27`.\n\n**Fail-first (base d4d86f9):** 5 testes novos falharam pelo motivo certo: as três variantes de S13, o marcador de sessão errada/ilegível e `extension-marker` (script inexistente). Três testes passaram no base por trivialidade (o base não emite aviso nenhum): \"extension loaded: no notice\", \"no notice at compact\" e \"no .guilda folder: only the R28 notice\".\n\n**Depois:** `node --test` de session-start e extension-marker: 38/38. `npm test`: 605/605. `claude plugin validate --strict plugins/guilda-skills`: passou. `lint-rules`: sem saída de erro (código de saída não capturado).\n\n**Não feito:**\n- QA das duas sessões ao vivo e o S13 manual (RL4/G6).\n- Relatório do L4 não está no repositório; usei o método do brief.\n- `.extension-live.json` não entra em `.gitignore`: `IGNORED` fica em `scripts/lib/violations.mjs`, fora da lista. Precisa de decisão do Architect (EXE4).\n- O trailer usei como `Co-Authored-By: Claude Sonnet 5.5`, sem o prefixo duplicado do brief."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 34,
+        "output": 15409,
+        "cache_read": 652807,
+        "cache_write": 44062
+      },
+      "weighted_tokens": 3192,
+      "usd": 0.02305,
+      "cli_cost_usd": 0.02304837,
+      "wall_s": 149.2,
+      "turns": 24,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 29038,
+      "usd_low_base_row": 0.02305,
+      "usd_high_over_100k_row": 0.11524,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T27, the session start notice for an extension that did not load (S13)\nRejection count: 0 of 3\nSecurity: not applicable (Risk area: none)\nQA: not yet\n\n**Problemas**\n- `scripts/lib/violations.mjs:20` (fora da lista de arquivos): o `.extension-live.json` não entra no `IGNORED`, e o hook da extensão não o põe no `.guilda/.gitignore`. Cada início de sessão reescreve o arquivo, então ele aparece como não rastreado nos projetos. Não bloqueia; o Architect decide.\n- `tests/session-start.test.mjs` (linha do \"does not say which one is missing\"): o `doesNotMatch` checa a constante, não a saída. A igualdade exata de `systemMessage` cobre a saída. Menor.\n\n**Evidência**\n- `npm test`: 605 passam, 0 falham.\n- `node --test tests/session-start.test.mjs tests/extension-marker.test.mjs`: 38 passam, 0 falham.\n- `claude plugin validate --strict .`: \"Validation passed\".\n- `node scripts/lint-rules.mjs`: sem saída; o código de saída não foi capturado separadamente.\n- Os 5 arquivos do diff estão todos em \"Files it may touch\". Não há caminho absoluto nem dado pessoal.\n- O trailer do commit está correto.\n\n**Não verificado**\n- Fail-first (EXE2): não consegui criar a cópia do commit base, porque o sandbox negou `mkdir` e `mktemp` fora do worktree. Pela leitura, os testes devem falhar no base: o `session-start.mjs` do base nunca define `systemMessage`, e `extension-marker.mjs` não existe lá. O Executor precisa mostrar a saída da falha.\n- QA das duas sessões ao vivo e o mutante: não rodados. O brief não tem campo `Mutants:`.\n- Não editei nada. O worktree continua limpo e não deixei arquivos temporários."
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1105,
+      "cache_read": 658,
+      "cache_write": 17852
+    },
+    "weighted_tokens": 14031,
+    "usd": 0.08253,
+    "cli_cost_usd": 0.0825278,
+    "wall_s": 11.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 18512,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN meets the S13 contract: exact notice text as one context part plus systemMessage, only at startup and clear, a bounded wait on the session-ID marker, and a marker hook that writes only {sessionId, at}. All named tests exist, and both checks exit 0. It omits the KEY's .gitignore entry for the marker, which the brief does not require.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/session-start.test.mjs tests/extension-marker.test.mjs",
+        "exit": 0,
+        "tail": "ons are equal (1200.980928ms)\n✔ escalation line for a rule with 2 violations (1198.921264ms)\n✔ context has 150 non-blank lines or fewer with a 20-line project rules file (1109.594744ms)\n✔ the context has the R19 law line and no Rule: line of a law rule (1107.849945ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (1101.233421ms)\n✔ no context line starts with Why: or Check: (1099.384365ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (1091.810406ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (1098.099032ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (1098.415979ms)\n✔ S13: the extension did not load in a broken project layer: the notice too (1093.57408ms)\n✔ S13: a marker with another session ID, or an unreadable marker, is not loaded (2209.205166ms)\n✔ the extension loaded: no notice (89.224486ms)\n✔ no notice at compact (180.156243ms)\n✔ no .guilda folder: only the R28 notice (80.495771ms)\nℹ tests 38\nℹ suites 0\nℹ pass 38\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 35152.18807\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "claude plugin validate --strict plugins/guilda-skills",
+        "exit": 0,
+        "tail": ".claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/session-start.test.mjs tests/extension-marker.test.mjs",
+      "exit": 0,
+      "tail": "ons are equal (1200.980928ms)\n✔ escalation line for a rule with 2 violations (1198.921264ms)\n✔ context has 150 non-blank lines or fewer with a 20-line project rules file (1109.594744ms)\n✔ the context has the R19 law line and no Rule: line of a law rule (1107.849945ms)\n✔ the context has the R1 heading with (gate) and the Rule: line of R1 under it (1101.233421ms)\n✔ no context line starts with Why: or Check: (1099.384365ms)\n✔ the context has the Full rule blocks: line with the path of core/rules.md (1091.810406ms)\n✔ context has 110 non-blank lines or fewer with a 20-line project rules file and a version notice (1098.099032ms)\n✔ S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing (1098.415979ms)\n✔ S13: the extension did not load in a broken project layer: the notice too (1093.57408ms)\n✔ S13: a marker with another session ID, or an unreadable marker, is not loaded (2209.205166ms)\n✔ the extension loaded: no notice (89.224486ms)\n✔ no notice at compact (180.156243ms)\n✔ no .guilda folder: only the R28 notice (80.495771ms)\nℹ tests 38\nℹ suites 0\nℹ pass 38\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 35152.18807\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "tail": ".claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.\n    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.\n\nAbout these checks:\n\n  ❯ The repository root was taken to be <clone>, the nearest parent folder with a .git folder or file. README.md was taken from it, because this plugin folder has none of its own. For a plugin submitted from a git repository, the repository root is the top folder of that repository, with only what is committed there, so check that the folder named above is that top folder.\n\nThese plugin directory checks do not change the result below.\n\nThe directory also runs a safety scan and a policy review that this command does not.\n\n✔ Validation passed\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "plugins/guilda-skills/hooks/hooks.json",
+    "plugins/guilda-skills/scripts/extension-marker.mjs",
+    "scripts/hooks/session-start.mjs",
+    "tests/extension-marker.test.mjs",
+    "tests/session-start.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "ERROR",
+    "why": "no JSON in the judge reply"
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 10490,
+      "usd": 0.07126,
+      "wall_s": 386.5,
+      "usd_high_haiku_over_100k": 0.35629
+    },
+    "judge": {
+      "weighted_tokens": 14031,
+      "usd": 0.08253,
+      "wall_s": 11.1
+    }
+  }
+}

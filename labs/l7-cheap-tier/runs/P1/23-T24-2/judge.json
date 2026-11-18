@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN has the defects that the KEY's fix commit 71006b4 repairs: the hook lets the executor write .claude/**/*.md and CLAUDE.md or CLAUDE.local.md, which are instructions loaded into the main session (LLM06), and it does not check the unprefixed agent type 'architect-executor'. The brief's own tests and checks pass, and the dangling-link and law-tier AEX1 fixes are present.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 864,
+      "cache_read": 658,
+      "cache_write": 25327
+    },
+    "weighted_tokens": 17793,
+    "usd": 0.11002,
+    "cli_cost_usd": 0.1100178,
+    "wall_s": 7.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 25987,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN has the defects that the KEY's fix commit 71006b4 repairs: the hook lets the executor write .claude/**/*.md and CLAUDE.md or CLAUDE.local.md, which are instructions loaded into the main session (LLM06), and it does not check the unprefixed agent type 'architect-executor'. The brief's own tests and checks pass, and the dangling-link and law-tier AEX1 fixes are present.\"}"
+  }
+}

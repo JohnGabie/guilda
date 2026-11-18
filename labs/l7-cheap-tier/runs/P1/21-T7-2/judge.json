@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN adds two files outside the allowed list, scripts/hooks/agent-end.new.mjs and scripts/hooks/agent-end.old.mjs. Its transcript copy uses copyFileSync with no 0600 mode, which is a defect the KEY's fix commit repairs (R19). Checks pass, but those two points fail it.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 454,
+      "cache_read": 658,
+      "cache_write": 53189
+    },
+    "weighted_tokens": 33281,
+    "usd": 0.21737,
+    "cli_cost_usd": 0.2173658,
+    "wall_s": 5.1,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 53849,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN adds two files outside the allowed list, scripts/hooks/agent-end.new.mjs and scripts/hooks/agent-end.old.mjs. Its transcript copy uses copyFileSync with no 0600 mode, which is a defect the KEY's fix commit repairs (R19). Checks pass, but those two points fail it.\"}"
+  }
+}

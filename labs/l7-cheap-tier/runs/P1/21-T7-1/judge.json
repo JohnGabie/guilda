@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN has both defects the KEY's fix commit repairs: a resumed agent's second end re-sums the whole transcript and writes duplicate tokens lines, and the transcript copy is written with the default mode rather than 0600.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 489,
+      "cache_read": 658,
+      "cache_write": 46042
+    },
+    "weighted_tokens": 29097,
+    "usd": 0.18913,
+    "cli_cost_usd": 0.18912779999999998,
+    "wall_s": 5.4,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 46702,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN has both defects the KEY's fix commit repairs: a resumed agent's second end re-sums the whole transcript and writes duplicate tokens lines, and the transcript copy is written with the default mode rather than 0600.\"}"
+  }
+}

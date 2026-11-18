@@ -1,0 +1,324 @@
+{
+  "arm": "P1",
+  "case": "22-T15",
+  "k": 1,
+  "task": "T15",
+  "kind": "hook",
+  "base": "d093cff",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 52,
+        "output": 40111,
+        "cache_read": 1093948,
+        "cache_write": 113314
+      },
+      "weighted_tokens": 8122,
+      "usd": 0.05366,
+      "cli_cost_usd": 0.053662980000000006,
+      "wall_s": 199.8,
+      "turns": 33,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 36585,
+      "usd_low_base_row": 0.05366,
+      "usd_high_over_100k_row": 0.26831,
+      "final_text": "**Commit:** `c86a07a` on `task/0.3.0-T15` (the two files only; not pushed).\n\n**Tests**\n- Fail-first, base `d093cff`: `node --test tests/post-tool-use.test.mjs` → 3 new trace tests fail (no SUSPECT/UNKNOWN line). The two guard tests pass on base, as guards should.\n- After the change: 14/14 pass, including 'trace warning' (S43, both edits).\n- `node scripts/lint-rules.mjs` exits without error. No explicit exit code was captured.\n- `tests/trace.test.mjs` and `tests/hook-io.test.mjs`: 23/23 pass.\n\n**Not done or to note**\n- I added a fourth test (UNKNOWN case), beyond the brief's three.\n- The 15-line cap counts finding lines only; the \"N more\" line is not counted.\n- The trace-only output has no R15 header.\n- I did not run `npm test` or the `claude plugin validate` check.\n- The trailer uses one `Co-Authored-By:` prefix, not the doubled form in the brief."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 38,
+        "output": 14062,
+        "cache_read": 629206,
+        "cache_write": 36120
+      },
+      "weighted_tokens": 2819,
+      "usd": 0.02055,
+      "cli_cost_usd": 0.02055086,
+      "wall_s": 94.3,
+      "turns": 22,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 30244,
+      "usd_low_base_row": 0.02055,
+      "usd_high_over_100k_row": 0.10275,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T15 — post-tool-use shows SUSPECT and UNKNOWN after a spec edit (S43, D27)\nRejection count: 1 of 3\n\nProblems:\n1. tests/post-tool-use.test.mjs:128-130 — ARC9 — The mutant \"check also runs for src/a.js\" survives. `src/a.js` is not `.md`, so `checkScope` returns at scripts/hooks/post-tool-use.mjs:35-37 before `traceLines` runs, and the test never reaches the branch it guards. Use an in-scope Markdown file outside `docs/superpowers/specs/` (for example `docs/notes.md`) for the negative case, and assert no SUSPECT or UNKNOWN line.\n2. tests/post-tool-use.test.mjs:154 — EXE2 — 'a check error adds no line and exits 0' passes on the base commit, so it is not fail-first. Either add a failing assertion on base, or state in the final answer that it is a regression guard for the new error path.\n3. scripts/hooks/post-tool-use.mjs:55-58 — contract — When there are more than 15 STE findings, the \"N more\" line makes the STE part 16 lines and `budget` becomes 0. The brief says the two parts together have 15 lines at most. Count the \"more\" line inside the budget.\n\nEvidence:\n- `node --test tests/post-tool-use.test.mjs` at head: exit 0, 14 pass.\n- Base hook (d093cff) with the new tests: exit 1, 3 fail ('trace warning', 'trace warning shows UNKNOWN…', 'the ste findings still show'). 'a check error…' passes.\n- Mutant A (spec gate removed): exit 0, 14 pass. Survived.\n- Mutant B (error rethrown): exit 1, 'a check error adds no line and exits 0' fails. Killed.\n- `node scripts/lint-rules.mjs`: no output, exit 0 (controller run).\n- Temp files left, not removed: `~/.cache/tmp.0SdDUSN4aG/t15-voDzdq/` (base/, head/, mutA-spec-gate/, mutB-error-thrown/).\n\nSecurity: not applicable\nQA: not yet — evidence supports the results: no\nNot verified: commit trailer and message (a git log call was denied); the test-file diff was read, not run in a modified copy.\nUser must look: no\nViolations: ARC9, EXE2"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 22,
+        "output": 9335,
+        "cache_read": 308991,
+        "cache_write": 36158
+      },
+      "weighted_tokens": 2149,
+      "usd": 0.01499,
+      "cli_cost_usd": 0.014991210000000001,
+      "wall_s": 58.1,
+      "turns": 18,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 19176,
+      "usd_low_base_row": 0.01499,
+      "usd_high_over_100k_row": 0.07496,
+      "final_text": "Commit: `12b2d0a` (amended onto the T15 commit, so the task is still one commit). Verdict fixes applied; I did not push.\n\n**Fixes**\n- ARC9: the negative case of 'trace warning' now writes `docs/notes.md` (in scope, not a spec) and asserts no SUSPECT/UNKNOWN line.\n- Contract: the \"N more\" line now counts in the 15-line cap. With more than 15 findings the hook lists 14 plus the \"more\" line, and the trace budget is computed from the lines actually used.\n- 'at most 15 findings listed' changed from 15 to 14 vague-word matches, plus a check of the \"more\" line and a total of 15 listed lines. **This edits an Architect test (EXE3); please confirm.**\n\n**Tests**\n- `node --test tests/post-tool-use.test.mjs`: 14 pass, exit 0.\n- Mutant (spec gate removed): 'trace warning' fails, so S43 is killed. Reverted after the run.\n- `node scripts/lint-rules.mjs`: no output, exit 0.\n\n**Not done**\n- 'a check error adds no line and exits 0' passes on the base commit, so it is a regression guard for the new error path, not fail-first.\n- I did not re-run the base commit with the new tests to show fail-first output for the new negative case.\n- Temp files from earlier runs were not removed (`~/.cache/tmp.0SdDUSN4aG/t15-voDzdq/`)."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 32,
+        "output": 12460,
+        "cache_read": 529103,
+        "cache_write": 34475
+      },
+      "weighted_tokens": 2552,
+      "usd": 0.01842,
+      "cli_cost_usd": 0.01841923,
+      "wall_s": 73.9,
+      "turns": 16,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 35226,
+      "usd_low_base_row": 0.01842,
+      "usd_high_over_100k_row": 0.0921,
+      "final_text": "Result: REJECTED-SMALL\nStage: code\nTask: T15 — post-tool-use.mjs shows the SUSPECT and UNKNOWN lines after an edit of an indexed file\nRejection count: 1 of 3 (assumed first; the controller should confirm)\n\nProblems:\n- tests/post-tool-use.test.mjs:157 — EXE2 — 'a check error adds no line and exits 0' passes on the base commit d093cff, because the base hook never calls check. The test is not fail-first. Fix: add a positive control in the same test (for example, unlock c.md and assert the SUSPECT line appears), so the test fails on base.\n- Not a rejection, but a test change to show the user: tests/post-tool-use.test.mjs:52 — the 'at most 15' assertion changed from 15 to 14 vague-word lines and now expects a \"6 more\" line. The contract says the two parts share 15 lines, so this follows the contract. The user should confirm.\n\nEvidence:\n- `node --test tests/post-tool-use.test.mjs`: exit 0, 14 pass, 0 fail (uid 1000, so the chmod test ran).\n- `node scripts/lint-rules.mjs`: exit 0, no output.\n- The fail-first run on the base commit was not done. I could not create a temp copy (mkdir and cd were blocked by the permission prompt), so the base-commit results are from reading the code only: 'trace warning', 'trace warning shows UNKNOWN' and 'the ste findings still show' should fail on base; 'a check error' passes on base (see problem above).\n\nSecurity: not applicable (Risk area: none)\nQA: not yet (Stage code)\nNot verified:\n- Fail-first output on d093cff — temp copy blocked by permission.\n- Mutant S43 (check runs for src/a.js): as written it is unreachable, because the scope gate returns before the trace code for non-.md files. The reachable variant (a .md outside the specs folder, docs/notes.md) is killed by the second half of 'trace warning'. Not run.\n- Mutant \"error is thrown\": not run. By reading, buildIndex (trace.mjs:282) reads spec files without a catch, so removing the try/catch would throw in the chmod test.\n- Executor's own evidence (commands and exit codes, fail-first output) was not in my input.\n\nUser must look: no\nViolations: EXE2"
+    },
+    {
+      "role": "fix",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 18,
+        "output": 6616,
+        "cache_read": 232119,
+        "cache_write": 16644
+      },
+      "weighted_tokens": 1302,
+      "usd": 0.00896,
+      "cli_cost_usd": 0.00895979,
+      "wall_s": 36.1,
+      "turns": 12,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 20732,
+      "usd_low_base_row": 0.00896,
+      "usd_high_over_100k_row": 0.0448,
+      "final_text": "**Veredito:** correção aplicada, commit `c39991d` (amend do T15, um commit só).\n\n**Correção (EXE2):** o teste `a check error adds no line and exits 0` ganhou um controle positivo. Com `c.md` legível, uma edição de `a.md` deve mostrar `SUSPECT a.plan#T2 D14`. Só depois o `c.md` é travado e o teste verifica que não há linhas SUSPECT/UNKNOWN e que o exit é 0. Na base, o controle falha, porque o hook antigo não chama o `check`.\n\n**Testes:**\n- `node --test tests/post-tool-use.test.mjs`: exit 0, 14 passam, 0 falham.\n- `node scripts/lint-rules.mjs`: sem saída. O exit não foi capturado (o comando composto foi recusado).\n\n**Não feito:**\n- **Fail-first na base d093cff: não executado.** Criar o diretório temporário (`mktemp -d`) exige aprovação, e não contornei o sandbox. Preciso que você libere, ou que rode `git archive d093cff` + copie o teste novo + `node --test`.\n- Mutantes S43 (ramo `src/a.js`) e \"erro é lançado\" não rodados."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 26,
+        "output": 22505,
+        "cache_read": 511677,
+        "cache_write": 41556
+      },
+      "weighted_tokens": 3981,
+      "usd": 0.02468,
+      "cli_cost_usd": 0.024683069999999998,
+      "wall_s": 176.9,
+      "turns": 20,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 27663,
+      "usd_low_base_row": 0.02468,
+      "usd_high_over_100k_row": 0.12342,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T15, trace warning after a spec edit (S43, D27)\nRejection count: 0 of 3\nViolations: none\n\nProblems (none block this diff):\n- tests/post-agent.test.mjs:220 — `npm test` fails on this test (`post.length` is 3, expected 2, because of the `*` entry added by T7, 27f5cff). It is not from T15: hooks/hooks.json and that test are unchanged between d093cff and c39991d. Route it to the Architect.\n- tests/post-tool-use.test.mjs:57 — the existing assertion of 'at most 15 findings listed' changed from 15 to 14 plus the \"6 more\" line. The contract of 15 lines forces it. Note only.\n- tests/post-tool-use.test.mjs:157 — the 'a check error' test skips when run as root, so the \"error is thrown\" mutant survives there. The current user is not root, so it runs here.\n\nEvidence:\n- `node --test tests/post-tool-use.test.mjs`: 14 pass, 0 fail.\n- `node scripts/lint-rules.mjs`: exit 0.\n- `npm test`: exit 1, the one failure above.\n\nNot verified:\n- Fail-first on d093cff: not run. `mktemp -d` was refused by the permission gate, so no copy was made. By reading, all four new tests fail on the base hook.\n- Mutants: not run, for the same reason. By reading, \"error thrown\" is killed by the `stderr` assertion. \"Check for src/a.js\" is killed only by the docs/notes.md assertion in 'trace warning'; no test edits src/a.js.\n- The controller should run both before the final stage.\n\nSecurity: not applicable. QA: not yet.\nUser must look: no."
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1559,
+      "cache_read": 658,
+      "cache_write": 12255
+    },
+    "weighted_tokens": 12035,
+    "usd": 0.06468,
+    "cli_cost_usd": 0.06467980000000001,
+    "wall_s": 13.2,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 12915,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"Both checks exit 0 and the RUN meets every Contract item: trace SUSPECT/UNKNOWN lines after a spec edit, a shared 15-line cap, no refusal, and a check error adds no line. The one deviation is that it counts the 'N more' line in the cap and edits the old 15-findings test to match. That is a defensible reading of '15 lines at most' and stays inside the allowed files.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 1,
+      "verdict": "REJECTED-SMALL"
+    },
+    {
+      "round": 2,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 2,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/post-tool-use.test.mjs",
+        "exit": 0,
+        "tail": "✔ no config -> nothing (96.71042ms)\n✔ .md with a 30-word sentence -> additionalContext names R15 and one record (146.486083ms)\n✔ at most 15 findings listed (128.432505ms)\n✔ a forbidden word from the project glossary -> finding (135.168265ms)\n✔ a forbidden word from the core glossary -> finding (129.197919ms)\n✔ file in writing.free -> nothing (92.541389ms)\n✔ .ts file -> nothing (92.851083ms)\n✔ .journal file -> nothing (96.359368ms)\n✔ clean .md -> nothing (128.860132ms)\n✔ trace warning (298.665228ms)\n✔ trace warning shows UNKNOWN for a cited key that no block has (203.010259ms)\n✔ the ste findings still show (212.961319ms)\n✔ a check error adds no line and exits 0 (191.912947ms)\n✔ hooks.json runs post-tool-use on Write|Edit (0.266041ms)\nℹ tests 14\nℹ suites 0\nℹ pass 14\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2076.576104\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/post-tool-use.test.mjs",
+        "exit": 0,
+        "tail": "✔ no config -> nothing (186.282763ms)\n✔ .md with a 30-word sentence -> additionalContext names R15 and one record (252.771374ms)\n✔ at most 15 findings listed (256.643775ms)\n✔ a forbidden word from the project glossary -> finding (272.586422ms)\n✔ a forbidden word from the core glossary -> finding (281.873151ms)\n✔ file in writing.free -> nothing (175.527625ms)\n✔ .ts file -> nothing (171.725457ms)\n✔ .journal file -> nothing (175.575435ms)\n✔ clean .md -> nothing (247.304547ms)\n✔ trace warning (668.589883ms)\n✔ trace warning shows UNKNOWN for a cited key that no block has (377.768513ms)\n✔ the ste findings still show (346.811239ms)\n✔ a check error adds no line and exits 0 (359.410953ms)\n✔ hooks.json runs post-tool-use on Write|Edit (0.3181ms)\nℹ tests 14\nℹ suites 0\nℹ pass 14\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4071.905192\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ],
+    [
+      {
+        "cmd": "node --test tests/post-tool-use.test.mjs",
+        "exit": 0,
+        "tail": "✔ no config -> nothing (95.300993ms)\n✔ .md with a 30-word sentence -> additionalContext names R15 and one record (128.309874ms)\n✔ at most 15 findings listed (128.081635ms)\n✔ a forbidden word from the project glossary -> finding (131.920311ms)\n✔ a forbidden word from the core glossary -> finding (131.39972ms)\n✔ file in writing.free -> nothing (90.771423ms)\n✔ .ts file -> nothing (85.01475ms)\n✔ .journal file -> nothing (89.564888ms)\n✔ clean .md -> nothing (123.855948ms)\n✔ trace warning (331.617674ms)\n✔ trace warning shows UNKNOWN for a cited key that no block has (195.371317ms)\n✔ the ste findings still show (207.708356ms)\n✔ a check error adds no line and exits 0 (371.729167ms)\n✔ hooks.json runs post-tool-use on Write|Edit (0.248408ms)\nℹ tests 14\nℹ suites 0\nℹ pass 14\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2230.417113\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/post-tool-use.test.mjs",
+      "exit": 0,
+      "tail": "✔ no config -> nothing (95.300993ms)\n✔ .md with a 30-word sentence -> additionalContext names R15 and one record (128.309874ms)\n✔ at most 15 findings listed (128.081635ms)\n✔ a forbidden word from the project glossary -> finding (131.920311ms)\n✔ a forbidden word from the core glossary -> finding (131.39972ms)\n✔ file in writing.free -> nothing (90.771423ms)\n✔ .ts file -> nothing (85.01475ms)\n✔ .journal file -> nothing (89.564888ms)\n✔ clean .md -> nothing (123.855948ms)\n✔ trace warning (331.617674ms)\n✔ trace warning shows UNKNOWN for a cited key that no block has (195.371317ms)\n✔ the ste findings still show (207.708356ms)\n✔ a check error adds no line and exits 0 (371.729167ms)\n✔ hooks.json runs post-tool-use on Write|Edit (0.248408ms)\nℹ tests 14\nℹ suites 0\nℹ pass 14\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2230.417113\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "scripts/hooks/post-tool-use.mjs",
+    "tests/post-tool-use.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "PASS",
+    "why": "Both checks exit 0 and the RUN meets every Contract item: trace SUSPECT/UNKNOWN lines after a spec edit, a shared 15-line cap, no refusal, and a check error adds no line. The one deviation is that it counts the 'N more' line in the cap and edits the old 15-findings test to match. That is a defensible reading of '15 lines at most' and stays inside the allowed files."
+  },
+  "pass": true,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 20925,
+      "usd": 0.14126,
+      "wall_s": 639.1,
+      "usd_high_haiku_over_100k": 0.70634
+    },
+    "judge": {
+      "weighted_tokens": 12035,
+      "usd": 0.06468,
+      "wall_s": 13.2
+    }
+  }
+}

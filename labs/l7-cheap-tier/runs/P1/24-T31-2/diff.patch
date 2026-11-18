@@ -1,0 +1,242 @@
+diff --git a/hooks/hooks.json b/hooks/hooks.json
+index 1b2afe7..8a4f970 100644
+--- a/hooks/hooks.json
++++ b/hooks/hooks.json
+@@ -51,6 +51,12 @@
+         "hooks": [
+           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-rm.mjs"] }
+         ]
++      },
++      {
++        "matcher": "AskUserQuestion",
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-question.mjs"] }
++        ]
+       }
+     ],
+     "PostToolUse": [
+diff --git a/scripts/hooks/pre-question.mjs b/scripts/hooks/pre-question.mjs
+new file mode 100644
+index 0000000..02ca688
+--- /dev/null
++++ b/scripts/hooks/pre-question.mjs
+@@ -0,0 +1,43 @@
++// R13: refuse a question to the user that shows a rule or decision ID without its plain words first.
++// The text of each question, header, option label and option description is read. A check that cannot read
++// its input allows the question (X9: a guidance check fails open).
++import { projectState } from '../lib/project.mjs';
++import { appendViolation } from '../lib/violations.mjs';
++import { bareIds } from '../lib/bare-ids.mjs';
++import { resolveProjectDir, runHookMain } from '../lib/hook-io.mjs';
++
++/** The strings of the question text: each question, its header, and each option label and description. */
++function questionTexts(toolInput) {
++  const texts = [];
++  const questions = Array.isArray(toolInput.questions) ? toolInput.questions : [];
++  for (const q of questions) {
++    if (!q || typeof q !== 'object') continue;
++    texts.push(q.question, q.header);
++    const options = Array.isArray(q.options) ? q.options : [];
++    for (const o of options) {
++      if (o && typeof o === 'object') texts.push(o.label, o.description);
++    }
++  }
++  return texts.filter((t) => typeof t === 'string');
++}
++
++// PreToolUse on AskUserQuestion. A project with no .guilda folder is skipped (D40).
++await runHookMain(async (input) => {
++  const projectDir = resolveProjectDir(input);
++  if (projectState(projectDir).state === 'none') return 0;
++  const toolInput = input.tool_input ?? {};
++  const ids = [...new Set(questionTexts(toolInput).flatMap((t) => bareIds(t)))];
++  if (ids.length === 0) return 0;
++  // The record holds no question text: only the rule, the level, the source, the action and the branch.
++  appendViolation(projectDir, { rule: 'R13', level: 'guidance', source: 'pre-question', action: 'deny' });
++  process.stdout.write(
++    JSON.stringify({
++      hookSpecificOutput: {
++        hookEventName: 'PreToolUse',
++        permissionDecision: 'deny',
++        permissionDecisionReason: `R13: say ${ids[0]} in plain words first, then the ID in parentheses: ${ids.join(', ')}`,
++      },
++    }) + '\n',
++  );
++  return 0;
++});
+diff --git a/scripts/lib/bare-ids.mjs b/scripts/lib/bare-ids.mjs
+new file mode 100644
+index 0000000..be012dd
+--- /dev/null
++++ b/scripts/lib/bare-ids.mjs
+@@ -0,0 +1,27 @@
++// R13: find the rule and decision IDs that a question shows without their plain words.
++// An ID is bare unless it is inside parentheses that follow at least two words on the same line.
++
++const ID = /\b(?:R|D|X|S|T|U|DU|PK|ARC|AIG|SEC|EXE|RL)\d+[a-z]?\b/g;
++const PAREN = /\(([^()\n]*)\)/g;
++const WORD = /(?<![\p{L}\p{N}])\p{L}+(?![\p{L}\p{N}])/gu;
++const ENDS_WITH_WORD = /\p{L}\s*$/u;
++
++/** The IDs of `text` that are not after their plain words, in order of appearance, without repeats. */
++export function bareIds(text) {
++  const spans = [];
++  for (const m of text.matchAll(PAREN)) {
++    const open = m.index;
++    const lineStart = text.lastIndexOf('\n', open - 1) + 1;
++    const before = text.slice(lineStart, open);
++    if (ENDS_WITH_WORD.test(before) && (before.match(WORD) ?? []).length >= 2) {
++      spans.push([open, open + m[0].length]);
++    }
++  }
++  const found = [];
++  for (const m of text.matchAll(ID)) {
++    const i = m.index;
++    const after = spans.some(([start, end]) => i > start && i < end);
++    if (!after && !found.includes(m[0])) found.push(m[0]);
++  }
++  return found;
++}
+diff --git a/tests/agent-trace.test.mjs b/tests/agent-trace.test.mjs
+index 30652f9..2ffaf0b 100644
+--- a/tests/agent-trace.test.mjs
++++ b/tests/agent-trace.test.mjs
+@@ -179,6 +179,7 @@ test('hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged', (
+     entry('Skill', 'pre-skill.mjs'),
+     entry('*', 'agent-trace.mjs'),
+     entry('Bash', 'pre-rm.mjs'),
++    entry('AskUserQuestion', 'pre-question.mjs'),
+   ]);
+   assert.deepEqual(hooks.PostToolUse, [
+     entry('Write|Edit', 'post-tool-use.mjs'),
+diff --git a/tests/bare-ids.test.mjs b/tests/bare-ids.test.mjs
+new file mode 100644
+index 0000000..33e27cd
+--- /dev/null
++++ b/tests/bare-ids.test.mjs
+@@ -0,0 +1,27 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { bareIds } from '../scripts/lib/bare-ids.mjs';
++
++test('a bare ID', () => {
++  assert.deepEqual(bareIds('Keep R13 as it is.'), ['R13']);
++  assert.deepEqual(bareIds('Rule R13 and D7 both apply'), ['R13', 'D7']);
++});
++
++test('an ID after its words in parentheses passes', () => {
++  assert.deepEqual(bareIds('Ask each decision in the question tool (R13).'), []);
++  assert.deepEqual(bareIds('The rule of the question tool (R13, D7)'), []);
++});
++
++test('an ID in parentheses with one word is bare', () => {
++  assert.deepEqual(bareIds('Rule (R13) applies'), ['R13']);
++  assert.deepEqual(bareIds('(R13)'), ['R13']);
++});
++
++test('no ID', () => {
++  assert.deepEqual(bareIds('Plain words only, with 2 and 13.'), []);
++  assert.deepEqual(bareIds(''), []);
++});
++
++test('a word like Dx or T-shirt is not an ID', () => {
++  assert.deepEqual(bareIds('Dx and T-shirt and DU and X-ray'), []);
++});
+diff --git a/tests/pre-question.test.mjs b/tests/pre-question.test.mjs
+new file mode 100644
+index 0000000..25b9ff9
+--- /dev/null
++++ b/tests/pre-question.test.mjs
+@@ -0,0 +1,92 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT } from './helpers.mjs';
++
++// The hook is tested only by feeding JSON to it. No test writes outside its own temp project.
++const SCRIPT = 'scripts/hooks/pre-question.mjs';
++
++const questionInput = (dir, questions) => ({
++  session_id: '00000000-0000-4000-8000-000000000000',
++  cwd: dir,
++  hook_event_name: 'PreToolUse',
++  tool_name: 'AskUserQuestion',
++  tool_input: { questions },
++});
++
++const project = () => tempProject({ config: MINIMAL_CONFIG });
++
++const violations = (dir) => {
++  try {
++    return fs
++      .readFileSync(path.join(dir, '.guilda', 'violations.jsonl'), 'utf8')
++      .split('\n')
++      .filter(Boolean)
++      .map((l) => JSON.parse(l));
++  } catch {
++    return [];
++  }
++};
++
++const denyReason = (r) => {
++  assert.equal(r.code, 0);
++  assert.notEqual(r.stdout, '', 'not denied');
++  const d = JSON.parse(r.stdout).hookSpecificOutput;
++  assert.equal(d.hookEventName, 'PreToolUse');
++  assert.equal(d.permissionDecision, 'deny');
++  return d.permissionDecisionReason;
++};
++
++test('deny names the IDs', () => {
++  const dir = project();
++  const r = runHook(SCRIPT, questionInput(dir, [{ question: 'Keep the rule R13 or the decision D7?', header: 'Choice', options: [] }]), dir);
++  assert.equal(denyReason(r), 'R13: say R13 in plain words first, then the ID in parentheses: R13, D7');
++  assert.deepEqual(violations(dir).map((v) => [v.rule, v.level, v.source, v.action]), [['R13', 'guidance', 'pre-question', 'deny']]);
++});
++
++test('the record has no question text', () => {
++  const dir = project();
++  const secret = 'SECRET-QUESTION-TEXT';
++  const r = runHook(
++    SCRIPT,
++    questionInput(dir, [{ question: `${secret} keep R13?`, header: `${secret} head`, options: [{ label: 'Yes', description: `${secret} yes` }] }]),
++    dir,
++  );
++  assert.notEqual(denyReason(r), '');
++  const text = fs.readFileSync(path.join(dir, '.guilda', 'violations.jsonl'), 'utf8');
++  assert.ok(!text.includes(secret));
++  const [rec] = violations(dir);
++  assert.deepEqual(Object.keys(rec).sort(), ['action', 'branch', 'level', 'rule', 'source', 'ts']);
++});
++
++test('an option description is read', () => {
++  const dir = project();
++  const r = runHook(
++    SCRIPT,
++    questionInput(dir, [{ question: 'Pick one of the two options.', header: 'Pick', options: [{ label: 'First', description: 'Follows the rule R14 closely' }] }]),
++    dir,
++  );
++  assert.ok(denyReason(r).endsWith('R14'), denyReason(r));
++});
++
++test('no .guilda folder: allow', () => {
++  const bare = tempProject();
++  const r = runHook(SCRIPT, questionInput(bare, [{ question: 'Keep R13?', header: 'Rule', options: [] }]), bare);
++  assert.equal(r.code, 0);
++  assert.equal(r.stdout, '');
++  assert.deepEqual(fs.readdirSync(bare), []);
++});
++
++test('not JSON: allow', () => {
++  const dir = project();
++  const r = spawnSync(process.execPath, [path.join(REPO_ROOT, SCRIPT)], {
++    input: 'not json {',
++    encoding: 'utf8',
++    cwd: dir,
++    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: REPO_ROOT },
++  });
++  assert.equal(r.status, 0);
++  assert.equal(r.stdout, '');
++});

@@ -1,0 +1,29 @@
+{
+  "verdict": "ERROR",
+  "why": "no JSON in the judge reply",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 2306,
+      "cache_read": 658,
+      "cache_write": 18983
+    },
+    "weighted_tokens": 18313,
+    "usd": 0.09906,
+    "cli_cost_usd": 0.0990618,
+    "wall_s": 20.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 19643,
+    "final_text": "{\"verdict\": \"PASS\", \"why\": \"The RUN covers every item of the contract: exact notice text, one context part plus systemMessage, startup and clear only, valid or broken layer, a bounded wait for a marker holding this session's ID, and the extension SessionStart hook that writes only {sessionId, at}. It adds all the named tests, both checks exit 0, and it touches only allowed files; the 1s wait (the KEY uses 300ms) and its own .gitignore helper instead of editing violations.mjs both still fit the brief.\"}"
+  }
+}

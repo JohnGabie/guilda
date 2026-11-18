@@ -1,0 +1,29 @@
+{
+  "verdict": "FAIL",
+  "why": "The RUN has the defects the KEY's fix commits repair. A bare skill name such as `red-team` or `/red-team` skips R30 because there is no qualifySkill step. It also leaves the S16 test in tests/session-start.test.mjs asserting R28 is the last heading, which breaks now that R30 follows it. The case/space variants and non-string skill values are not refused either.",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 669,
+      "cache_read": 658,
+      "cache_write": 34303
+    },
+    "weighted_tokens": 22594,
+    "usd": 0.14397,
+    "cli_cost_usd": 0.1439718,
+    "wall_s": 9.5,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 34963,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The RUN has the defects the KEY's fix commits repair. A bare skill name such as `red-team` or `/red-team` skips R30 because there is no qualifySkill step. It also leaves the S16 test in tests/session-start.test.mjs asserting R28 is the last heading, which breaks now that R30 follows it. The case/space variants and non-string skill values are not refused either.\"}"
+  }
+}

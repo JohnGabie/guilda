@@ -1,0 +1,292 @@
+diff --git a/plugins/guilda-skills/hooks/hooks.json b/plugins/guilda-skills/hooks/hooks.json
+new file mode 100644
+index 0000000..343deb6
+--- /dev/null
++++ b/plugins/guilda-skills/hooks/hooks.json
+@@ -0,0 +1,12 @@
++{
++  "hooks": {
++    "SessionStart": [
++      {
++        "matcher": "startup|resume|clear|compact",
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/extension-marker.mjs"] }
++        ]
++      }
++    ]
++  }
++}
+diff --git a/plugins/guilda-skills/scripts/extension-marker.mjs b/plugins/guilda-skills/scripts/extension-marker.mjs
+new file mode 100644
+index 0000000..d8776c6
+--- /dev/null
++++ b/plugins/guilda-skills/scripts/extension-marker.mjs
+@@ -0,0 +1,28 @@
++// The extension's one SessionStart hook (O1, lab L4). With a .guilda folder in the project it writes
++// .guilda/.extension-live.json as { sessionId, at } and nothing else. It prints nothing and exits 0 on each error.
++// It is self-contained: the extension cannot import the core's scripts.
++import fs from 'node:fs';
++import path from 'node:path';
++
++const MARKER_FILE = '.extension-live.json';
++
++function readInput() {
++  try {
++    return JSON.parse(fs.readFileSync(0, 'utf8')) ?? {};
++  } catch {
++    return {};
++  }
++}
++
++try {
++  const input = readInput();
++  const projectDir = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
++  const guildaDir = path.join(projectDir, '.guilda');
++  if (fs.existsSync(guildaDir) && fs.statSync(guildaDir).isDirectory()) {
++    const marker = { sessionId: input.session_id ?? null, at: new Date().toISOString() };
++    fs.writeFileSync(path.join(guildaDir, MARKER_FILE), JSON.stringify(marker, null, 2) + '\n');
++  }
++} catch {
++  // A hook must never stop the session.
++}
++process.exitCode = 0;
+diff --git a/scripts/hooks/session-start.mjs b/scripts/hooks/session-start.mjs
+index 7214f1e..b2eef0a 100644
+--- a/scripts/hooks/session-start.mjs
++++ b/scripts/hooks/session-start.mjs
+@@ -10,6 +10,14 @@ const DIARY_LINES = 220;
+ const ESCALATION_THRESHOLD = 2;
+ const BROKEN_NOTICE_TAIL = 'guilda runs with safe defaults. Run guilda:init to fix .guilda/config.json.';
+ const MARKER_FILE = '.hooks-live.json';
++// S13 (O1, lab L4): the extension writes .guilda/.extension-live.json at its own session start. The core waits
++// a short bounded time for this session's marker; a missing or unreadable file means "not loaded".
++const EXTENSION_MARKER_FILE = '.extension-live.json';
++const EXTENSION_WAIT_MS = 1000;
++const EXTENSION_POLL_MS = 50;
++const EXTENSION_NOTICE =
++  'guilda: the extension plugin guilda-skills did not load. Its skills are off; the core laws are on. ' +
++  'Check its two dependencies, skill-creator and superpowers, and their marketplaces.';
+ 
+ function readCore(root, name) {
+   try {
+@@ -51,8 +59,43 @@ function writeMarker(projectDir, sessionId, installed) {
+   }
+ }
+ 
+-function emit(additionalContext) {
++/** True when .guilda/.extension-live.json parses and holds this session's ID. */
++function extensionLive(guildaDir, sessionId) {
++  if (typeof sessionId !== 'string' || sessionId === '') return false;
++  try {
++    const marker = JSON.parse(fs.readFileSync(path.join(guildaDir, EXTENSION_MARKER_FILE), 'utf8'));
++    return marker !== null && typeof marker === 'object' && marker.sessionId === sessionId;
++  } catch {
++    return false;
++  }
++}
++
++/** Wait up to EXTENSION_WAIT_MS for the marker of this session. Resolves false when it does not show. */
++async function waitForExtension(guildaDir, sessionId) {
++  const deadline = Date.now() + EXTENSION_WAIT_MS;
++  while (!extensionLive(guildaDir, sessionId)) {
++    if (Date.now() >= deadline) return false;
++    await new Promise((resolve) => setTimeout(resolve, EXTENSION_POLL_MS));
++  }
++  return true;
++}
++
++/** Add the extension marker to .guilda/.gitignore. Adds the line once; never throws. */
++function ignoreExtensionMarker(guildaDir) {
++  try {
++    const file = path.join(guildaDir, '.gitignore');
++    const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
++    if (existing.split(/\r?\n/).some((l) => l.trim() === EXTENSION_MARKER_FILE)) return;
++    const lead = existing && !existing.endsWith('\n') ? '\n' : '';
++    fs.appendFileSync(file, lead + EXTENSION_MARKER_FILE + '\n');
++  } catch {
++    // A hook must never stop the context.
++  }
++}
++
++function emit(additionalContext, systemMessage) {
+   const out = { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } };
++  if (systemMessage) out.systemMessage = systemMessage;
+   process.stdout.write(JSON.stringify(out));
+ }
+ 
+@@ -74,6 +117,12 @@ await runHookMain(async (input) => {
+   const { config } = project;
+   const broken = project.state === 'broken';
+   const fresh = input.source === 'startup' || input.source === 'clear';
++  const guildaDir = path.join(projectDir, '.guilda');
++  let extensionMissing = false;
++  if (fresh) {
++    ignoreExtensionMarker(guildaDir);
++    extensionMissing = !(await waitForExtension(guildaDir, input.session_id));
++  }
+   const installed = installedVersion(pluginRoot);
+   const parts = [`guilda ${installed} active`];
+   const root = pluginRoot.split(path.sep).join('/');
+@@ -99,6 +148,7 @@ await runHookMain(async (input) => {
+   if (fresh) {
+     parts.push(...project.notices);
+     if (broken) parts.push(`guilda: ${project.reason}. ${BROKEN_NOTICE_TAIL}`);
++    if (extensionMissing) parts.push(EXTENSION_NOTICE);
+   }
+   for (const [rule, count] of countViolations(projectDir)) {
+     if (count >= ESCALATION_THRESHOLD) {
+@@ -109,6 +159,6 @@ await runHookMain(async (input) => {
+     const diary = newestDiary(projectDir);
+     if (diary) parts.push(diary);
+   }
+-  emit(parts.filter(Boolean).join('\n\n'));
++  emit(parts.filter(Boolean).join('\n\n'), extensionMissing ? EXTENSION_NOTICE : '');
+   writeMarker(projectDir, input.session_id, installed);
+ });
+diff --git a/tests/extension-marker.test.mjs b/tests/extension-marker.test.mjs
+new file mode 100644
+index 0000000..bdb480f
+--- /dev/null
++++ b/tests/extension-marker.test.mjs
+@@ -0,0 +1,43 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { tempProject, runHook, MINIMAL_CONFIG } from './helpers.mjs';
++
++// The extension's one SessionStart hook (O1, lab L4): it writes the marker and nothing else.
++const SCRIPT = 'plugins/guilda-skills/scripts/extension-marker.mjs';
++
++function listFiles(root, rel = '') {
++  const out = [];
++  for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
++    const p = path.join(rel, e.name);
++    if (e.isDirectory()) out.push(...listFiles(root, p));
++    else out.push(p);
++  }
++  return out.sort();
++}
++
++test('the hook writes the marker and nothing else', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  const before = listFiles(dir);
++  const configBytes = fs.readFileSync(path.join(dir, '.guilda', 'config.json'));
++  const r = runHook(SCRIPT, { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: 'sess-x' }, dir);
++  assert.equal(r.code, 0);
++  assert.equal(r.stdout, '');
++  const after = listFiles(dir);
++  assert.deepEqual(before.filter((f) => !after.includes(f)), []);
++  assert.deepEqual(after.filter((f) => !before.includes(f)), [path.join('.guilda', '.extension-live.json')]);
++  const m = JSON.parse(fs.readFileSync(path.join(dir, '.guilda', '.extension-live.json'), 'utf8'));
++  assert.deepEqual(Object.keys(m), ['sessionId', 'at']);
++  assert.equal(m.sessionId, 'sess-x');
++  assert.equal(new Date(m.at).toISOString(), m.at);
++  assert.deepEqual(fs.readFileSync(path.join(dir, '.guilda', 'config.json')), configBytes);
++});
++
++test('no .guilda folder: the hook writes nothing, prints nothing and exits 0', () => {
++  const dir = tempProject();
++  const r = runHook(SCRIPT, { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: 'sess-x' }, dir);
++  assert.equal(r.code, 0);
++  assert.equal(r.stdout, '');
++  assert.deepEqual(listFiles(dir), []);
++});
+diff --git a/tests/session-start.test.mjs b/tests/session-start.test.mjs
+index 620dc29..f7b74df 100644
+--- a/tests/session-start.test.mjs
++++ b/tests/session-start.test.mjs
+@@ -10,8 +10,15 @@ const PLUGIN_VERSION = JSON.parse(
+ ).version;
+ const VERSION_RE = PLUGIN_VERSION.replace(/\./g, '\\.');
+ const SCRIPT = 'scripts/hooks/session-start.mjs';
+-const run = (dir, source = 'startup') =>
+-  runHook(SCRIPT, { hook_event_name: 'SessionStart', source, cwd: dir }, dir);
++const SESSION = 'sess-test';
++// By default the extension is loaded: the marker of this session is in .guilda. { extension: false } leaves it out (S13).
++const run = (dir, source = 'startup', { extension = true } = {}) => {
++  if (extension && fs.existsSync(path.join(dir, '.guilda'))) {
++    const at = new Date().toISOString();
++    fs.writeFileSync(path.join(dir, '.guilda', '.extension-live.json'), JSON.stringify({ sessionId: SESSION, at }));
++  }
++  return runHook(SCRIPT, { hook_event_name: 'SessionStart', source, cwd: dir, session_id: SESSION }, dir);
++};
+ const context = (r) => JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
+ 
+ const NOTICE = SETUP_NOTICE;
+@@ -185,6 +192,19 @@ test('S18: .guilda/.gitignore gets .hooks-live.json, and a second run does not c
+   assert.deepEqual(fs.readFileSync(file), first);
+ });
+ 
++test('S13: .guilda/.gitignore gets .extension-live.json once, after a line with no final newline', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  fs.mkdirSync(path.join(dir, '.guilda'), { recursive: true });
++  fs.writeFileSync(path.join(dir, '.guilda', '.gitignore'), 'violations.jsonl');
++  run(dir);
++  const file = path.join(dir, '.guilda', '.gitignore');
++  const first = fs.readFileSync(file, 'utf8');
++  assert.equal(first.split('\n').filter((l) => l === '.extension-live.json').length, 1);
++  assert.ok(first.startsWith('violations.jsonl\n.extension-live.json\n'));
++  run(dir);
++  assert.equal(fs.readFileSync(file, 'utf8'), first);
++});
++
+ test('the marker has the session ID, the version and a time', () => {
+   const dir = tempProject({ config: MINIMAL_CONFIG });
+   runHook(SCRIPT, { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: 'sess-1' }, dir);
+@@ -297,3 +317,55 @@ test('context has 110 non-blank lines or fewer with a 20-line project rules file
+   const n = ctx.split('\n').filter((l) => l.trim() !== '').length;
+   assert.ok(n <= 110, `got ${n} lines`);
+ });
++
++// S13: the core notices that the extension plugin did not load (O1, lab L4: the marker file).
++const EXTENSION_NOTICE =
++  'guilda: the extension plugin guilda-skills did not load. Its skills are off; the core laws are on. ' +
++  'Check its two dependencies, skill-creator and superpowers, and their marketplaces.';
++const occurrences = (text, sub) => text.split(sub).length - 1;
++
++test('S13: the extension did not load: one notice with skill-creator and superpowers, and it does not say which one is missing', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  for (const source of ['startup', 'clear']) {
++    const r = run(dir, source, { extension: false });
++    assert.equal(r.code, 0);
++    const out = JSON.parse(r.stdout);
++    assert.equal(occurrences(out.hookSpecificOutput.additionalContext, EXTENSION_NOTICE), 1, source);
++    assert.equal(out.systemMessage, EXTENSION_NOTICE, source);
++    assert.match(out.systemMessage, /skill-creator/, source);
++    assert.match(out.systemMessage, /superpowers/, source);
++    assert.doesNotMatch(out.systemMessage, /missing/, source);
++  }
++});
++
++test('S13: the S13 notice also shows in a broken project layer at startup', () => {
++  const dir = tempProject({ config: '{ not json' });
++  const out = JSON.parse(run(dir, 'startup', { extension: false }).stdout);
++  assert.equal(occurrences(out.hookSpecificOutput.additionalContext, EXTENSION_NOTICE), 1);
++  assert.equal(out.systemMessage, EXTENSION_NOTICE);
++});
++
++test('the extension loaded: no notice', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  for (const source of ['startup', 'clear']) {
++    const out = JSON.parse(run(dir, source).stdout);
++    assert.equal(out.systemMessage, undefined, source);
++    assert.equal(occurrences(out.hookSpecificOutput.additionalContext, 'did not load'), 0, source);
++  }
++});
++
++test('no notice at compact', () => {
++  const dir = tempProject({ config: MINIMAL_CONFIG });
++  for (const source of ['compact', 'resume']) {
++    const out = JSON.parse(run(dir, source, { extension: false }).stdout);
++    assert.equal(out.systemMessage, undefined, source);
++    assert.equal(occurrences(out.hookSpecificOutput.additionalContext, 'did not load'), 0, source);
++  }
++});
++
++test('no .guilda folder: only the R28 notice', () => {
++  const dir = tempProject();
++  const out = JSON.parse(run(dir, 'startup', { extension: false }).stdout);
++  assert.equal(out.systemMessage, SETUP_NOTICE);
++  assert.equal(out.hookSpecificOutput.additionalContext, SETUP_NOTICE);
++});

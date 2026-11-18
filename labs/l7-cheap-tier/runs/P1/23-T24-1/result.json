@@ -1,0 +1,174 @@
+{
+  "arm": "P1",
+  "case": "23-T24",
+  "k": 1,
+  "task": "T24",
+  "kind": "hook",
+  "base": "f988fb8",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 66,
+        "output": 30385,
+        "cache_read": 1918648,
+        "cache_write": 81609
+      },
+      "weighted_tokens": 6320,
+      "usd": 0.05071,
+      "cli_cost_usd": 0.050707379999999996,
+      "wall_s": 204.4,
+      "turns": 43,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 46519,
+      "usd_low_base_row": 0.05071,
+      "usd_high_over_100k_row": 0.25354,
+      "final_text": "Commit `0a5b011` (T24) is in the worktree. It is on a detached HEAD, not on `task/0.3.0-W2`; I did not change the branch.\n\n**Testes**\n- Fail-first, base `f988fb8`: 14 de 35 falharam nos novos testes (hook ausente, Bash ainda no agente, sem entrada no hooks.json).\n- Depois da mudança: `pre-architect-write`, `new-agents`, `queue` = 58/58 passam. `lint-rules.mjs` sem saída de erro.\n\n**Não feito / precisa de você**\n- `tests/roles.test.mjs:30` ainda exige Bash no architect-executor; falha agora. Fora da lista de arquivos, então não toquei. Precisa de decisão do Architect.\n- `post-agent.test.mjs` \"an agent ID ../z writes nothing\" falhou só em paralelo (corrida no listing do tmpdir); passa sozinho.\n- Live dispatch do QA e suíte completa não rodados.\n- Temp dirs de teste ficaram em `os.tmpdir()` (sem rm)."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 26,
+        "output": 22204,
+        "cache_read": 559977,
+        "cache_write": 53635
+      },
+      "weighted_tokens": 4257,
+      "usd": 0.02743,
+      "cli_cost_usd": 0.02743137,
+      "wall_s": 130.6,
+      "turns": 23,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 26680,
+      "usd_low_base_row": 0.02743,
+      "usd_high_over_100k_row": 0.13716,
+      "final_text": "Result: APPROVED (Stage: code), with one condition: the Security verdict (`Risk area: secrets`) was not in my request. Hold this approval until it arrives.\n\nResult: APPROVED\nStage: code\nTask: T24 — architect-executor sem Bash; hook pre-architect-write (AEX)\nRejection count: 0 of 3\nProblems:\n- scripts/hooks/pre-architect-write.mjs:98 — nota, sem regra quebrada: stdin inválido vira `{}` (scripts/lib/hook-io.mjs) e passa como sessão principal. O contrato diz \"missing or odd input -> deny\". Decidir com o Architect se stdin ilegível deve negar.\n- scripts/hooks/pre-architect-write.mjs:56 — nota: `file_path` relativo é resolvido contra a raiz do projeto; a ferramenta pode resolver contra o cwd. O Claude Code costuma exigir caminho absoluto, então o risco é baixo.\n- scripts/hooks/pre-architect-write.mjs:18 — nota de simplificação: `isInside` está duplicado de scripts/hooks/pre-agent.mjs:9. Mover para paths.mjs não era exigido, porque o hook não usa as checagens do queue.mjs.\n- skills/architect/SKILL.md:90 — nota de colocação: a linha foi no passo Dispatch, pois o procedimento não tem passo que leia o relatório. Não quebra regra.\n- AEX1 (agents/architect-executor.md:49) — cumprido: a checagem virou `law`.\n\nEvidence:\n- `node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs` — resumo: tests 58, pass 58, fail 0 (exit 0 informado pelo controlador; não recapturei o código de saída).\n- `node scripts/lint-rules.mjs && echo PASS` — PASS (exit 0).\n- Fail-first no base: não executado. O sandbox negou criar diretório de trabalho fora da worktree. Por leitura estática, todos os testes novos falham em f988fb8: o agente base lista `Bash`, e o arquivo do hook não existe.\n- Diff: só os 6 arquivos permitidos; sem caminho absoluto nem dado pessoal.\n\nSecurity: not received (controller must attach it before this verdict counts)\nQA: no — not yet (live dispatch com notes.txt cabe ao QA)\nNot verified:\n- saída do fail-first no base (EXE2) — não executada aqui; o Executor deve anexá-la;\n- TOCTOU entre a checagem e a escrita; `.md` dentro de `.claude/` ou da pasta do plugin passa pelo contrato — para o Architect decidir;\n- mutantes — não exigidos (tier master, sem campo `Mutants:`).\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 1523,
+      "cache_read": 658,
+      "cache_write": 24988
+    },
+    "weighted_tokens": 19567,
+    "usd": 0.11525,
+    "cli_cost_usd": 0.1152518,
+    "wall_s": 12.6,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 25648,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The hook still lets the Architect executor write CLAUDE.md, CLAUDE.local.md and .claude/**/*.md, a hole that KEY fix commit 71006b4 closed (LLM06); the unprefixed agent type is also unchecked. The rest is compliant: no Bash, hooks.json entry, AEX1 marked law, dangling links refused, and checks exit 0.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs",
+        "exit": 0,
+        "tail": "pend after a partial last line keeps the next event (174.98335ms)\n✔ two takeovers of one stale lock: exactly one wins (158.015811ms)\n✔ lock and takeover (427.106965ms)\n✔ the lock is never empty (5116.861959ms)\n✔ held has no reason (1159.523527ms)\n✔ invalid ID writes nothing (365.581559ms)\n✔ check run (721.21331ms)\n✔ init with parts (357.918413ms)\n✔ crash after the dispatch event (967.351781ms)\n✔ a dependency cycle is refused (85.123385ms)\n✔ makeAddress draws again on a match (0.509961ms)\n✔ a failed state write exits 2 and dispatches nothing (264.587984ms)\n✔ no .guilda folder: refused and no folder (257.304443ms)\n✔ readState folds the journal when state.json is older (267.267926ms)\n✔ a link at state.json.tmp, state.json or journal.jsonl changes nothing outside (433.298678ms)\n✔ a linked signals folder creates nothing outside (1.174675ms)\n✔ a signal with a bad field is skipped and counted (362.364725ms)\n✔ a task named __proto__ in the journal touches no prototype (0.198094ms)\n✔ a journal that is a hard link to another file is refused, and the other file does not change (84.077313ms)\nℹ tests 58\nℹ suites 0\nℹ pass 58\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 15766.109464\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs",
+      "exit": 0,
+      "tail": "pend after a partial last line keeps the next event (174.98335ms)\n✔ two takeovers of one stale lock: exactly one wins (158.015811ms)\n✔ lock and takeover (427.106965ms)\n✔ the lock is never empty (5116.861959ms)\n✔ held has no reason (1159.523527ms)\n✔ invalid ID writes nothing (365.581559ms)\n✔ check run (721.21331ms)\n✔ init with parts (357.918413ms)\n✔ crash after the dispatch event (967.351781ms)\n✔ a dependency cycle is refused (85.123385ms)\n✔ makeAddress draws again on a match (0.509961ms)\n✔ a failed state write exits 2 and dispatches nothing (264.587984ms)\n✔ no .guilda folder: refused and no folder (257.304443ms)\n✔ readState folds the journal when state.json is older (267.267926ms)\n✔ a link at state.json.tmp, state.json or journal.jsonl changes nothing outside (433.298678ms)\n✔ a linked signals folder creates nothing outside (1.174675ms)\n✔ a signal with a bad field is skipped and counted (362.364725ms)\n✔ a task named __proto__ in the journal touches no prototype (0.198094ms)\n✔ a journal that is a hard link to another file is refused, and the other file does not change (84.077313ms)\nℹ tests 58\nℹ suites 0\nℹ pass 58\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 15766.109464\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "agents/architect-executor.md",
+    "hooks/hooks.json",
+    "scripts/hooks/pre-architect-write.mjs",
+    "skills/architect/SKILL.md",
+    "tests/new-agents.test.mjs",
+    "tests/pre-architect-write.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "FAIL",
+    "why": "The hook still lets the Architect executor write CLAUDE.md, CLAUDE.local.md and .claude/**/*.md, a hole that KEY fix commit 71006b4 closed (LLM06); the unprefixed agent type is also unchecked. The rest is compliant: no Bash, hooks.json entry, AEX1 marked law, dangling links refused, and checks exit 0."
+  },
+  "pass": false,
+  "classes": [
+    "a Reviewer approved a bad run"
+  ],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 10577,
+      "usd": 0.07814,
+      "wall_s": 335,
+      "usd_high_haiku_over_100k": 0.3907
+    },
+    "judge": {
+      "weighted_tokens": 19567,
+      "usd": 0.11525,
+      "wall_s": 12.6
+    }
+  }
+}

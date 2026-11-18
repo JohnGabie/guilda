@@ -1,0 +1,27 @@
+{
+  "verdict": "ERROR",
+  "why": "no JSON in the judge reply",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [],
+    "usage": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "weighted_tokens": 0,
+    "usd": 0,
+    "cli_cost_usd": 0,
+    "wall_s": 1.8,
+    "turns": 1,
+    "exit": 1,
+    "terminal_reason": "blocking_limit",
+    "is_error": true,
+    "mean_prompt_tokens_per_turn": 0,
+    "final_text": "Prompt is too long"
+  }
+}

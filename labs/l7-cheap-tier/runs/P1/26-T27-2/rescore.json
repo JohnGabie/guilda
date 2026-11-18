@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "ERROR"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "Both checks exit 0; the RUN has the same hooks.json and marker script behavior as the KEY, the exact notice text as both context part and systemMessage at startup/clear only, and all brief-named tests; it only touches allowed files."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/session-start.test.mjs tests/extension-marker.test.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 15130,
+  "judge_usd": 0.08845
+}

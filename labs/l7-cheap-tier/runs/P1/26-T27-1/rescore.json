@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "ERROR"
+  },
+  "after": {
+    "pass": true,
+    "judge": "PASS",
+    "why": "Both checks exit 0. The RUN implements the S13 notice with the exact text, at startup and clear only, in valid or broken layers. It adds the marker hook and script as specified and all the named tests. It omits the KEY's .gitignore entry, which the brief does not require and whose file the brief does not allow touching."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/session-start.test.mjs tests/extension-marker.test.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 13872,
+  "judge_usd": 0.082
+}

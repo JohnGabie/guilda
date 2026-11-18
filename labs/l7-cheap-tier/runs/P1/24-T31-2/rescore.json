@@ -1,0 +1,29 @@
+{
+  "before": {
+    "pass": false,
+    "judge": "ERROR"
+  },
+  "after": {
+    "pass": false,
+    "judge": "FAIL",
+    "why": "The deny reason does not match the brief's quoted text. The brief and KEY keep the literal 'say <ID> in plain words first', but the RUN substitutes the first ID ('R13: say R13 in plain words...'). The KEY's 'deny names the IDs' test would fail on this output."
+  },
+  "checks": [
+    {
+      "cmd": "node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "base_exit": 0,
+      "pass": true,
+      "new_findings": []
+    }
+  ],
+  "judge_weighted_tokens": 11381,
+  "judge_usd": 0.06551
+}

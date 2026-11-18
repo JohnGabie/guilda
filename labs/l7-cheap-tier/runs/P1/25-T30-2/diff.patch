@@ -1,0 +1,620 @@
+diff --git a/core/rules.md b/core/rules.md
+index a1e8b97..0bebd0c 100644
+--- a/core/rules.md
++++ b/core/rules.md
+@@ -141,4 +141,9 @@ Check: judgment — No check can see truth yet, so a Lab study (D39, D46) refine
+ ### R28 — Tell the user when guilda is not set up
+ Rule:  With no `.guilda/` folder, tell the user that guilda is not set up, and run no other law.
+ Why:   A plugin that loads and does nothing looks like it works, so the user trusts checks that never ran (#2, #11).
+-Check: law — SessionStart, and PreToolUse on the dispatch of a `guilda:*` agent, print the set-up notice.
++Check: law — SessionStart, and PreToolUse on a guilda skill or a `guilda:*` agent, print the set-up notice.
++
++### R30 — Skills by role group
++Rule:  Load a guilda skill only when its `groups` list has your role group or the value `shared`.
++Why:   A skill of another group gives an agent methods that its role must not use, such as `red-team` in an Engineering Executor.
++Check: law — PreToolUse refuses a `Skill` call of a guilda skill from an agent that has no role group, or no group of the skill.
+diff --git a/hooks/hooks.json b/hooks/hooks.json
+index 4af85b7..fb90fd8 100644
+--- a/hooks/hooks.json
++++ b/hooks/hooks.json
+@@ -27,6 +27,12 @@
+         "hooks": [
+           { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-agent.mjs"] }
+         ]
++      },
++      {
++        "matcher": "Skill",
++        "hooks": [
++          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-skill.mjs"] }
++        ]
+       }
+     ],
+     "PostToolUse": [
+diff --git a/scripts/hooks/pre-skill.mjs b/scripts/hooks/pre-skill.mjs
+new file mode 100644
+index 0000000..c087f1b
+--- /dev/null
++++ b/scripts/hooks/pre-skill.mjs
+@@ -0,0 +1,59 @@
++import { projectState, SETUP_NOTICE } from '../lib/project.mjs';
++import { appendViolation } from '../lib/violations.mjs';
++import { resolveProjectDir, resolvePluginRoot, runHookMain } from '../lib/hook-io.mjs';
++import { agentGroups, skillGroups } from '../lib/groups.mjs';
++
++const SHARED = 'shared';
++const INIT_SKILL = 'guilda:init';
++
++function deny(projectDir, skill, reason) {
++  appendViolation(projectDir, { rule: 'R30', level: 'law', source: 'pre-skill', action: `skill call refused: ${skill}` });
++  process.stdout.write(
++    JSON.stringify({
++      hookSpecificOutput: {
++        hookEventName: 'PreToolUse',
++        permissionDecision: 'deny',
++        permissionDecisionReason: reason,
++      },
++    }) + '\n',
++  );
++  return 0;
++}
++
++// PreToolUse on the Skill tool (R30, D43; the Skill part of R28). The hook input has `agent_type` only inside a
++// subagent; a call with no `agent_type` comes from the main session. Only the top-level field names the agent.
++await runHookMain(async (input) => {
++  const skill = (input.tool_input ?? {}).skill;
++  const pluginRoot = resolvePluginRoot();
++  const info = skillGroups(pluginRoot, skill);
++  if (!info.guilda) return 0;
++
++  const projectDir = resolveProjectDir(input);
++  if (projectState(projectDir).state === 'none') {
++    // R28: tell the user at a call of a guilda skill. Never refuse, never record. guilda:init is the setup itself.
++    if (skill !== INIT_SKILL) process.stdout.write(JSON.stringify({ systemMessage: SETUP_NOTICE }) + '\n');
++    return 0;
++  }
++
++  const agentType = input.agent_type;
++  // The main session is the absent field, the same cases agentGroups reads as main session. Any other value is named as typed.
++  const isMain = agentType === undefined || agentType === null || agentType === '';
++  const label = isMain ? 'main session' : typeof agentType === 'string' ? agentType : JSON.stringify(agentType);
++  if (info.groups === null) {
++    return deny(
++      projectDir,
++      skill,
++      `R30: cannot read the groups of the skill ${skill}. Add \`groups\` to its SKILL.md.`,
++    );
++  }
++  const have = agentGroups(pluginRoot, agentType);
++  if (have === null) {
++    return deny(projectDir, skill, `R30: the agent ${label} has no group field. Add \`group\` to its agent definition.`);
++  }
++  if (info.groups.includes(SHARED) || info.groups.some((g) => have.includes(g))) return 0;
++  return deny(
++    projectDir,
++    skill,
++    `R30: the skill ${skill} is not for the agent ${label}. Ask the Architect for a skill of your group.`,
++  );
++});
+diff --git a/scripts/lib/groups.mjs b/scripts/lib/groups.mjs
+new file mode 100644
+index 0000000..f9eb410
+--- /dev/null
++++ b/scripts/lib/groups.mjs
+@@ -0,0 +1,94 @@
++// The role groups of the agents and the skills of guilda (D43, section 3e). The hook reads them from the files:
++// agents/<name>.md has a `group` field, and skills/<name>/SKILL.md has a `groups` field. Each read fails closed:
++// a missing file or field, or an unknown value, gives null.
++import fs from 'node:fs';
++import path from 'node:path';
++
++export const GROUPS = ['architect', 'engineering', 'lab', 'security', 'ai', 'council'];
++const SHARED = 'shared';
++const MAIN_SESSION_GROUPS = ['architect'];
++const CORE_PREFIX = 'guilda:';
++const EXTENSION_PREFIX = 'guilda-skills:';
++// A name is a plain file name, so a value cannot climb out of the plugin root.
++const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
++
++/** The frontmatter field of a Markdown file as its raw text, or null when absent or unreadable. */
++function frontmatterField(file, field) {
++  let text;
++  try {
++    text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
++  } catch {
++    return null;
++  }
++  const lines = text.split('\n');
++  if (lines[0] !== '---') return null;
++  const end = lines.indexOf('---', 1);
++  if (end < 0) return null;
++  const prefix = `${field}:`;
++  const line = lines.slice(1, end).find((l) => l.startsWith(prefix));
++  return line === undefined ? null : line.slice(prefix.length).trim();
++}
++
++/**
++ * Split a raw value into a list of strings. `[a, b]` gives ['a', 'b']; a bare value gives null, so the caller
++ * can decide whether a bare value is allowed.
++ */
++function asList(raw) {
++  if (typeof raw !== 'string' || !raw.startsWith('[') || !raw.endsWith(']')) return null;
++  return raw
++    .slice(1, -1)
++    .split(',')
++    .map((v) => v.trim().replace(/^["']|["']$/g, ''))
++    .filter(Boolean);
++}
++
++/** True when every value is a group of GROUPS. */
++const allGroups = (values) => values.every((v) => GROUPS.includes(v));
++
++/**
++ * The groups of an agent type. No agent type is the main session, which is in the architect group. `guilda:<name>`
++ * reads the `group` field of agents/<name>.md, one value or a list. Each other type, a missing file or a missing
++ * field gives null.
++ */
++export function agentGroups(pluginRoot, agentType) {
++  if (agentType === undefined || agentType === null || agentType === '') return [...MAIN_SESSION_GROUPS];
++  if (typeof agentType !== 'string' || !agentType.startsWith(CORE_PREFIX)) return null;
++  const name = agentType.slice(CORE_PREFIX.length);
++  if (!NAME.test(name)) return null;
++  const raw = frontmatterField(path.join(pluginRoot, 'agents', `${name}.md`), 'group');
++  if (raw === null || raw === '') return null;
++  const list = asList(raw);
++  const values = list ?? [raw];
++  if (values.length === 0 || !allGroups(values)) return null;
++  return values;
++}
++
++/**
++ * The groups of a skill. `guilda:<name>` reads skills/<name>/SKILL.md, and `guilda-skills:<name>` reads
++ * plugins/guilda-skills/skills/<name>/SKILL.md. Each other value is not a guilda skill. `groups` is null when the
++ * file is missing or unreadable, has no groups field, or the value is not a list of GROUPS values or the one
++ * value `shared`.
++ */
++export function skillGroups(pluginRoot, skill) {
++  if (typeof skill !== 'string') return { guilda: false };
++  let file;
++  if (skill.startsWith(CORE_PREFIX)) {
++    const name = skill.slice(CORE_PREFIX.length);
++    file = NAME.test(name) ? path.join(pluginRoot, 'skills', name, 'SKILL.md') : null;
++  } else if (skill.startsWith(EXTENSION_PREFIX)) {
++    const name = skill.slice(EXTENSION_PREFIX.length);
++    file = NAME.test(name) ? path.join(pluginRoot, 'plugins', 'guilda-skills', 'skills', name, 'SKILL.md') : null;
++  } else {
++    return { guilda: false };
++  }
++  return { guilda: true, groups: file === null ? null : readSkillGroups(file) };
++}
++
++/** The groups of one SKILL.md. A list of GROUPS values, or the one value `shared` alone; otherwise null. */
++function readSkillGroups(file) {
++  const raw = frontmatterField(file, 'groups');
++  const list = asList(raw);
++  if (list === null || list.length === 0) return null;
++  if (list.length === 1 && list[0] === SHARED) return [SHARED];
++  return allGroups(list) ? list : null;
++}
+diff --git a/tests/core-content.test.mjs b/tests/core-content.test.mjs
+index 72786f8..43d6986 100644
+--- a/tests/core-content.test.mjs
++++ b/tests/core-content.test.mjs
+@@ -14,7 +14,7 @@ const LEVELS = {
+   R1: 'gate', R2: 'gate', R3: 'gate', R4: 'law', R5: 'gate', R6: 'gate', R7: 'gate', R8: 'gate', R9: 'gate',
+   R10: 'gate', R11: 'gate', R12: 'gate', R13: 'judgment', R14: 'judgment', R15: 'gate', R16: 'gate', R17: 'gate',
+   R18: 'law', R19: 'law', R20: 'gate', R21: 'gate', R22: 'gate', R23: 'gate', R24: 'gate', R25: 'judgment',
+-  R26: 'gate', R27: 'judgment', R28: 'law',
++  R26: 'gate', R27: 'judgment', R28: 'law', R30: 'law',
+ };
+ 
+ /** Map rule ID → full block text (heading + 3 lines). */
+@@ -43,6 +43,10 @@ test('R28 has the level law', () => {
+   assert.equal(blocks(read('core/rules.md')).R28.level, 'law');
+ });
+ 
++test('R30 has the level law', () => {
++  assert.equal(blocks(read('core/rules.md')).R30.level, 'law');
++});
++
+ test('R27 has the level judgment (S38)', () => {
+   assert.equal(blocks(read('core/rules.md')).R27.level, 'judgment');
+ });
+diff --git a/tests/fixtures/groups/agents/executor.md b/tests/fixtures/groups/agents/executor.md
+new file mode 100644
+index 0000000..f433797
+--- /dev/null
++++ b/tests/fixtures/groups/agents/executor.md
+@@ -0,0 +1,7 @@
++---
++name: executor
++description: Fixture agent of the engineering group.
++group: engineering
++---
++
++# Executor fixture
+diff --git a/tests/fixtures/groups/agents/plain.md b/tests/fixtures/groups/agents/plain.md
+new file mode 100644
+index 0000000..7fdb856
+--- /dev/null
++++ b/tests/fixtures/groups/agents/plain.md
+@@ -0,0 +1,6 @@
++---
++name: plain
++description: Fixture agent with no group field.
++---
++
++# Plain fixture
+diff --git a/tests/fixtures/groups/agents/reviewer.md b/tests/fixtures/groups/agents/reviewer.md
+new file mode 100644
+index 0000000..153a7d4
+--- /dev/null
++++ b/tests/fixtures/groups/agents/reviewer.md
+@@ -0,0 +1,7 @@
++---
++name: reviewer
++description: Fixture agent of the engineering and architect groups.
++group: [engineering, architect]
++---
++
++# Reviewer fixture
+diff --git a/tests/fixtures/groups/plugins/guilda-skills/skills/ext-security/SKILL.md b/tests/fixtures/groups/plugins/guilda-skills/skills/ext-security/SKILL.md
+new file mode 100644
+index 0000000..2a87ff6
+--- /dev/null
++++ b/tests/fixtures/groups/plugins/guilda-skills/skills/ext-security/SKILL.md
+@@ -0,0 +1,7 @@
++---
++name: ext-security
++description: Fixture extension skill of the security group.
++groups: [security]
++---
++
++# Extension security fixture
+diff --git a/tests/fixtures/groups/skills/ai-evals/SKILL.md b/tests/fixtures/groups/skills/ai-evals/SKILL.md
+new file mode 100644
+index 0000000..293ba7a
+--- /dev/null
++++ b/tests/fixtures/groups/skills/ai-evals/SKILL.md
+@@ -0,0 +1,7 @@
++---
++name: ai-evals
++description: Fixture skill of the shared group.
++groups: [shared]
++---
++
++# AI evals fixture
+diff --git a/tests/fixtures/groups/skills/architect/SKILL.md b/tests/fixtures/groups/skills/architect/SKILL.md
+new file mode 100644
+index 0000000..894d4c2
+--- /dev/null
++++ b/tests/fixtures/groups/skills/architect/SKILL.md
+@@ -0,0 +1,7 @@
++---
++name: architect
++description: Fixture skill of the architect group.
++groups: [architect]
++---
++
++# Architect fixture
+diff --git a/tests/fixtures/groups/skills/engineering-skill/SKILL.md b/tests/fixtures/groups/skills/engineering-skill/SKILL.md
+new file mode 100644
+index 0000000..d18850f
+--- /dev/null
++++ b/tests/fixtures/groups/skills/engineering-skill/SKILL.md
+@@ -0,0 +1,7 @@
++---
++name: engineering-skill
++description: Fixture skill of the engineering group.
++groups: [engineering]
++---
++
++# Engineering skill fixture
+diff --git a/tests/fixtures/groups/skills/no-groups/SKILL.md b/tests/fixtures/groups/skills/no-groups/SKILL.md
+new file mode 100644
+index 0000000..e75495b
+--- /dev/null
++++ b/tests/fixtures/groups/skills/no-groups/SKILL.md
+@@ -0,0 +1,6 @@
++---
++name: no-groups
++description: Fixture guilda skill with no groups field.
++---
++
++# No groups fixture
+diff --git a/tests/fixtures/groups/skills/red-team/SKILL.md b/tests/fixtures/groups/skills/red-team/SKILL.md
+new file mode 100644
+index 0000000..8e0cc39
+--- /dev/null
++++ b/tests/fixtures/groups/skills/red-team/SKILL.md
+@@ -0,0 +1,7 @@
++---
++name: red-team
++description: Fixture skill of the security group.
++groups: [security]
++---
++
++# Red team fixture
+diff --git a/tests/fixtures/groups/skills/scalar-groups/SKILL.md b/tests/fixtures/groups/skills/scalar-groups/SKILL.md
+new file mode 100644
+index 0000000..ee5fb8c
+--- /dev/null
++++ b/tests/fixtures/groups/skills/scalar-groups/SKILL.md
+@@ -0,0 +1,7 @@
++---
++name: scalar-groups
++description: Fixture guilda skill whose groups value is not a list.
++groups: engineering
++---
++
++# Scalar groups fixture
+diff --git a/tests/pre-skill.test.mjs b/tests/pre-skill.test.mjs
+new file mode 100644
+index 0000000..eed5953
+--- /dev/null
++++ b/tests/pre-skill.test.mjs
+@@ -0,0 +1,46 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { SETUP_NOTICE } from '../scripts/lib/project.mjs';
++import { runHook } from './helpers.mjs';
++
++const HOOK = 'scripts/hooks/pre-skill.mjs';
++
++const skill = (name, agentType) => {
++  const input = { hook_event_name: 'PreToolUse', tool_name: 'Skill', tool_input: { skill: name } };
++  if (agentType !== undefined) input.agent_type = agentType;
++  return input;
++};
++
++/** A temp project with no .guilda folder. */
++const bare = () => fs.mkdtempSync(path.join(os.tmpdir(), 'guilda skill notice '));
++
++test('S41: no .guilda folder: guilda:architect prints the R28 notice; guilda:init prints nothing; a skill of another plugin prints nothing', () => {
++  const dir = bare();
++
++  const architect = runHook(HOOK, skill('guilda:architect'), dir);
++  assert.equal(architect.code, 0);
++  const out = JSON.parse(architect.stdout);
++  assert.equal(out.systemMessage, SETUP_NOTICE);
++  assert.equal(out.hookSpecificOutput, undefined);
++
++  const init = runHook(HOOK, skill('guilda:init'), dir);
++  assert.equal(init.code, 0);
++  assert.equal(init.stdout, '');
++
++  const other = runHook(HOOK, skill('superpowers:brainstorming'), dir);
++  assert.equal(other.code, 0);
++  assert.equal(other.stdout, '');
++
++  assert.equal(fs.existsSync(path.join(dir, '.guilda')), false);
++});
++
++test('S41: no .guilda folder: a guilda skill call is never refused and writes no record', () => {
++  const dir = bare();
++  const r = runHook(HOOK, skill('guilda:architect', 'guilda:executor'), dir);
++  assert.equal(r.code, 0);
++  assert.doesNotMatch(r.stdout, /permissionDecision/);
++  assert.equal(fs.existsSync(path.join(dir, '.guilda')), false);
++});
+diff --git a/tests/skill-group.test.mjs b/tests/skill-group.test.mjs
+new file mode 100644
+index 0000000..de99915
+--- /dev/null
++++ b/tests/skill-group.test.mjs
+@@ -0,0 +1,213 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { fileURLToPath } from 'node:url';
++import { REPO_ROOT, MINIMAL_CONFIG } from './helpers.mjs';
++import { GROUPS, agentGroups, skillGroups } from '../scripts/lib/groups.mjs';
++
++// S35: the skill hook reads the groups of a fixture plugin root (the agents and skills of a plugin, not the real ones).
++const FIXTURE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'groups');
++const HOOK = 'scripts/hooks/pre-skill.mjs';
++
++/** Run the skill hook with the fixture plugin root. A project dir is passed in; nothing else changes. */
++function runSkillHook(projectDir, input) {
++  const r = spawnSync(process.execPath, [path.join(REPO_ROOT, HOOK)], {
++    input: JSON.stringify(input),
++    encoding: 'utf8',
++    cwd: projectDir,
++    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, CLAUDE_PLUGIN_ROOT: FIXTURE },
++  });
++  return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
++}
++
++/** A project with a valid .guilda config. */
++function setUpProject() {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda skill '));
++  fs.mkdirSync(path.join(dir, '.guilda'), { recursive: true });
++  fs.writeFileSync(path.join(dir, '.guilda', 'config.json'), JSON.stringify(MINIMAL_CONFIG, null, 2));
++  return dir;
++}
++
++/** A project with no .guilda folder. */
++function bareProject() {
++  return fs.mkdtempSync(path.join(os.tmpdir(), 'guilda bare '));
++}
++
++const call = (skill, agentType) => {
++  const input = { hook_event_name: 'PreToolUse', tool_name: 'Skill', tool_input: { skill } };
++  if (agentType !== undefined) input.agent_type = agentType;
++  return input;
++};
++
++function records(dir) {
++  const file = path.join(dir, '.guilda', 'violations.jsonl');
++  if (!fs.existsSync(file)) return [];
++  return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
++}
++
++const denied = (r) => JSON.parse(r.stdout).hookSpecificOutput;
++
++test('the Executor calls red-team: refused with R30, one R30 record', () => {
++  const dir = setUpProject();
++  const r = runSkillHook(dir, call('guilda:red-team', 'guilda:executor'));
++  assert.equal(r.code, 0);
++  const out = denied(r);
++  assert.equal(out.hookEventName, 'PreToolUse');
++  assert.equal(out.permissionDecision, 'deny');
++  assert.equal(
++    out.permissionDecisionReason,
++    'R30: the skill guilda:red-team is not for the agent guilda:executor. Ask the Architect for a skill of your group.',
++  );
++  assert.deepEqual(
++    records(dir).map(({ rule, level, source, action }) => ({ rule, level, source, action })),
++    [{ rule: 'R30', level: 'law', source: 'pre-skill', action: 'skill call refused: guilda:red-team' }],
++  );
++});
++
++test('the Executor calls ai-evals: passes', () => {
++  const dir = setUpProject();
++  const r = runSkillHook(dir, call('guilda:ai-evals', 'guilda:executor'));
++  assert.equal(r.code, 0);
++  assert.equal(r.stdout, '');
++  assert.equal(records(dir).length, 0);
++});
++
++test('an agent with no group field calls a guilda skill: refused, the reason has "has no group field"', () => {
++  const dir = setUpProject();
++  const r = runSkillHook(dir, call('guilda:architect', 'guilda:plain'));
++  assert.equal(r.code, 0);
++  const out = denied(r);
++  assert.equal(out.permissionDecision, 'deny');
++  assert.match(out.permissionDecisionReason, /has no group field/);
++  assert.equal(
++    out.permissionDecisionReason,
++    'R30: the agent guilda:plain has no group field. Add `group` to its agent definition.',
++  );
++  assert.deepEqual(
++    records(dir).map((rec) => rec.action),
++    ['skill call refused: guilda:architect'],
++  );
++});
++
++test('a non-string agent type is labelled as typed, never as the main session', () => {
++  const dir = setUpProject();
++  const r = runSkillHook(dir, call('guilda:red-team', 42));
++  assert.equal(r.code, 0);
++  const out = denied(r);
++  assert.equal(out.permissionDecision, 'deny');
++  assert.equal(out.permissionDecisionReason, 'R30: the agent 42 has no group field. Add `group` to its agent definition.');
++});
++
++test('the same agent calls a skill of another plugin: passes (guard)', () => {
++  const dir = setUpProject();
++  const r = runSkillHook(dir, call('superpowers:brainstorming', 'guilda:plain'));
++  assert.equal(r.code, 0);
++  assert.equal(r.stdout, '');
++  assert.equal(records(dir).length, 0);
++});
++
++test('the Reviewer loads a skill of engineering and a skill of architect', () => {
++  const dir = setUpProject();
++  for (const skill of ['guilda:engineering-skill', 'guilda:architect']) {
++    const r = runSkillHook(dir, call(skill, 'guilda:reviewer'));
++    assert.equal(r.code, 0);
++    assert.equal(r.stdout, '', skill);
++  }
++  assert.equal(records(dir).length, 0);
++});
++
++test('no agent type: a skill with groups [architect] passes, red-team is refused', () => {
++  const dir = setUpProject();
++  const pass = runSkillHook(dir, call('guilda:architect'));
++  assert.equal(pass.stdout, '');
++  const refused = runSkillHook(dir, call('guilda:red-team'));
++  const out = denied(refused);
++  assert.equal(out.permissionDecision, 'deny');
++  assert.match(out.permissionDecisionReason, /^R30: the skill guilda:red-team is not for the agent/);
++  assert.deepEqual(
++    records(dir).map((rec) => rec.action),
++    ['skill call refused: guilda:red-team'],
++  );
++});
++
++test('an extension skill is read from plugins/guilda-skills: the Executor is refused ext-security', () => {
++  const dir = setUpProject();
++  const r = runSkillHook(dir, call('guilda-skills:ext-security', 'guilda:executor'));
++  assert.equal(denied(r).permissionDecision, 'deny');
++  assert.equal(records(dir)[0].action, 'skill call refused: guilda-skills:ext-security');
++});
++
++test('no groups field, groups: engineering (not a list), and a missing file: each refused with "cannot read the groups of the skill"', () => {
++  for (const skill of ['guilda:no-groups', 'guilda:scalar-groups', 'guilda:missing-skill']) {
++    const dir = setUpProject();
++    const r = runSkillHook(dir, call(skill, 'guilda:executor'));
++    const out = denied(r);
++    assert.equal(out.permissionDecision, 'deny', skill);
++    assert.equal(
++      out.permissionDecisionReason,
++      `R30: cannot read the groups of the skill ${skill}. Add \`groups\` to its SKILL.md.`,
++      skill,
++    );
++    assert.equal(records(dir).length, 1, skill);
++  }
++});
++
++test('no .guilda folder: no call is refused', () => {
++  const dir = bareProject();
++  for (const [skill, agent] of [
++    ['guilda:red-team', 'guilda:executor'],
++    ['guilda:architect', undefined],
++    ['guilda:no-groups', 'guilda:plain'],
++  ]) {
++    const r = runSkillHook(dir, call(skill, agent));
++    assert.equal(r.code, 0);
++    assert.doesNotMatch(r.stdout, /permissionDecision/, skill);
++  }
++  assert.equal(fs.existsSync(path.join(dir, '.guilda')), false);
++});
++
++test('a config of { not json: red-team is refused', () => {
++  const dir = bareProject();
++  fs.mkdirSync(path.join(dir, '.guilda'));
++  fs.writeFileSync(path.join(dir, '.guilda', 'config.json'), '{ not json');
++  const r = runSkillHook(dir, call('guilda:red-team', 'guilda:executor'));
++  assert.equal(denied(r).permissionDecision, 'deny');
++  assert.equal(records(dir).length, 1);
++});
++
++test('hooks.json has the Skill entry in exec form', () => {
++  const hooks = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
++  const entry = hooks.PreToolUse.find((e) => e.matcher === 'Skill');
++  assert.ok(entry);
++  assert.equal(entry.hooks[0].type, 'command');
++  assert.equal(entry.hooks[0].command, 'node');
++  assert.deepEqual(entry.hooks[0].args, ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pre-skill.mjs']);
++});
++
++test('GROUPS are the six role groups', () => {
++  assert.deepEqual(GROUPS, ['architect', 'engineering', 'lab', 'security', 'ai', 'council']);
++});
++
++test('agentGroups: no agent type is the main session; a list and a value are read; each other type is null', () => {
++  assert.deepEqual(agentGroups(FIXTURE, undefined), ['architect']);
++  assert.deepEqual(agentGroups(FIXTURE, ''), ['architect']);
++  assert.deepEqual(agentGroups(FIXTURE, 'guilda:executor'), ['engineering']);
++  assert.deepEqual(agentGroups(FIXTURE, 'guilda:reviewer'), ['engineering', 'architect']);
++  assert.equal(agentGroups(FIXTURE, 'guilda:plain'), null);
++  assert.equal(agentGroups(FIXTURE, 'guilda:missing'), null);
++  assert.equal(agentGroups(FIXTURE, 'general-purpose'), null);
++  assert.equal(agentGroups(FIXTURE, '../skills/red-team'), null);
++});
++
++test('skillGroups: a guilda skill reads its groups; a shared value is a list; other plugins are not guilda', () => {
++  assert.deepEqual(skillGroups(FIXTURE, 'guilda:red-team'), { guilda: true, groups: ['security'] });
++  assert.deepEqual(skillGroups(FIXTURE, 'guilda:ai-evals'), { guilda: true, groups: ['shared'] });
++  assert.deepEqual(skillGroups(FIXTURE, 'guilda-skills:ext-security'), { guilda: true, groups: ['security'] });
++  assert.deepEqual(skillGroups(FIXTURE, 'guilda:no-groups'), { guilda: true, groups: null });
++  assert.deepEqual(skillGroups(FIXTURE, 'guilda:scalar-groups'), { guilda: true, groups: null });
++  assert.deepEqual(skillGroups(FIXTURE, 'guilda:missing-skill'), { guilda: true, groups: null });
++  assert.deepEqual(skillGroups(FIXTURE, 'superpowers:brainstorming'), { guilda: false });
++});

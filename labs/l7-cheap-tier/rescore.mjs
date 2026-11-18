@@ -15,7 +15,8 @@ for (const d of readdirSync(runsDir).sort()) {
   const rp = join(runsDir, d, 'result.json');
   if (!existsSync(rp)) continue;
   const r = readJson(rp);
-  const need = r.kind === 'review' || r.kind === 'skill with evals' || (r.checks_final || []).some((c) => c.exit !== 0);
+  const need = r.kind === 'review' || r.kind === 'skill with evals' || (r.checks_final || []).some((c) => c.exit !== 0)
+    || (r.judge.verdict === 'ERROR' && (r.diff_files_outside_brief || []).length === 0); // a judge reply with no verdict is a judge failure, not a model result
   if (need && !existsSync(join(runsDir, d, 'rescore.json'))) jobs.push([d, r]);
 }
 let next = 0;

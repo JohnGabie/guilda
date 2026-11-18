@@ -1,0 +1,29 @@
+{
+  "verdict": "ERROR",
+  "why": "no JSON in the judge reply",
+  "record": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 998,
+      "cache_read": 658,
+      "cache_write": 13762
+    },
+    "weighted_tokens": 11256,
+    "usd": 0.0651,
+    "cli_cost_usd": 0.0650978,
+    "wall_s": 8.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14422,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The deny reason is not the text the brief fixes. The RUN replaces the literal '<ID>' with the first found ID ('R13: say ${ids[0]} in plain words first...'), while the KEY keeps '<ID>' as written and puts only the ID list after the colon. Any exact-text check on the deny reason would fail.\"}"
+  }
+}

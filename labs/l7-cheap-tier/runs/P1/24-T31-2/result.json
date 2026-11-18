@@ -1,0 +1,172 @@
+{
+  "arm": "P1",
+  "case": "24-T31",
+  "k": 2,
+  "task": "T31",
+  "kind": "hook",
+  "base": "88a8c8c",
+  "arm_config": {
+    "plan": null,
+    "exec": "apprentice",
+    "review": "apprentice"
+  },
+  "roles": [
+    {
+      "role": "executor",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 40,
+        "output": 18939,
+        "cache_read": 1072121,
+        "cache_write": 59685
+      },
+      "weighted_tokens": 4129,
+      "usd": 0.03213,
+      "cli_cost_usd": 0.03213171,
+      "wall_s": 161,
+      "turns": 28,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 40423,
+      "usd_low_base_row": 0.03213,
+      "usd_high_over_100k_row": 0.16066,
+      "final_text": "**Veredito:** T31 concluído. Commit `2b646ad` em `task/0.3.0-W5b` (detached HEAD), 6 arquivos, sem push.\n\n**Testes**\n- Falha antes (base `88a8c8c`): 7 falhas nos testes novos, por módulo ou script ausente e pelo hooks.json sem a entrada. Saída completa do `node --test` dos três arquivos, com `ERR_MODULE_NOT_FOUND` e o diff do hooks.json.\n- Passa depois: os três arquivos, 17/17. `npm test`: 1058 passam, 0 falham. `node scripts/lint-rules.mjs` saiu sem saída, sem erro.\n\n**Escolhas que você pode revisar**\n- A razão do deny usa o primeiro ID no lugar de `<ID>`: `R13: say R13 in plain words first, then the ID in parentheses: R13, D7`.\n- Usei a linha de trailer limpa, `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, sem o prefixo duplicado do brief.\n\n**Não feito**\n- Verificação ao vivo de uma pergunta (item G6), conforme o brief.\n- Os testes de temp projects (`guilda test *`) ficaram em `os.tmpdir()`; não removi nada."
+    },
+    {
+      "role": "reviewer",
+      "tier": "apprentice",
+      "model": "haiku",
+      "effort": "medium",
+      "model_ids": [
+        "claude-haiku-5-5"
+      ],
+      "usage": {
+        "input": 20,
+        "output": 8349,
+        "cache_read": 280706,
+        "cache_write": 26195
+      },
+      "weighted_tokens": 1769,
+      "usd": 0.01222,
+      "cli_cost_usd": 0.01222256,
+      "wall_s": 50.5,
+      "turns": 15,
+      "exit": 0,
+      "terminal_reason": "completed",
+      "is_error": false,
+      "mean_prompt_tokens_per_turn": 20461,
+      "usd_low_base_row": 0.01222,
+      "usd_high_over_100k_row": 0.06111,
+      "final_text": "Result: APPROVED\nStage: code\nTask: T31, a PreToolUse hook refuses a question with a bare rule or decision ID (#53)\nRejection count: 0 of 3\n\nProblems: none. The diff touches only the six files the brief allows, and it has no generated artifacts or absolute paths.\n\nEvidence:\n- `node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs`: 17 pass, 0 fail, all five named tests in each file present.\n- `node scripts/lint-rules.mjs`: no output and no error. The exit code was not printed, so the controller's exit 0 is taken as is.\n- Fail-first: `scripts/lib/bare-ids.mjs` and `scripts/hooks/pre-question.mjs` do not exist at 88a8c8c, so the new tests cannot pass on the base. I did not run them against the base because the sandbox blocked temp-dir creation.\n- Mutants, checked by reading the tests and not run:\n  - Option descriptions not read: killed by 'an option description is read'.\n  - One word before the parentheses passes: killed by 'an ID in parentheses with one word is bare'.\n  - Record holds question text: killed by 'the record has no question text'.\n- Fail-open on bad input (X9): `runHookMain` catches errors and exits 0 with no output, so the hook allows.\n\nSecurity: not applicable (Risk area: none)\nQA: not yet. The live question check is a G6 item.\nNot verified:\n- Fail-first run output on the base commit: not run, because temp-dir creation was blocked. Ask the Executor for the failure output.\n- Mutants: checked by reading, not run.\n- Live AskUserQuestion check: G6 item, not run.\n\nUser must look: no\nViolations: none"
+    }
+  ],
+  "judge_role": {
+    "role": "judge",
+    "tier": "journeyman",
+    "model": "sonnet",
+    "effort": "high",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input": 2,
+      "output": 998,
+      "cache_read": 658,
+      "cache_write": 13762
+    },
+    "weighted_tokens": 11256,
+    "usd": 0.0651,
+    "cli_cost_usd": 0.0650978,
+    "wall_s": 8.3,
+    "turns": 1,
+    "exit": 0,
+    "terminal_reason": "completed",
+    "is_error": false,
+    "mean_prompt_tokens_per_turn": 14422,
+    "final_text": "{\"verdict\": \"FAIL\", \"why\": \"The deny reason is not the text the brief fixes. The RUN replaces the literal '<ID>' with the first found ID ('R13: say ${ids[0]} in plain words first...'), while the KEY keeps '<ID>' as written and puts only the ID list after the colon. Any exact-text check on the deny reason would fail.\"}"
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "verdict": "APPROVED"
+    }
+  ],
+  "rejections": 0,
+  "checks_by_round": [
+    [
+      {
+        "cmd": "node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs",
+        "exit": 0,
+        "tail": "✔ the audit line keeps no secret (S20) (343.319107ms)\n✔ the Bash target skips NAME=value, cd <dir> && and timeout <n>; another tool has no target (616.354798ms)\n✔ heartbeat (S42) (2258.465067ms)\n✔ no .guilda folder, no queue folder or a bad agent ID: nothing is written (435.334055ms)\n✔ a value of 300 characters is cut at 200 (83.807134ms)\n✔ a write error of the audit log exits 0 (173.445691ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (0.579913ms)\n✔ a bare ID (2.336946ms)\n✔ an ID after its words in parentheses passes (0.581856ms)\n✔ an ID in parentheses with one word is bare (0.133342ms)\n✔ no ID (0.147458ms)\n✔ a word like Dx or T-shirt is not an ID (0.126749ms)\n✔ deny names the IDs (95.04486ms)\n✔ the record has no question text (86.845161ms)\n✔ an option description is read (90.230152ms)\n✔ no .guilda folder: allow (86.07531ms)\n✔ not JSON: allow (86.610008ms)\nℹ tests 17\nℹ suites 0\nℹ pass 17\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4023.931582\n",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      },
+      {
+        "cmd": "node scripts/lint-rules.mjs",
+        "exit": 0,
+        "tail": "",
+        "findings": {},
+        "base_exit": 0,
+        "new_findings": [],
+        "pass": true
+      }
+    ]
+  ],
+  "checks_final": [
+    {
+      "cmd": "node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs",
+      "exit": 0,
+      "tail": "✔ the audit line keeps no secret (S20) (343.319107ms)\n✔ the Bash target skips NAME=value, cd <dir> && and timeout <n>; another tool has no target (616.354798ms)\n✔ heartbeat (S42) (2258.465067ms)\n✔ no .guilda folder, no queue folder or a bad agent ID: nothing is written (435.334055ms)\n✔ a value of 300 characters is cut at 200 (83.807134ms)\n✔ a write error of the audit log exits 0 (173.445691ms)\n✔ hooks.json has the 0.3.0 entries of X6 and the 0.2.0 entries unchanged (0.579913ms)\n✔ a bare ID (2.336946ms)\n✔ an ID after its words in parentheses passes (0.581856ms)\n✔ an ID in parentheses with one word is bare (0.133342ms)\n✔ no ID (0.147458ms)\n✔ a word like Dx or T-shirt is not an ID (0.126749ms)\n✔ deny names the IDs (95.04486ms)\n✔ the record has no question text (86.845161ms)\n✔ an option description is read (90.230152ms)\n✔ no .guilda folder: allow (86.07531ms)\n✔ not JSON: allow (86.610008ms)\nℹ tests 17\nℹ suites 0\nℹ pass 17\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4023.931582\n",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "tail": "",
+      "findings": {},
+      "base_exit": 0,
+      "new_findings": [],
+      "pass": true
+    }
+  ],
+  "diff_files": [
+    "hooks/hooks.json",
+    "scripts/hooks/pre-question.mjs",
+    "scripts/lib/bare-ids.mjs",
+    "tests/agent-trace.test.mjs",
+    "tests/bare-ids.test.mjs",
+    "tests/pre-question.test.mjs"
+  ],
+  "diff_files_outside_brief": [],
+  "autocommit": false,
+  "judge": {
+    "verdict": "ERROR",
+    "why": "no JSON in the judge reply"
+  },
+  "pass": false,
+  "classes": [],
+  "totals": {
+    "pipeline": {
+      "weighted_tokens": 5898,
+      "usd": 0.04435,
+      "wall_s": 211.5,
+      "usd_high_haiku_over_100k": 0.22177
+    },
+    "judge": {
+      "weighted_tokens": 11256,
+      "usd": 0.0651,
+      "wall_s": 8.3
+    }
+  }
+}
