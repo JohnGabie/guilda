@@ -1,0 +1,12 @@
+{
+  "task": "T24",
+  "kind": "hook",
+  "base": "f988fb8",
+  "key": "c2921b5 b026ab2 71006b4",
+  "checks": [
+    "node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs",
+    "node scripts/lint-rules.mjs"
+  ],
+  "review": "approved, rounds unknown (the log names two fix commits, b026ab2 and 71006b4, the second one a security fix)",
+  "release": "0.3.0"
+}

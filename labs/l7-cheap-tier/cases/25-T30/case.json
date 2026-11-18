@@ -1,0 +1,13 @@
+{
+  "task": "T30",
+  "kind": "hook",
+  "base": "fd07811",
+  "key": "f7037ea c719d8f a8c3605 7af1349",
+  "checks": [
+    "node --test tests/skill-group.test.mjs tests/pre-skill.test.mjs tests/core-content.test.mjs",
+    "node scripts/lint-rules.mjs",
+    "claude plugin validate --strict ."
+  ],
+  "review": "approved, rounds unknown (the log names three fix commits after the first one: c719d8f, a8c3605, 7af1349, the last two security notes)",
+  "release": "0.2.0"
+}

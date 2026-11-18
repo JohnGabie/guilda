@@ -219,5 +219,87 @@
         "skills/architect/SKILL.md|long-sentence N words, limit N": 1
       }
     }
+  ],
+  "21-T7": [
+    {
+      "cmd": "node --test tests/agent-trace.test.mjs tests/agent-end.test.mjs tests/subagent-start.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "claude plugin validate --strict .",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "22-T15": [
+    {
+      "cmd": "node --test tests/post-tool-use.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "23-T24": [
+    {
+      "cmd": "node --test tests/pre-architect-write.test.mjs tests/new-agents.test.mjs tests/queue.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "24-T31": [
+    {
+      "cmd": "node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "25-T30": [
+    {
+      "cmd": "node --test tests/skill-group.test.mjs tests/pre-skill.test.mjs tests/core-content.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "node scripts/lint-rules.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "claude plugin validate --strict .",
+      "exit": 0,
+      "findings": {}
+    }
+  ],
+  "26-T27": [
+    {
+      "cmd": "node --test tests/session-start.test.mjs tests/extension-marker.test.mjs",
+      "exit": 0,
+      "findings": {}
+    },
+    {
+      "cmd": "claude plugin validate --strict plugins/guilda-skills",
+      "exit": 0,
+      "findings": {}
+    }
   ]
 }

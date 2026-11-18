@@ -1,0 +1,12 @@
+{
+  "task": "T15",
+  "kind": "hook",
+  "base": "d093cff",
+  "key": "4cb8097",
+  "checks": [
+    "node --test tests/post-tool-use.test.mjs",
+    "node scripts/lint-rules.mjs"
+  ],
+  "review": "approved, rounds unknown",
+  "release": "0.3.0"
+}

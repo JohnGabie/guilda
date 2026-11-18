@@ -1,0 +1,13 @@
+{
+  "task": "T7",
+  "kind": "hook",
+  "base": "71006b4",
+  "key": "27f5cff 69e5551",
+  "checks": [
+    "node --test tests/agent-trace.test.mjs tests/agent-end.test.mjs tests/subagent-start.test.mjs",
+    "node scripts/lint-rules.mjs",
+    "claude plugin validate --strict ."
+  ],
+  "review": "approved, rounds unknown (the build log names a fix commit, 69e5551: a resume counts only the new transcript lines; the copy is 0600)",
+  "release": "0.3.0"
+}

@@ -1,0 +1,12 @@
+{
+  "task": "T31",
+  "kind": "hook",
+  "base": "88a8c8c",
+  "key": "2d41fcf",
+  "checks": [
+    "node --test tests/bare-ids.test.mjs tests/pre-question.test.mjs tests/agent-trace.test.mjs",
+    "node scripts/lint-rules.mjs"
+  ],
+  "review": "approved, rounds unknown",
+  "release": "0.3.0"
+}

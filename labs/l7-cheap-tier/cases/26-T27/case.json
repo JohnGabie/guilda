@@ -1,0 +1,12 @@
+{
+  "task": "T27",
+  "kind": "hook",
+  "base": "d4d86f9",
+  "key": "45e9c11",
+  "checks": [
+    "node --test tests/session-start.test.mjs tests/extension-marker.test.mjs",
+    "claude plugin validate --strict plugins/guilda-skills"
+  ],
+  "review": "approved, rounds unknown",
+  "release": "0.2.0"
+}
