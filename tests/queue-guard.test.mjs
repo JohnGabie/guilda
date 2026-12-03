@@ -220,6 +220,21 @@ test('tick.mjs --json --session X reads the session', () => {
   assert.equal(queueScriptCall('node scripts/queue.mjs . sync --json --session s7').session, 's7');
 });
 
+test('HOOK-1 A1: a heredoc delimiter line with CR, VT, FF or a non-ASCII space keeps every body for R32', () => {
+  const dir = project();
+  for (const end of ['\r', '\v', '\f', ' ']) {
+    const command = `cat > notes.md <<'EOF'${end}\nEOF${end}\necho x > .guilda/queue/state.json\nEOF`;
+    assert.ok(queueFileWrites(command, dir, dir).includes('state.json'), JSON.stringify(command));
+  }
+  assert.ok(queueFileWrites("cat > notes.md <<'EOF'\r\nEOF\r\necho x > .guilda/queue/state.json\r\nEOF\r\n", dir, dir).includes('state.json'));
+});
+
+test('HOOK-1 A5: a literal queue script name after the script word still counts; a variable does not', () => {
+  assert.notEqual(queueScriptCall('node /tmp/run.mjs scripts/queue.mjs . sync'), null);
+  assert.notEqual(queueScriptCall('node /tmp/run.mjs ./tick.mjs'), null);
+  assert.equal(queueScriptCall('while read c k; do node /x/trace.mjs /p ack "$c" "$k"; done < f'), null);
+});
+
 test('HOOK-1 F4: the script word is the first word after node and its known options', () => {
   // A literal script that is not a queue script: the words after it are its arguments, also a variable.
   assert.equal(queueScriptCall('while read c k; do node /x/trace.mjs /p ack "$c" "$k"; done < f'), null);

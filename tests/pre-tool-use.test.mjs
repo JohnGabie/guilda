@@ -1391,6 +1391,49 @@ test('HOOK-1 X1 wide: plain xargs, a listed command after xargs and npm run with
   }
 });
 
+// Security review of HOOK-1 (A1 to A5).
+test('HOOK-1 A1: a heredoc delimiter line with CR, VT or a non-ASCII space keeps every body for R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of [
+    "cat <<'EOF'\r\nEOF\r\ncs?ap list\nEOF",
+    "cat > /tmp/t.py <<'EOF'\r\nEOF\r\ncs?ap list\nEOF\npython3 /tmp/t.py",
+    "cat <<'EOF' \nEOF \ncs?ap list\nEOF",
+    "cat <<'EOF'\v\nEOF\v\ncs?ap list\nEOF",
+    "cat <<'EOF'\f\nEOF\f\ncs?ap list\nEOF",
+  ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, JSON.stringify(command));
+});
+
+test('HOOK-1 A2: a class with : or = stays a glob, and the words inside a swallowed class are read', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of [
+    `awk 'BEGIN { system("[x cs[w:]ap list ]") }'`,
+    `awk 'BEGIN { system("echo [x; cs[w=]ap list; ]") }'`,
+    `awk 'BEGIN { system("cs[w:]ap list") }'`,
+  ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+});
+
+test('HOOK-1 A3: a collating symbol [. .] or an equivalence class [= =] in a class is read', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of ['/usr/bin/cs[[.w.]]ap list', '/usr/bin/cs[[=w=]]ap list', 'cs[[=w=]]ap list', 'cs[[.w.]]ap list']) {
+    assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+  }
+});
+
+test('HOOK-1 A4: a heredoc body that perl or ruby runs keeps the body for R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of [
+    "cat > /tmp/t <<'EOF'\n#!/bin/sh\ncs?ap list\nEOF\nperl /tmp/t",
+    "cat > /tmp/t <<'EOF'\n#!/bin/sh\ncs?ap list\nEOF\nruby /tmp/t",
+  ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+});
+
+test('HOOK-1 A5: a literal queue script name after the script word of node is refused with R32', () => {
+  const dir = queueProject();
+  const sub = { agent_id: 'a1', session_id: 's1' };
+  assert.match(assertDeny(call(dir, 'Bash', { command: 'node /tmp/run.mjs scripts/queue.mjs . sync' }, sub)), /^R32: /);
+  assertAllow(call(dir, 'Bash', { command: 'while read c k; do node /x/trace.mjs /p ack "$c" "$k"; done < f' }, sub));
+});
+
 test('HOOK-1: the bypass forms of the brief and the lab stay refused with R38', () => {
   const dir = tempProject({ config: MINIMAL_CONFIG });
   for (const command of [

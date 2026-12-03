@@ -19,7 +19,14 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
   (`xargs env`, `xargs nohup`) and for parallel. The glob arguments of `npm exec`, `npm x` and `npm explore` are
   checked as command words.
 - R32: after a literal `node` and its known options, the script word is the first other word. A variable argument of
-  another script is not a queue script call. A variable, a glob or an unknown option still counts (F4).
+  another script is not a queue script call. A variable, a glob or an unknown option still counts (F4). A literal
+  queue script name after the script word (the argument of a launcher) still counts (A5).
+- R32, R38: a heredoc delimiter word ends only at a space, a tab, a new line or a shell operator. A text with a CR,
+  VT, FF or non-ASCII space keeps every heredoc body (A1).
+- R38: in a quoted text, only a shell separator makes a `[` literal (`:` and `=` do not), and the words inside a
+  class that is read as one part are read too (A2). A class with `[.x.]` or `[=x=]` is read as one character (A3).
+- R38: perl and ruby are not first words that let a heredoc body to cat or tee be dropped: perl runs the program of
+  a `#!` line (A4).
 - R39: a Bash read of the away script source (cat, grep, git diff) passes for an agent. A run form still refuses it:
   an interpreter, a module load, a wrapper, a substitution, a variable or a glob (F5).
 

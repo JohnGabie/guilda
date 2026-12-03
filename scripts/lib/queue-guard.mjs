@@ -47,6 +47,8 @@ const SAFE_FIRST = new Set([...BODY_COPIERS, 'mkdir', 'touch', 'echo', 'cd', 'ls
 // A plain word, or a plain word in one pair of quotes, or a redirection.
 const PLAIN = '[A-Za-z0-9._/:,@+%-]+';
 const PLAIN_WORD = new RegExp(`^(?:${PLAIN}|"${PLAIN}"|'${PLAIN}'|>>?)$`);
+// Each white space character of JavaScript other than the space, the tab and the new line (A1).
+const ODD_SPACE = /[^\S \t\n]/;
 
 /**
  * The quoted heredoc marks of a line that starts outside quotes, in order, each with the simple command that gets it.
@@ -107,7 +109,9 @@ function readMark(line, start) {
   while (line[i] === ' ' || line[i] === '\t') i += 1;
   let delimiter = '';
   let quoted = false;
-  while (i < line.length && !/[\s;&|()<>]/.test(line[i])) {
+  // Only a space, a tab, a new line or a shell operator ends the word, as in bash: a CR or a non-ASCII space is part
+  // of the delimiter (A1).
+  while (i < line.length && !/[ \t\n;&|()<>]/.test(line[i])) {
     const ch = line[i];
     if (ch === '$' || ch === '`') return null;
     if (ch === "'" || ch === '"') {
@@ -152,10 +156,12 @@ function isSafeLine(line, markCount, safeFirst = SAFE_FIRST) {
 }
 
 // R38 (F2, lab HOOK-1): the first words that the rest of a text may have when the bodies of its quoted heredocs to cat
-// or tee are taken out. SAFE_FIRST, and the interpreters that run a script file by its name: a file that a body
-// writes is a script file made by a tool (the stated limit of R38). No shell, eval, source, alias, hash, export or
-// PATH change is here, so cat and tee stay the programs that copy the body.
-const COPY_TEXT_FIRST = new Set([...SAFE_FIRST, 'chmod', 'python', 'python3', 'node', 'ruby', 'perl']);
+// or tee are taken out. SAFE_FIRST, and python and node, which read a script file as their own language: a file that
+// a body writes is a script file made by a tool (the stated limit of R38). A #! line of a shell in that file does
+// not run for python or node. perl and ruby are not here: perl runs the program of a #! line that does not name
+// perl (A4), and ruby is not checked here. No shell, eval, source, alias, hash, export or PATH change is here, so cat
+// and tee stay the programs that copy the body.
+const COPY_TEXT_FIRST = new Set([...SAFE_FIRST, 'chmod', 'python', 'python3', 'node']);
 
 /** The first word of the simple command that gets a heredoc. */
 const receiverWord = (mark) => (mark.receiver ?? '').trim().split(/\s+/)[0];
@@ -168,6 +174,8 @@ const receiverWord = (mark) => (mark.receiver ?? '').trim().split(/\s+/)[0];
  * first word of its simple command, because a word of `safeFirst` (python3) can run its standard input.
  */
 function dropQuotedBodies(command, safeFirst = SAFE_FIRST, copiersOnly = false) {
+  // A CR, VT, FF or non-ASCII space is a word character for bash and a space for this reader: keep every body (A1).
+  if (ODD_SPACE.test(command)) return command;
   const lines = command.split('\n');
   const out = [];
   let i = 0;
@@ -461,11 +469,13 @@ function callsIn(commands) {
     const nodeAt = rest.findIndex((w) => NODE_WORD.test(path.basename(w)) || isVariable(w));
     if (nodeAt < 0) continue;
     const at = NODE_WORD.test(path.basename(rest[nodeAt])) ? nodeScriptAt(rest, nodeAt) : -1;
-    // F4 (lab HOOK-1): after a literal node and its known options, the script word is the last word that can be the
-    // queue script; the words after it are its arguments. A program from a variable, or a script word that the reader
-    // cannot find, keeps the wide reading: any later word that can be the queue script.
+    // F4 (lab HOOK-1): after a literal node and its known options, the first other word is the script word; a variable
+    // or a glob word after it is an argument. A program from a variable, or a script word that the reader cannot
+    // find, keeps the wide reading: any later word that can be the queue script.
+    // A5: after the script word, only a variable or a glob word is skipped; a literal queue script name (as the
+    // argument of a launcher script) still counts.
     const scriptAt = at >= 0
-      ? rest.findIndex((w, i) => i > nodeAt && i <= at && canBeQueueScript(w))
+      ? rest.findIndex((w, i) => i > nodeAt && canBeQueueScript(w) && (i <= at || !(isVariable(w) || GLOB.test(w))))
       : rest.findIndex((w, i) => i > nodeAt && canBeQueueScript(w));
     if (scriptAt < 0) continue;
     const args = rest.slice(scriptAt + 1);

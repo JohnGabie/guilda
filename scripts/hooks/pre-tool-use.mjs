@@ -388,14 +388,18 @@ const WRAPPERS = {
 const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir']);
 const baseName = (w) => path.basename(w.replace(/\\/g, '/'));
 
-/** The index of the `]` that closes the bracket class that starts at `i` (a `[`), or -1 when the class is not closed. */
+/**
+ * The index of the `]` that closes the bracket class that starts at `i` (a `[`), or -1 when the class is not closed.
+ * A character class `[:name:]`, a collating symbol `[.x.]` and an equivalence class `[=x=]` are inside it (A3).
+ */
 function classEnd(glob, i) {
   let j = i + 1;
   if ('!^'.includes(glob[j] ?? '')) j += 1;
   if (glob[j] === ']') j += 1;
   while (j < glob.length && glob[j] !== ']') {
-    if (glob[j] === '[' && glob[j + 1] === ':') {
-      const close = glob.indexOf(':]', j + 2);
+    const kind = glob[j + 1];
+    if (glob[j] === '[' && (kind === ':' || kind === '.' || kind === '=')) {
+      const close = glob.indexOf(`${kind}]`, j + 2);
       j = close < 0 ? glob.length : close + 2;
     } else j += 1;
   }
@@ -404,7 +408,8 @@ function classEnd(glob, i) {
 
 /** The regex of one bracket class body: the class itself, or `.` (any one character) when it is hard or not valid. */
 function classRegex(body) {
-  if (/^[\]!^]/.test(body) || body.includes('[:')) return '.';
+  // A body with `[` ([:name:], [.x.], [=x=]) is hard: any one character (A3).
+  if (/^[\]!^]/.test(body) || body.includes('[')) return '.';
   const out = `[${body.replace(/\\/g, '\\\\')}]`;
   try {
     new RegExp(out);
@@ -575,27 +580,33 @@ const QUOTED_SPLIT = /[\s;&|<>=:`$!]/;
 const QUOTED_SPLIT_LIST = /[\s;&|<>=:`$!(),]/;
 // A `[` that is a literal character in a word: it is not a glob sign there.
 const LITERAL_BRACKET = '\u0000';
+// The characters that end a shell word: a space, a tab, a new line and the shell operators. `:` and `=` do not (A2).
+const SHELL_SEP = /[ \t\n;&|<>()]/;
 
 /**
  * The words of a quoted text, cut at each separator (F1, lab HOOK-1). Two readings, and each word of both is checked:
- * - `keepClasses` false: each separator cuts, as a shell does. A `[` whose class closes only after a separator is a
- *   literal character in its word, as in the shell; a `[` that the text never closes stays an unclosed (wide) sign.
- * - `keepClasses` true: a closed class `[...]` is one part of its word, also with a separator inside it, as a program
- *   that reads the whole text as one pattern does.
+ * - `keepClasses` false: a shell separator inside a class ends the word before the class closes, so its `[` is a
+ *   literal character, as in the shell. A class with no shell separator is one part of its word (`cs[w:]ap`). A `[`
+ *   that the text never closes stays an unclosed (wide) sign.
+ * - `keepClasses` true: each closed class `[...]` is one part of its word, as a program that reads the whole text as
+ *   one pattern does.
+ * In both readings, the words inside a class that is kept whole are read too (A2).
  */
-function splitWords(text, sep, keepClasses) {
+function splitWords(text, sep, keepClasses, depth = 0) {
   const out = [];
   let word = '';
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
     if (ch === '[') {
       const end = classEnd(text, i);
-      if (keepClasses && end >= 0) {
-        word += text.slice(i, end + 1);
-        i = end;
-        continue;
-      }
-      if (!keepClasses && end >= 0 && sep.test(text.slice(i + 1, end))) {
+      if (end >= 0) {
+        const body = text.slice(i + 1, end);
+        if (keepClasses || !SHELL_SEP.test(body)) {
+          word += text.slice(i, end + 1);
+          if (depth < MAX_DEPTH) out.push(...splitWords(body, sep, false, depth + 1), ...splitWords(body, sep, true, depth + 1));
+          i = end;
+          continue;
+        }
         word += LITERAL_BRACKET;
         continue;
       }
