@@ -48,7 +48,7 @@ const SAFE_FIRST = new Set([...BODY_COPIERS, 'mkdir', 'touch', 'echo', 'cd', 'ls
 const PLAIN = '[A-Za-z0-9._/:,@+%-]+';
 const PLAIN_WORD = new RegExp(`^(?:${PLAIN}|"${PLAIN}"|'${PLAIN}'|>>?)$`);
 // Each white space character of JavaScript other than the space, the tab and the new line (A1).
-const ODD_SPACE = /[^\S \t\n]/;
+const ODD_SPACE = /[^\S \t\n]|[\0-\x08\x0e-\x1f]/; // B3: also NUL and the other control characters
 
 /**
  * The quoted heredoc marks of a line that starts outside quotes, in order, each with the simple command that gets it.
@@ -151,7 +151,8 @@ function isSafeLine(line, markCount, safeFirst = SAFE_FIRST) {
     if (words.length === 0) return true;
     const first = words[0] === 'command' ? words[1] : words[0];
     const copier = words[0] === 'command' ? BODY_COPIERS.has(first) : safeFirst.has(first);
-    return copier && words.every((w) => PLAIN_WORD.test(w));
+    // B1: node only with a script file first; an option (--run, -e, -p) can run text that is not the file.
+    return copier && words.every((w) => PLAIN_WORD.test(w)) && !(first === 'node' && (words[1] ?? '').startsWith('-'));
   });
 }
 

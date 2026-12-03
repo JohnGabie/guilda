@@ -1434,6 +1434,19 @@ test('HOOK-1 A5: a literal queue script name after the script word of node is re
   assertAllow(call(dir, 'Bash', { command: 'while read c k; do node /x/trace.mjs /p ack "$c" "$k"; done < f' }, sub));
 });
 
+test('HOOK-1 B1: node with an option after a heredoc to cat keeps the body for R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const command = 'cat > package.json <<\'EOF\'\n{"scripts":{"x":"cs?ap list"}}\nEOF\nnode --run x';
+  assert.equal(assertDeny(bash(dir, command)), R38_REASON);
+  // node with a script file still lets the body be dropped.
+  assertAllow(bash(dir, "cat > /tmp/t.mjs <<'EOF'\nconst a = [1, 2][0];\nEOF\nnode /tmp/t.mjs"));
+});
+
+test('HOOK-1 B3: a NUL in the heredoc delimiter line keeps every body for R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  assert.equal(assertDeny(bash(dir, "cat <<'EOF\u0000'\nEOF\ncs?ap list\nEOF\u0000")), R38_REASON);
+});
+
 test('HOOK-1: the bypass forms of the brief and the lab stay refused with R38', () => {
   const dir = tempProject({ config: MINIMAL_CONFIG });
   for (const command of [

@@ -229,6 +229,14 @@ test('HOOK-1 A1: a heredoc delimiter line with CR, VT, FF or a non-ASCII space k
   assert.ok(queueFileWrites("cat > notes.md <<'EOF'\r\nEOF\r\necho x > .guilda/queue/state.json\r\nEOF\r\n", dir, dir).includes('state.json'));
 });
 
+test('HOOK-1 B3: a NUL or another control character in the delimiter line keeps every body for R32', () => {
+  const dir = project();
+  for (const ch of ['\u0000', '\u0001', '\u001b']) {
+    const command = `cat > notes.md <<'EOF${ch}'\nEOF\necho x > .guilda/queue/state.json\nEOF${ch}`;
+    assert.ok(queueFileWrites(command, dir, dir).includes('state.json'), JSON.stringify(command));
+  }
+});
+
 test('HOOK-1 A5: a literal queue script name after the script word still counts; a variable does not', () => {
   assert.notEqual(queueScriptCall('node /tmp/run.mjs scripts/queue.mjs . sync'), null);
   assert.notEqual(queueScriptCall('node /tmp/run.mjs ./tick.mjs'), null);

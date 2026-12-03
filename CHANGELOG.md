@@ -26,7 +26,8 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - R38: in a quoted text, only a shell separator makes a `[` literal (`:` and `=` do not), and the words inside a
   class that is read as one part are read too (A2). A class with `[.x.]` or `[=x=]` is read as one character (A3).
 - R38: perl and ruby are not first words that let a heredoc body to cat or tee be dropped: perl runs the program of
-  a `#!` line (A4).
+  a `#!` line (A4). node lets a body be dropped only with a script file as its next word, not an option such as
+  `--run` (B1). A NUL or another control character in the text also keeps every body (B3).
 - R39: a Bash read of the away script source (cat, grep, git diff) passes for an agent. A run form still refuses it:
   an interpreter, a module load, a wrapper, a substitution, a variable or a glob (F5).
 
