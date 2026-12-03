@@ -1364,6 +1364,33 @@ test('HOOK-1 X1: xargs with a replace option is a dynamic command position for R
   ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
 });
 
+test('HOOK-1 X1 wide: parallel, xargs with no command word after its wrappers, and npm exec or npx with a glob are refused', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of [
+    'ls /usr/bin/cs* | parallel {} list',
+    'ls /usr/bin/cs* | parallel',
+    '(ls /usr/bin/cs*; echo list) | xargs env',
+    'ls /usr/bin/cs* | xargs nohup',
+    'ls /usr/bin/cs* | xargs -n 1 sudo',
+    'ls /usr/bin/cs* | xargs xargs',
+    'ls /usr/bin/cs* | xargs timeout 5',
+    'npm exec cs?ap list',
+    'npm x cs?ap list',
+    'npm exec -- cs?ap list',
+    'npm --yes exec cs?ap list',
+    'npm explore x -- cs?ap list',
+    'npx cs?ap list',
+    'npx -y cs?ap list',
+  ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+});
+
+test('HOOK-1 X1 wide: plain xargs, a listed command after xargs and npm run with a glob argument still pass R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of ['ls * | xargs', 'ls * | xargs -n 1', 'xargs -n 1 ls *', 'npm run lint -- src/*', 'npm test -- tests/*', 'npm install']) {
+    assertAllow(bash(dir, command));
+  }
+});
+
 test('HOOK-1: the bypass forms of the brief and the lab stay refused with R38', () => {
   const dir = tempProject({ config: MINIMAL_CONFIG });
   for (const command of [

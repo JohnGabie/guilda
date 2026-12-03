@@ -15,7 +15,9 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - R38: rules 2 and 3 do not read the body of a quoted heredoc to cat or tee when the rest of the text has only safe
   first words and plain words. A Python file written by a heredoc, then run, passes. Rule 1 still reads each body (F2).
 - R38: xargs with `-I`, `-i`, `-J` or `--replace` builds its command position from its input, so a glob that can
-  match cswap refuses the command (X1).
+  match cswap refuses the command (X1). The same holds for a wrapper after xargs with no command word after it
+  (`xargs env`, `xargs nohup`) and for parallel. The glob arguments of `npm exec`, `npm x` and `npm explore` are
+  checked as command words.
 - R32: after a literal `node` and its known options, the script word is the first other word. A variable argument of
   another script is not a queue script call. A variable, a glob or an unknown option still counts (F4).
 - R39: a Bash read of the away script source (cat, grep, git diff) passes for an agent. A run form still refuses it:

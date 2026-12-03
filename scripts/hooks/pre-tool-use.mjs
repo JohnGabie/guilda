@@ -348,8 +348,10 @@ function innerText(rest) {
 //    word is refused at any position, because the parser splits it.
 // 3. When a command position is built at run time (a $ or a backtick in it), any glob word that can match cswap, or
 //    any word with the letters cswap, refuses the command. The same holds when the text has a shell runner (bash,
-//    sh, eval, source, trap, function, coproc, a heredoc), also inside quoted strings and heredoc bodies. An xargs
-//    with a replace option (-I, -i, -J, --replace) builds its command position from its input (X1).
+//    sh, eval, source, trap, function, coproc, a heredoc), also inside quoted strings and heredoc bodies. These build
+//    their command position from their input (X1): an xargs with a replace option (-I, -i, -J, --replace), a wrapper
+//    after xargs with no command word after it (xargs env), and parallel. The glob arguments of npm exec, npm x and
+//    npm explore are checked as command words.
 // Rules 2 and 3 do not read the body of a quoted heredoc to cat or tee when the rest of the text has only simple
 // commands with a safe first word and plain words (F2, dropCopiedBodies). Rule 1 reads each body.
 // The one exception: the exact command `cswap budget` or `cswap budget --json` (with an optional path to cswap,
@@ -475,9 +477,13 @@ function commandPosition(words) {
   let i = 0;
   let uncertain = false;
   let replace = false;
+  let xargsAt = -1;
+  let wrapperAfterXargs = false;
   while (i < words.length) {
     const name = baseName(words[i]);
     if (!Object.hasOwn(WRAPPERS, name)) break;
+    if (xargsAt >= 0) wrapperAfterXargs = true;
+    if (name === 'xargs' && xargsAt < 0) xargsAt = i;
     const table = WRAPPERS[name];
     i += 1;
     while (i < words.length) {
@@ -501,6 +507,9 @@ function commandPosition(words) {
     }
     if (name === 'timeout' && i < words.length) i += 1; // the duration
   }
+  // A wrapper after xargs with no command word after it (xargs env, xargs nohup, xargs xargs): the wrapper runs the
+  // first input word as its command, so the command position comes from the input (X1).
+  if (wrapperAfterXargs && i >= words.length) replace = true;
   return { at: i, uncertain, replace };
 }
 
@@ -511,6 +520,11 @@ const GLOB_ARG_COMMANDS = new Set([
   'touch', 'chmod', 'tar', 'zip', 'unzip', 'echo', 'printf', 'sort', 'jq', 'sed', 'awk', 'node', 'npm', 'pytest', 'make',
 ]);
 const FIND_RUNS = new Set([...FIND_EXEC, '-delete']);
+// The npm commands that run a program by name (npm 11: exec, its alias x, and explore -- CMD): their glob arguments
+// can be the command word, so they are checked (X1).
+const NPM_RUNS = new Set(['exec', 'x', 'explore']);
+// The programs that build each command from their input or from a {} template (X1).
+const INPUT_RUNNERS = new Set(['parallel']);
 const TAR_RUNS = /^(?:-I|--use-compress-program|--to-command)/;
 // Shell runners: a command that runs text as shell code, or makes a command word from text.
 const SHELL_RUNNERS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'eval', 'source', '.', 'trap', 'function', 'coproc']);
@@ -538,6 +552,7 @@ function globArgsPass(rest, at) {
   if (name === 'node') return args[0] === '--test';
   if (name === 'git') return !args.some((w) => w.startsWith('!') || /^alias\.[^=]*=!/.test(w) || w.includes('=!'));
   if (name === 'tar') return !args.some((w) => TAR_RUNS.test(w));
+  if (name === 'npm') return !args.some((w) => NPM_RUNS.has(w));
   return GLOB_ARG_COMMANDS.has(name);
 }
 
@@ -612,11 +627,12 @@ function mentionsCswap(full) {
   if (quotedWords(text).some((w) => globMatchesCswap(w))) return true;
   const commands = simpleCommands(text)
     .map((rest) => ({ rest, ...commandPosition(rest) }))
-    .filter((c) => c.at < c.rest.length || c.uncertain);
+    .filter((c) => c.at < c.rest.length || c.uncertain || c.replace);
   const hardText = () => tokens.some((w) => w.includes('cswap') || globMatchesCswap(w));
   const word = (c) => c.rest[c.at] ?? '';
   const runner = HEREDOC.test(text) || commands.some((c) => SHELL_RUNNERS.has(baseName(word(c))));
-  const dynamic = commands.some((c) => c.replace || DYNAMIC.test(word(c)));
+  // parallel builds each command from its input or from a {} template, so its command position is dynamic (X1).
+  const dynamic = commands.some((c) => c.replace || DYNAMIC.test(word(c)) || INPUT_RUNNERS.has(baseName(word(c))));
   if ((runner || dynamic) && hardText()) return true;
   // A glob is refused at each position, except in the plain arguments of a command on the list.
   return commands.some((c) => {
