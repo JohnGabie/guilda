@@ -219,3 +219,16 @@ test('tick.mjs --json --session X reads the session', () => {
   assert.equal(queueScriptCall('node scripts/watch.mjs . --summary --session s7').session, 's7');
   assert.equal(queueScriptCall('node scripts/queue.mjs . sync --json --session s7').session, 's7');
 });
+
+test('HOOK-1 F4: the script word is the first word after node and its known options', () => {
+  // A literal script that is not a queue script: the words after it are its arguments, also a variable.
+  assert.equal(queueScriptCall('while read c k; do node /x/trace.mjs /p ack "$c" "$k"; done < f'), null);
+  assert.equal(queueScriptCall('node scripts/trace.mjs . ack $ID'), null);
+  assert.equal(queueScriptCall('node --test tests/queue.test.mjs'), null);
+  // A variable or a glob in the script position, an option that can take a value, or a redirect still counts.
+  for (const command of ['node "$S" . sync', 'node $S . sync', 'node scripts/*.mjs . sync', 'node --inspect scripts/queue.mjs . sync',
+    'node -r ./x.cjs scripts/queue.mjs . sync', 'node --foo x scripts/queue.mjs', 'node - < scripts/queue.mjs', 'node < scripts/queue.mjs',
+    '"$N" /x/trace.mjs $c', 'node -- scripts/queue.mjs . sync']) {
+    assert.notEqual(queueScriptCall(command), null, command);
+  }
+});

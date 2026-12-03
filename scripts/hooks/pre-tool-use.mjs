@@ -7,7 +7,7 @@ import { resolveProjectDir } from '../lib/hook-io.mjs';
 import { scanText, globMatch } from '../lib/scan.mjs';
 import { findGitCommits, parseAddedLines, resolveDir, splitCommands, stripPrefix, isVariable } from '../lib/git-command.mjs';
 import { findCreatedFiles } from '../lib/shell-writes.mjs';
-import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, liveClaim, isQueueFile } from '../lib/queue-guard.mjs';
+import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, liveClaim, isQueueFile, dropCopiedBodies } from '../lib/queue-guard.mjs';
 import { busPaths, MAIN, COUNCIL_NAME, readLines, readMailbox, appendMessage } from '../lib/bus.mjs';
 import { redteamGuard } from '../lib/redteam-guard.mjs';
 import { awayGuard, architectSide } from '../lib/away.mjs';
@@ -348,12 +348,16 @@ function innerText(rest) {
 //    word is refused at any position, because the parser splits it.
 // 3. When a command position is built at run time (a $ or a backtick in it), any glob word that can match cswap, or
 //    any word with the letters cswap, refuses the command. The same holds when the text has a shell runner (bash,
-//    sh, eval, source, trap, function, coproc, a heredoc), also inside quoted strings and heredoc bodies.
+//    sh, eval, source, trap, function, coproc, a heredoc), also inside quoted strings and heredoc bodies. An xargs
+//    with a replace option (-I, -i, -J, --replace) builds its command position from its input (X1).
+// Rules 2 and 3 do not read the body of a quoted heredoc to cat or tee when the rest of the text has only simple
+// commands with a safe first word and plain words (F2, dropCopiedBodies). Rule 1 reads each body.
 // The one exception: the exact command `cswap budget` or `cswap budget --json` (with an optional path to cswap,
 // and no $ or backtick), alone or as the first part of a pipe. A false refusal is accepted. Accepted limit (as
 // R32): a binary copied under another name, and an interpreter that builds the name at run time (node -e,
-// python3 -c, a script file made with Write), are not seen. Also not seen: an option of a listed command that runs
-// a program (tar --checkpoint-action, git -c core.pager, zip -TT, sort --compress-program).
+// python3 -c, a script file made with Write or with a quoted heredoc to cat or tee), are not seen. Also not seen: an
+// option of a listed command that runs a program (tar --checkpoint-action, git -c core.pager, zip -TT, sort
+// --compress-program).
 const BUDGET_COMMAND = /^(?:[A-Za-z0-9_.~+\/-]*\/)?cswap[ \t]+budget(?:[ \t]+--json)?$/;
 const WORD_SPLIT = /[\s;&|()<>=:,`$]+/;
 // The same split that keeps a comma and parentheses, so {cswap,x} and @(c)swap stay one glob word.
@@ -382,6 +386,32 @@ const WRAPPERS = {
 const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir']);
 const baseName = (w) => path.basename(w.replace(/\\/g, '/'));
 
+/** The index of the `]` that closes the bracket class that starts at `i` (a `[`), or -1 when the class is not closed. */
+function classEnd(glob, i) {
+  let j = i + 1;
+  if ('!^'.includes(glob[j] ?? '')) j += 1;
+  if (glob[j] === ']') j += 1;
+  while (j < glob.length && glob[j] !== ']') {
+    if (glob[j] === '[' && glob[j + 1] === ':') {
+      const close = glob.indexOf(':]', j + 2);
+      j = close < 0 ? glob.length : close + 2;
+    } else j += 1;
+  }
+  return j >= glob.length ? -1 : j;
+}
+
+/** The regex of one bracket class body: the class itself, or `.` (any one character) when it is hard or not valid. */
+function classRegex(body) {
+  if (/^[\]!^]/.test(body) || body.includes('[:')) return '.';
+  const out = `[${body.replace(/\\/g, '\\\\')}]`;
+  try {
+    new RegExp(out);
+    return out;
+  } catch {
+    return '.'; // a class body that is not a valid regex (as z-a) still matches one character only
+  }
+}
+
 /** The regex of a shell glob, anchored. Each hard form (a brace group, a class, an extglob, an unclosed sign) is wide. */
 function globRegex(glob) {
   let out = '';
@@ -395,21 +425,12 @@ function globRegex(glob) {
     } else if (ch === '*') out += '.*';
     else if (ch === '?') out += '.';
     else if (ch === '[') {
-      let j = i + 1;
-      if ('!^'.includes(glob[j] ?? '')) j += 1;
-      if (glob[j] === ']') j += 1;
-      while (j < glob.length && glob[j] !== ']') {
-        if (glob[j] === '[' && glob[j + 1] === ':') {
-          const close = glob.indexOf(':]', j + 2);
-          j = close < 0 ? glob.length : close + 2;
-        } else j += 1;
-      }
-      if (j >= glob.length) {
+      const j = classEnd(glob, i);
+      if (j < 0) {
         out += '.*'; // an unclosed sign
         i = glob.length;
       } else {
-        const body = glob.slice(i + 1, j);
-        out += /^[\]!^]/.test(body) || body.includes('[:') ? '.' : `[${body.replace(/\\/g, '\\\\')}]`;
+        out += classRegex(glob.slice(i + 1, j));
         i = j;
       }
     } else if (ch === '{') {
@@ -441,13 +462,19 @@ function globMatchesCswap(raw) {
   }
 }
 
+// The xargs options that put each input line into the command (X1, lab HOOK-1): -I, -i, -J (also in a short option
+// group) and --replace. The command word then comes from the input.
+const XARGS_REPLACE = /^(?:-[^-]*[IiJ]|--replace(?:=|$))/;
+
 /**
- * The command word after the wrapper words and their options: { at, uncertain }. A wrapper option that the table does
- * not know (or whose value the table does not know) makes the command uncertain: the caller then checks all its words.
+ * The command word after the wrapper words and their options: { at, uncertain, replace }. A wrapper option that the
+ * table does not know (or whose value the table does not know) makes the command uncertain: the caller then checks
+ * all its words. `replace` is true when xargs puts its input into the command: the command position is dynamic.
  */
 function commandPosition(words) {
   let i = 0;
   let uncertain = false;
+  let replace = false;
   while (i < words.length) {
     const name = baseName(words[i]);
     if (!Object.hasOwn(WRAPPERS, name)) break;
@@ -455,6 +482,7 @@ function commandPosition(words) {
     i += 1;
     while (i < words.length) {
       const w = words[i];
+      if (name === 'xargs' && XARGS_REPLACE.test(w)) replace = true;
       if (name === 'env' && /^[A-Za-z_]\w*=/.test(w)) i += 1;
       else if (w === '--') {
         i += 1;
@@ -473,7 +501,7 @@ function commandPosition(words) {
     }
     if (name === 'timeout' && i < words.length) i += 1; // the duration
   }
-  return { at: i, uncertain };
+  return { at: i, uncertain, replace };
 }
 
 // The commands whose glob arguments pass when they are plain words. It is not a list of safe commands: a quoted or
@@ -522,16 +550,64 @@ function quotedWords(raw) {
   for (const m of raw.matchAll(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g)) texts.push(m[1] ?? m[2]);
   for (const w of raw.split(/\s+/)) if (w.includes('\\')) texts.push(w.replace(/\\/g, ''));
   return texts
-    .flatMap((t) => [...t.split(/[\s;&|<>=:`$!]+/), ...t.split(/[\s;&|<>=:`$!(),]+/)])
+    .flatMap((t) => [QUOTED_SPLIT, QUOTED_SPLIT_LIST].flatMap((sep) => [...splitWords(t, sep, false), ...splitWords(t, sep, true)]))
     .map((w) => w.replace(/['"{}]/g, '')) // in a quoted word a brace and a $ are literal: no brace group
     .filter((w) => /[A-Za-z0-9]/.test(w) && /[*?[]/.test(w));
 }
 
+// The separators of the words of a quoted text: the shell separators, and also ( ) , for a list or a call.
+const QUOTED_SPLIT = /[\s;&|<>=:`$!]/;
+const QUOTED_SPLIT_LIST = /[\s;&|<>=:`$!(),]/;
+// A `[` that is a literal character in a word: it is not a glob sign there.
+const LITERAL_BRACKET = '\u0000';
+
+/**
+ * The words of a quoted text, cut at each separator (F1, lab HOOK-1). Two readings, and each word of both is checked:
+ * - `keepClasses` false: each separator cuts, as a shell does. A `[` whose class closes only after a separator is a
+ *   literal character in its word, as in the shell; a `[` that the text never closes stays an unclosed (wide) sign.
+ * - `keepClasses` true: a closed class `[...]` is one part of its word, also with a separator inside it, as a program
+ *   that reads the whole text as one pattern does.
+ */
+function splitWords(text, sep, keepClasses) {
+  const out = [];
+  let word = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '[') {
+      const end = classEnd(text, i);
+      if (keepClasses && end >= 0) {
+        word += text.slice(i, end + 1);
+        i = end;
+        continue;
+      }
+      if (!keepClasses && end >= 0 && sep.test(text.slice(i + 1, end))) {
+        word += LITERAL_BRACKET;
+        continue;
+      }
+    }
+    if (sep.test(ch)) {
+      if (word !== '') out.push(word);
+      word = '';
+    } else word += ch;
+  }
+  if (word !== '') out.push(word);
+  return out;
+}
+
 /** True when the text names cswap by rule 1, 2 or 3 above. */
-function mentionsCswap(text) {
+/** The words of a text for rules 1 to 3: cut at the shell separators, once with and once without , and ( ). */
+function textTokens(text) {
   const flat = plain(text);
-  const tokens = [...new Set([...flat.split(WORD_SPLIT), ...flat.split(GLOB_WORD_SPLIT)])].filter((w) => w !== '');
-  if (tokens.some((w) => w === 'cswap' || w.endsWith('/cswap'))) return true;
+  return [...new Set([...flat.split(WORD_SPLIT), ...flat.split(GLOB_WORD_SPLIT)])].filter((w) => w !== '');
+}
+
+function mentionsCswap(full) {
+  // Rule 1 reads the full text, also each heredoc body.
+  if (textTokens(full).some((w) => w === 'cswap' || w.endsWith('/cswap'))) return true;
+  // Rules 2 and 3 read the text with the bodies of its quoted heredocs to cat or tee taken out (F2, lab HOOK-1): cat
+  // and tee copy such a body as text. dropCopiedBodies keeps every body when any other form is in the text.
+  const text = dropCopiedBodies(full);
+  const tokens = textTokens(text);
   if (tokens.some((w) => EXTGLOB.test(w) && globMatchesCswap(w))) return true;
   if (quotedWords(text).some((w) => globMatchesCswap(w))) return true;
   const commands = simpleCommands(text)
@@ -540,7 +616,7 @@ function mentionsCswap(text) {
   const hardText = () => tokens.some((w) => w.includes('cswap') || globMatchesCswap(w));
   const word = (c) => c.rest[c.at] ?? '';
   const runner = HEREDOC.test(text) || commands.some((c) => SHELL_RUNNERS.has(baseName(word(c))));
-  const dynamic = commands.some((c) => DYNAMIC.test(word(c)));
+  const dynamic = commands.some((c) => c.replace || DYNAMIC.test(word(c)));
   if ((runner || dynamic) && hardText()) return true;
   // A glob is refused at each position, except in the plain arguments of a command on the list.
   return commands.some((c) => {

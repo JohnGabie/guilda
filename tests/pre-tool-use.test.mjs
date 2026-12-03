@@ -1337,3 +1337,81 @@ test('R38 runs in a folder with no .guilda', () => {
   assert.equal(assertDeny(bash(dir, 'cswap switch 1')), R38_REASON);
   assertAllow(bash(dir, 'cswap budget --json'));
 });
+
+// Lab HOOK-1: data that only looks like a command passes; each bypass form stays refused.
+test('HOOK-1 R1 (F1): an echo of a quoted Markdown link passes R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  assertAllow(bash(dir, 'echo "- [Read docs before asking](file.md) — x" >> MEMORY.md'));
+  assert.equal(violations(dir).length, 0);
+});
+
+test('HOOK-1 R2 (F2): a quoted heredoc to cat that writes Python, then a run of the file, passes R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const command = "cat > /tmp/t.py <<'EOF'\na = [1, 2, 3]\nprint(a[1:])\nd = {k: v for k, v in [(1, 2)]}\ndef f(*args):\n    return args\nEOF\npython3 /tmp/t.py";
+  assertAllow(bash(dir, command));
+  assert.equal(violations(dir).length, 0);
+});
+
+test('HOOK-1 X1: xargs with a replace option is a dynamic command position for R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of [
+    'ls /usr/bin/cs* | xargs -I{} {} list',
+    'ls /usr/bin/cs* | xargs -I {} {} list',
+    'ls /usr/bin/cs* | xargs -i {} list',
+    'ls /usr/bin/cs* | xargs --replace {} list',
+    'ls /usr/bin/cs* | xargs -J % % list',
+    'ls /usr/bin/cs* | xargs -n 1 -I X X list',
+  ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+});
+
+test('HOOK-1: the bypass forms of the brief and the lab stay refused with R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of [
+    // the brief
+    'cat > /tmp/x <<EOF\n$(cswap list)\nEOF',
+    "'[c:x]swap' list",
+    'for x in cs*; do $x list; done',
+    // F1: a closed class is one word too, an unclosed one stays wide, and a word split by a separator is read
+    `awk 'BEGIN { system("[c:x]swap list") }'`,
+    `awk 'BEGIN { system("echo [x; cs?ap list; ]") }'`,
+    `awk 'BEGIN { system("c[swap list") }'`,
+    `awk 'BEGIN { system("cs[w ]ap list") }'`,
+    // F2: an unquoted body, a body to a shell or an interpreter, a pipe, and a redefined cat keep the body
+    'cat <<EOF\n$(cs?ap list)\nEOF',
+    "cat <<'EOF' | bash\ncs?ap list\nEOF",
+    "bash <<'EOF'\ncs?ap list\nEOF",
+    "python3 <<'EOF'\nimport os\nos.system('cs?ap list')\nEOF",
+    "cat > /tmp/t.sh <<'EOF'\ncs?ap list\nEOF\nbash /tmp/t.sh",
+    "cat() { bash; }\ncat <<'EOF'\ncs?ap list\nEOF",
+    "hash -p /bin/bash cat\ncat <<'EOF'\ncs?ap list\nEOF",
+    "source /dev/stdin <<'EOF'\ncs?ap list\nEOF",
+    "PATH=/tmp/x:$PATH\ncat <<'EOF'\ncs?ap list\nEOF",
+    "cat > /tmp/t.py <<'EOF'\ncswap list\nEOF",
+  ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+});
+
+test('HOOK-1 R32 (F4): a while-read loop of another node script with variable arguments passes R32', () => {
+  const dir = queueProject();
+  const command = 'while read c k; do node /x/trace.mjs /p ack "$c" "$k"; done < f';
+  assertAllow(call(dir, 'Bash', { command }, { session_id: 's1' }));
+  assertAllow(call(dir, 'Bash', { command }, { agent_id: 'a1', session_id: 's1' }));
+  assert.equal(violations(dir).length, 0);
+});
+
+test('HOOK-1 (F4): a queue script in the script position, or a reader that cannot find it, stays refused with R32', () => {
+  const dir = queueProject();
+  const sub = { agent_id: 'a1', session_id: 's1' };
+  const cases = [
+    'node "$S" . sync',
+    'node $S . sync',
+    'node scripts/q*.mjs . sync',
+    'node --inspect scripts/queue.mjs . sync',
+    'node -r ./x.cjs scripts/queue.mjs . sync',
+    'node --foo x scripts/queue.mjs . sync',
+    'node - < scripts/queue.mjs',
+    'node < scripts/queue.mjs',
+    'node /x/trace.mjs ack "$c"; node scripts/queue.mjs . sync',
+  ];
+  for (const command of cases) assert.match(assertDeny(call(dir, 'Bash', { command }, sub)), /^R32: /, command);
+  assert.equal(violations(dir).length, cases.length);
+});

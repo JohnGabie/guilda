@@ -4,8 +4,9 @@
 // counts. A path from a variable or a command substitution passes (the stated limit of R32).
 // For a write, the body of a quoted heredoc is taken out first only when each line outside the bodies holds only
 // simple commands with a safe first word and plain words (an allowlist, see isSafeLine). Any other text keeps every body.
-// A queue script call is any word whose base name is queue.mjs after a program `node` (or a program from a variable),
-// or a command word with that base name, in any folder; so no cd needs to be followed for a call.
+// A queue script call is a word whose base name is queue.mjs in the script position of a program `node` (any later
+// word after a program from a variable, or when the reader cannot find the script position), or a command word with
+// that base name, in any folder; so no cd needs to be followed for a call.
 // Stated limits, which this reader does not see: a write through sed -i, dd, truncate, ln, find -delete, xargs, or
 // an interpreter (python, node -e); a queue script run by `node -e` with an import, by bun, deno or tsx, or under
 // another file name or a link; a path from a variable; a case-insensitive file system that spells a name otherwise.
@@ -136,7 +137,7 @@ function readMark(line, start) {
  * (SAFE_FIRST) and only plain words, quoted plain words and the redirections `>`, `>>`, `2>&1` and quoted heredoc
  * marks. An allowlist, so each other form is refused and the bodies stay (fail closed).
  */
-function isSafeLine(line, markCount) {
+function isSafeLine(line, markCount, safeFirst = SAFE_FIRST) {
   let count = 0;
   const rest = line.replace(QUOTED_MARK, () => { count += 1; return ' '; }).replace(/\b2>&1(?![\w])/g, ' ');
   if (count !== markCount || /[$`(){}=|!\\#<\n]/.test(rest)) return false;
@@ -145,25 +146,36 @@ function isSafeLine(line, markCount) {
     const words = part.split(/\s+/).filter(Boolean);
     if (words.length === 0) return true;
     const first = words[0] === 'command' ? words[1] : words[0];
-    const copier = words[0] === 'command' ? BODY_COPIERS.has(first) : SAFE_FIRST.has(first);
+    const copier = words[0] === 'command' ? BODY_COPIERS.has(first) : safeFirst.has(first);
     return copier && words.every((w) => PLAIN_WORD.test(w));
   });
 }
+
+// R38 (F2, lab HOOK-1): the first words that the rest of a text may have when the bodies of its quoted heredocs to cat
+// or tee are taken out. SAFE_FIRST, and the interpreters that run a script file by its name: a file that a body
+// writes is a script file made by a tool (the stated limit of R38). No shell, eval, source, alias, hash, export or
+// PATH change is here, so cat and tee stay the programs that copy the body.
+const COPY_TEXT_FIRST = new Set([...SAFE_FIRST, 'chmod', 'python', 'python3', 'node', 'ruby', 'perl']);
+
+/** The first word of the simple command that gets a heredoc. */
+const receiverWord = (mark) => (mark.receiver ?? '').trim().split(/\s+/)[0];
 
 /**
  * The text with the body lines of each quoted heredoc taken out, only when each line outside the bodies passes
  * isSafeLine and each heredoc is quoted. Bash reads such a body as text, and the safe commands only copy it. The
  * heredoc lines and the end lines stay. Any other text keeps every body (fail closed). A quoted heredoc with no end
- * line takes the rest of the text, as in bash.
+ * line takes the rest of the text, as in bash. With `copiersOnly`, each heredoc must also go to cat or tee as the
+ * first word of its simple command, because a word of `safeFirst` (python3) can run its standard input.
  */
-function dropQuotedBodies(command) {
+function dropQuotedBodies(command, safeFirst = SAFE_FIRST, copiersOnly = false) {
   const lines = command.split('\n');
   const out = [];
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
     const scan = scanHeredocLine(line);
-    if (!scan.clean || !scan.marks.every((m) => m.quoted) || !isSafeLine(line, scan.marks.length)) return command;
+    if (!scan.clean || !scan.marks.every((m) => m.quoted) || !isSafeLine(line, scan.marks.length, safeFirst)) return command;
+    if (copiersOnly && !scan.marks.every((m) => BODY_COPIERS.has(receiverWord(m)))) return command;
     out.push(line);
     i += 1;
     for (const mark of scan.marks) {
@@ -178,6 +190,19 @@ function dropQuotedBodies(command) {
     }
   }
   return out.join('\n');
+}
+
+/**
+ * For R38 (F2, lab HOOK-1): the text with the body lines of each quoted heredoc to cat or tee taken out. Each line
+ * outside the bodies must have only simple commands with a first word of COPY_TEXT_FIRST and plain words, and each
+ * heredoc must be quoted and go to cat or tee. Any other text is returned whole (fail closed). Never throws.
+ */
+export function dropCopiedBodies(command) {
+  try {
+    return typeof command === 'string' ? dropQuotedBodies(command, COPY_TEXT_FIRST, true) : command;
+  } catch {
+    return command;
+  }
 }
 
 /** The simple commands of the text, or null when the text ends inside an open quote. */
@@ -400,6 +425,30 @@ function hasNow(args) {
   return args.some((a) => a === '--now' || a.startsWith('--now='));
 }
 
+// The node options that take no separate value (node --help, v24): the next word after one of them is not its value.
+// `--test` is not here: the test runner runs each file word, so a call with it keeps the wide reading.
+const NODE_PLAIN_OPTIONS = new Set([
+  '--abort-on-uncaught-exception', '--enable-source-maps', '--experimental-vm-modules', '--expose-gc', '--inspect',
+  '--inspect-brk', '--no-deprecation', '--no-warnings', '--preserve-symlinks', '--preserve-symlinks-main',
+  '--throw-deprecation', '--trace-deprecation', '--trace-uncaught', '--trace-warnings', '--watch',
+]);
+
+/**
+ * The index of the script word of the node word at `nodeAt`: the first word after node that is not an option. -1 when
+ * the reader cannot find it: an option that is not in NODE_PLAIN_OPTIONS (it can take the next word, or run code, as
+ * -e), `-` (the script from standard input), a redirect word, or no script word.
+ */
+function nodeScriptAt(rest, nodeAt) {
+  for (let i = nodeAt + 1; i < rest.length; i += 1) {
+    const w = rest[i];
+    if (/[<>]/.test(w)) return -1;
+    if (w === '--') return i + 1 < rest.length && !/[<>]/.test(rest[i + 1]) ? i + 1 : -1;
+    if (!w.startsWith('-')) return i;
+    if (!NODE_PLAIN_OPTIONS.has(w)) return -1;
+  }
+  return -1;
+}
+
 /** One { session, claim, now } for each queue script call in the simple commands. */
 function callsIn(commands) {
   const calls = [];
@@ -411,7 +460,13 @@ function callsIn(commands) {
     }
     const nodeAt = rest.findIndex((w) => NODE_WORD.test(path.basename(w)) || isVariable(w));
     if (nodeAt < 0) continue;
-    const scriptAt = rest.findIndex((w, i) => i > nodeAt && canBeQueueScript(w));
+    const at = NODE_WORD.test(path.basename(rest[nodeAt])) ? nodeScriptAt(rest, nodeAt) : -1;
+    // F4 (lab HOOK-1): after a literal node and its known options, the script word is the last word that can be the
+    // queue script; the words after it are its arguments. A program from a variable, or a script word that the reader
+    // cannot find, keeps the wide reading: any later word that can be the queue script.
+    const scriptAt = at >= 0
+      ? rest.findIndex((w, i) => i > nodeAt && i <= at && canBeQueueScript(w))
+      : rest.findIndex((w, i) => i > nodeAt && canBeQueueScript(w));
     if (scriptAt < 0) continue;
     const args = rest.slice(scriptAt + 1);
     calls.push({ session: readSession(args), claim: isClaimCommand(rest[scriptAt], args), now: hasNow(args) });
