@@ -10,6 +10,17 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ### Fixed
 
+- R32, R38: the quoted text of an inert simple command is data (FM1 to FM4). An inert command has a first word that
+  never runs or loads an argument (grep, echo, head, cat, ls, and find with no `-exec`), no substitution, no heredoc,
+  no write to a file other than `/dev/null`, and no pipe into a program that can run its input. A grep pattern such
+  as `"a\|queue.mjs"` is no longer a queue script call; `grep "Files it may touch" .` is no longer a queue file write;
+  `find -path '*x/*'` is no longer a cswap glob. `echo '...' | bash`, `| xargs sh -c`, `echo ... > a.sh; bash a.sh`
+  and an escaped glob (`echo cs\?ap`) stay refused. Accepted limit: `| tee FILE` ends a pipe of inert commands.
+- R38: rule 3 reads a `[` as the shell does, so a Python list in a quoted heredoc to python3 is not a glob (FM4).
+- R39: a glob of a command that only reads (cat, wc, grep, ls, git diff, ...) lists files to read; it is no longer
+  taken as a run of the away script (FM5). A glob that a program can run (`ls scripts/* | xargs node`) stays refused.
+- ARC6: a brief with no field line at all is told the `Name: value` line form, not only the list of fields (FM6).
+
 - R38: a quoted Markdown link (`[Read docs](file.md)`) is data. In a quoted text, a `[` whose class closes only after a
   separator is a literal character, and a closed class is also read as one word (lab HOOK-1, F1).
 - R38: rules 2 and 3 do not read the body of a quoted heredoc to cat or tee when the rest of the text has only safe

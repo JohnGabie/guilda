@@ -569,3 +569,16 @@ test('S5-18: the task ID of the brief needs the form of a task ID and is not an 
     else assert.equal(reason, NO_TASK_ID, title);
   }
 });
+
+// Hook false matches (2026-12-04): a brief written with Markdown headings has every field and was refused with a bare
+// list of all field names. The refusal now says the line form.
+test('FM6: a brief with no field line says the "Name: value" line form', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const headings = '## ID / title\n14.1 — x\n\n## Goal\ny\n\n## Base commit\nabc1234';
+  const reason = JSON.parse(runHook(HOOK, dispatch('guilda:executor', headings), dir).stdout).hookSpecificOutput.permissionDecisionReason;
+  assert.match(reason, /^ARC6: brief incomplete: ID \/ title, /);
+  assert.match(reason, /write each field as one line "Name: value"/);
+  // One missing field keeps the short text.
+  const one = JSON.parse(runHook(HOOK, dispatch('guilda:executor', BRIEF_NO_BASE), dir).stdout).hookSpecificOutput.permissionDecisionReason;
+  assert.equal(one, 'ARC6: brief incomplete: Base commit');
+});

@@ -1498,3 +1498,73 @@ test('HOOK-1 (F4): a queue script in the script position, or a reader that canno
   for (const command of cases) assert.match(assertDeny(call(dir, 'Bash', { command }, sub)), /^R32: /, command);
   assert.equal(violations(dir).length, cases.length);
 });
+
+// Hook false matches (2026-12-04): quoted text of an inert command is data. Each case below was refused in a real
+// session. The bypass forms after them stay refused.
+const SID = '11111111-2222-3333-4444-555555555555';
+const mainBash = (dir, command) => call(dir, 'Bash', { command }, { session_id: SID });
+const agentBash = (dir, command) => call(dir, 'Bash', { command }, { session_id: SID, agent_id: 'a1', agent_type: 'guilda:lab-experimenter' });
+
+test('FM1: a grep pattern or an echo text that names the queue script is not a queue call (R32)', () => {
+  const dir = queueProject();
+  for (const command of [
+    'grep -n "function queue\\|queueCalls\\|queue.mjs\\|function .*[Qq]ueue" scripts/hooks/pre-tool-use.mjs | head -40',
+    'grep -n a\\|queue.mjs scripts/x.mjs',
+    'for t in kitty foot xterm; do command -v $t; done; echo "XDG=$XDG_CURRENT_DESKTOP DISPLAY=$DISPLAY"',
+    'mkdir -p runs && claude --version; for n in h1a h1b; do d=$(mktemp -d -t p-$n.XXXX); echo "$n $d"; done | tee /tmp/t.txt',
+  ]) {
+    assertAllow(mainBash(dir, command));
+    assertAllow(agentBash(dir, command));
+  }
+  assert.equal(violations(dir).length, 0);
+});
+
+test('FM1: a queue script call next to an inert command stays refused (R32)', () => {
+  const dir = queueProject();
+  for (const command of [
+    'echo x | node scripts/queue.mjs . add --title t',
+    'grep x f; ./scripts/queue.mjs . add --title t',
+    'echo "$(node scripts/queue.mjs . add --title t)"',
+    'echo `node scripts/queue.mjs . add`',
+    'grep x f && n"o"de scripts/queue.mjs . add',
+    'find . -name x -exec node scripts/queue.mjs . add \\;',
+    "echo 'node scripts/queue.mjs . add' | bash",
+    "printf 'node scripts/queue.mjs . add' | xargs -I{} sh -c {}",
+    'echo "node scripts/queue.mjs . add" > /tmp/a.sh; bash /tmp/a.sh',
+    'grep x f 2>&1 | node scripts/queue.mjs . add',
+  ]) assert.match(assertDeny(mainBash(dir, command)), /^R32: /, command);
+});
+
+test('FM2: a quoted grep pattern with a write word is not a queue file write (R32)', () => {
+  const dir = queueProject();
+  assertAllow(mainBash(dir, 'grep -rln "Files it may touch" --include=*.md --include=*.mjs . | head'));
+  for (const command of ['echo x > .guilda/queue/state.json', 'echo x > ".guilda/queue/state.json"', 'echo "x" | tee .guilda/queue/lock']) {
+    assert.match(assertDeny(mainBash(dir, command)), /^R32: /, command);
+  }
+});
+
+test('FM3: a quoted pattern of find, grep or ls is not a cswap glob (R38)', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of [
+    "find ~/.claude -name 'index.d.ts' -path '*claude-code/*' 2>/dev/null | head -3",
+    "grep -rn 'c*p' docs",
+    "ls -d '/tmp/x/*'",
+  ]) assertAllow(bash(dir, command));
+  for (const command of [
+    "find . -name 'c*p' -exec {} list \;",
+    "find . -path '*/c*' -execdir {} list \;",
+    "python3 -c 'import os; os.system(\"c*ap list\")'",
+    "echo 'cswap switch 1'",
+    "sh -c 'c*ap list'",
+  ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+});
+
+test('FM4: a Python list in a quoted heredoc to python3 is not a cswap glob (R38)', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const body = "import sys\nfor pat in ['dependencies', 'hooks files?', '\"hooks\":']:\n    print(pat, t[max(0, 1-250):2+300])";
+  assertAllow(bash(dir, `python3 -I - "/tmp/pa" <<'EOF'\n${body}\nEOF`));
+  for (const command of [
+    "python3 - <<'EOF'\nimport os\nos.system('c*ap list')\nEOF",
+    "bash <<'EOF'\nc?wap list\nEOF",
+  ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+});

@@ -15,6 +15,7 @@ import path from 'node:path';
 import { splitCommands, stripPrefix, isVariable, resolveDir } from './git-command.mjs';
 import { findCreatedFiles } from './shell-writes.mjs';
 import { readClaim, queuePaths } from './queue.mjs';
+import { blankInertCommands, blankInertQuotes } from './inert.mjs';
 
 export const QUEUE_DIR = ['.guilda', 'queue'];
 export const QUEUE_FILES = ['journal.jsonl', 'state.json', 'lock', 'writer.json'];
@@ -370,7 +371,8 @@ export function queueFileWrites(command, cwd, projectDir) {
   try {
     if (typeof command !== 'string' || command === '') return [];
     const targets = queueTargets(projectDir);
-    command = dropQuotedBodies(command);
+    // The quoted words of an inert command (grep, echo, ...) are data, not write forms (FM2).
+    command = blankInertQuotes(dropQuotedBodies(command));
     const entries = [
       ...findCreatedFiles(command, cwd),
       ...findCreatedFiles(flatten(command), cwd),
@@ -528,6 +530,7 @@ export function queueClaimOnly(command) {
 /** True when any queue script call of the command, in either reading, has the flag --now. */
 export function queueCallHasNow(command) {
   if (typeof command !== 'string' || command === '') return false;
+  command = blankInertCommands(command, { find: true });
   return [...callsIn(quotedCommands(command)), ...callsIn(splitCommands(flatten(command)))].some((c) => c.now);
 }
 
@@ -539,6 +542,8 @@ export function queueCallHasNow(command) {
  */
 export function queueScriptCall(command) {
   if (typeof command !== 'string' || command === '') return null;
+  // An inert command (grep, echo, find with no -exec, ...) calls no script, whatever its quoted text names (FM1).
+  command = blankInertCommands(command, { find: true });
   const quoted = callsIn(quotedCommands(command)).map((c) => c.session);
   const flat = callsIn(splitCommands(flatten(command)));
   const sessions = [...quoted];

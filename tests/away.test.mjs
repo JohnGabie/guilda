@@ -336,3 +336,28 @@ test('the script refuses the session of a live claim, a bad usage and an unreada
   fs.writeFileSync(path.join(dir, '.guilda', 'queue', 'writer.json'), '{ not json');
   assert.equal(cli(dir, ['status', '--session', 's-main'], env).code, 1);
 });
+
+// Hook false matches (2026-12-04): a glob of a read-only command is a list of files to read, not a run of the away
+// script. Each allowed case below was refused in a real session.
+test('FM5: an agent may read files by a glob when the whole command only reads', () => {
+  const dir = project();
+  for (const command of [
+    'cd mods && cat a.json b.json && wc -l hooks/*.ts* tests/* types/* && head -60 tests/p.tsx',
+    'wc -l types/*',
+    'ls scripts/*',
+    'grep -n foo scripts/*',
+    'git diff --stat -- scripts/*',
+  ]) assert.equal(awayGuard(dir, bash(dir, command, agent)), null, command);
+});
+
+test('FM5: a glob that can name the away script stays refused when a program can run it', () => {
+  const dir = project();
+  for (const command of [
+    'node scripts/a*.mjs status',
+    'ls scripts/* | xargs node',
+    'cat scripts/*; node scripts/aw?y.mjs',
+    'wc -l scripts/* && bash scripts/*',
+    'X=1 cat scripts/*',
+    'cat $(ls scripts/*)',
+  ]) assert.equal(awayGuard(dir, bash(dir, command, agent))?.refusal, NEUTRAL, command);
+});

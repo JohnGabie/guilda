@@ -8,6 +8,7 @@ import { scanText, globMatch } from '../lib/scan.mjs';
 import { findGitCommits, parseAddedLines, resolveDir, splitCommands, stripPrefix, isVariable } from '../lib/git-command.mjs';
 import { findCreatedFiles } from '../lib/shell-writes.mjs';
 import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, liveClaim, isQueueFile, dropCopiedBodies } from '../lib/queue-guard.mjs';
+import { blankInertQuotes } from '../lib/inert.mjs';
 import { busPaths, MAIN, COUNCIL_NAME, readLines, readMailbox, appendMessage } from '../lib/bus.mjs';
 import { redteamGuard } from '../lib/redteam-guard.mjs';
 import { awayGuard, architectSide } from '../lib/away.mjs';
@@ -627,6 +628,12 @@ function textTokens(text) {
   return [...new Set([...flat.split(WORD_SPLIT), ...flat.split(GLOB_WORD_SPLIT)])].filter((w) => w !== '');
 }
 
+/** The words of a text cut at the shell separators, with each bracket class read as in splitWords (FM4). */
+function classTokens(text) {
+  const flat = plain(text);
+  return [WORD_SPLIT, GLOB_WORD_SPLIT].flatMap((sep) => [...splitWords(flat, sep, false), ...splitWords(flat, sep, true)]);
+}
+
 function mentionsCswap(full) {
   // Rule 1 reads the full text, also each heredoc body.
   if (textTokens(full).some((w) => w === 'cswap' || w.endsWith('/cswap'))) return true;
@@ -635,11 +642,13 @@ function mentionsCswap(full) {
   const text = dropCopiedBodies(full);
   const tokens = textTokens(text);
   if (tokens.some((w) => EXTGLOB.test(w) && globMatchesCswap(w))) return true;
-  if (quotedWords(text).some((w) => globMatchesCswap(w))) return true;
+  // A quoted pattern of an inert command (find with no -exec, grep, ls, ...) is matched, never run (FM3).
+  if (quotedWords(blankInertQuotes(text, { find: true })).some((w) => globMatchesCswap(w))) return true;
   const commands = simpleCommands(text)
     .map((rest) => ({ rest, ...commandPosition(rest) }))
     .filter((c) => c.at < c.rest.length || c.uncertain || c.replace);
-  const hardText = () => tokens.some((w) => w.includes('cswap') || globMatchesCswap(w));
+  // A `[` is read as the shell reads it: a class closes in its word, or the `[` is a literal character (FM4).
+  const hardText = () => tokens.some((w) => w.includes('cswap')) || classTokens(text).some((w) => globMatchesCswap(w));
   const word = (c) => c.rest[c.at] ?? '';
   const runner = HEREDOC.test(text) || commands.some((c) => SHELL_RUNNERS.has(baseName(word(c))));
   // parallel builds each command from its input or from a {} template, so its command position is dynamic (X1).

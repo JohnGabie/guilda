@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { projectState, dispatchAgentTypes, SETUP_NOTICE } from '../lib/project.mjs';
 import { appendViolation } from '../lib/violations.mjs';
-import { validateBrief, briefFileOf, isExecutorDispatch } from '../lib/formats.mjs';
+import { validateBrief, briefFileOf, isExecutorDispatch, briefRefusal } from '../lib/formats.mjs';
 import { resolveProjectDir, runHookMain } from '../lib/hook-io.mjs';
 import { verifyRecord } from '../lib/records.mjs';
 import { MAIN, withMailboxLock } from '../lib/bus.mjs';
@@ -176,7 +176,7 @@ function securityDispatch(projectDir, toolInput) {
     brief = file.text;
   }
   const missing = validateBrief(brief);
-  if (missing.length > 0) return `ARC6: brief incomplete: ${missing.join(', ')}`;
+  if (missing.length > 0) return briefRefusal(missing);
   const area = lastValue(brief, 'Risk area');
   if (area === null || area === '' || /^none\b/i.test(area)) {
     return 'R37: the Security Executor needs a Risk area that is not none.';
@@ -278,5 +278,5 @@ await runHookMain(async (input) => {
 
   const missing = validateBrief(brief);
   if (missing.length === 0) return 0;
-  return deny(projectDir, 'ARC6', 'incomplete brief', `ARC6: brief incomplete: ${missing.join(', ')}`);
+  return deny(projectDir, 'ARC6', 'incomplete brief', briefRefusal(missing));
 });

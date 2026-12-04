@@ -198,9 +198,30 @@ function textNamesAway(text, f) {
   return formsOf(f).some((d) => holdsName(t, d) || holdsName(ex, d));
 }
 
+/**
+ * True when each simple command of the text only reads: a program of READERS (git only with a reading subcommand),
+ * no assignment before it, and no substitution in the text. A glob in such a text lists files to read; no program
+ * of it can run the away script that the glob may name (FM5). Fails closed: an error gives false.
+ */
+function onlyReads(command) {
+  if (/[$`]|[<>]\(/.test(command)) return false;
+  try {
+    return splitCommands(command).every((words) => {
+      const { rest } = stripPrefix(words);
+      if (words.length !== rest.length) return false;
+      if (rest.length === 0) return true;
+      const name = path.basename(rest[0]);
+      return READERS.has(name) && (name !== 'git' || gitOnlyReads(rest));
+    });
+  } catch {
+    return false;
+  }
+}
+
 function commandReachesAway(command, cwd0, f, depth = 0) {
   if (depth > MAX_DEPTH) return true;
   let cwd = cwd0;
+  const reads = onlyReads(command);
   for (const words of splitCommands(command)) {
     const names = words.map((w) => path.basename(w));
     const sh = names.findIndex((n) => SHELLS.has(n));
@@ -219,7 +240,7 @@ function commandReachesAway(command, cwd0, f, depth = 0) {
         if (gb !== null) {
           const gabs = path.resolve(cwd, gb === '' ? '.' : gb);
           if (!isVariable(gb) && reachesAway(gabs, f)) return true;
-          if (globMayBeAwayScript(e)) return true;
+          if (!reads && globMayBeAwayScript(e)) return true;
         }
       }
     }
