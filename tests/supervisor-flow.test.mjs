@@ -108,7 +108,7 @@ test('the floor fixture gives pause with why floor', () => {
   const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   queue(dir, 'init', 'plan.md', '--slots', '1');
   queue(dir, 'claim');
-  const step = JSON.parse(ok(node('tick.mjs', [dir, '--session', SESSION, '--json'], env), 'tick --json').out);
+  const step = JSON.parse(ok(node('tick.mjs', [dir, '--session', SESSION, '--now', '2026-11-20T10:00:00.000Z', '--json'], env), 'tick --json').out);
   assert.deepEqual(pick(step, ['step', 'why', 'until']), { step: 'pause', why: 'floor', until: '2026-11-23T08:00:00Z' });
 });
 
