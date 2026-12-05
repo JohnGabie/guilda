@@ -222,7 +222,7 @@ test('a start record with no exit record gives --resume', { timeout: TIMEOUT }, 
   assert.ok(Date.parse(own[0].t) <= cb.t);
 });
 
-const PROTECTED = ['.guilda/config.json', '.guilda/queue/**', '.guilda/bus/**', '.guilda/supervisor/**', '.guilda/security/**', '.guilda/resume/**', '.guilda/*.jsonl', '.guilda/*.md', '.claude/**', '.git/**'];
+const PROTECTED = ['.guilda/config.json', '.guilda/queue/**', '.guilda/bus/**', '.guilda/supervisor/**', '.guilda/security/**', '.guilda/resume/**', '.guilda/trace/**', '.guilda/eval-cache/**', '.guilda/work/**', '.guilda/transcripts/**', '.guilda/.claude/**', '.guilda/pace-last.json', '.guilda/*.jsonl', '.guilda/*.md', '.claude/**', '.git/**'];
 
 test('the argv denies Write and Edit in the protected paths of the project and in .git and .claude of both worktrees folders', { timeout: TIMEOUT }, async (t) => {
   const { fx, calls: c } = await s5118(t);
@@ -273,6 +273,12 @@ test('Write and Edit stay allowed in both worktrees folders and are denied in th
     path.join(root, '.guilda', 'config.json'),
     path.join(root, '.guilda', 'audit.jsonl'),
     path.join(root, '.guilda', 'rules.md'),
+    path.join(root, '.guilda', 'trace', 'a.json'),
+    path.join(root, '.guilda', 'eval-cache', 'a.json'),
+    path.join(root, '.guilda', 'work', 'w-0000000b', 'a.md'),
+    path.join(root, '.guilda', 'transcripts', 'a.jsonl'),
+    path.join(root, '.guilda', '.claude', 'settings.json'),
+    path.join(root, '.guilda', 'pace-last.json'),
     path.join(root, '.claude', 'settings.json'),
     path.join(root, '.git', 'config'),
     path.join(root, '.guilda', 'worktrees', 'T1-1', '.git'),
