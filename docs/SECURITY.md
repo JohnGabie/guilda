@@ -19,14 +19,17 @@ both doors together (a check on `pending` and a refusal of the mailbox read). Th
 ## Commands that R32 refuses
 
 R32 is a law: only the holder of the claim runs the queue scripts. The hook reads each shell command as text and
-fails closed. When it cannot see that a command is safe, it treats the command as a queue script call and refuses it.
+refuses when it is unsure. After a program word that is `node` or a variable, a later word that is only a variable,
+or that ends in a variable, can be the name of a queue script. The hook then reads the command as a queue script call.
 These forms are refused, although some of them do not touch the queue:
 
-- A variable as a program word, for example `$RUNNER file`.
+- A variable as a program word followed by a variable word, for example `$RUNNER $f`.
 - A loop with a variable, for example `for f in a b; do $RUNNER $f; done`.
-- A heredoc with an unquoted variable.
-- `cmp <(printf ...)` and other process substitutions with a variable.
-- `--session $SID`: a session id from a variable.
+- A heredoc with an unquoted variable, when the same form is in its text, for example `node $F`.
+- `cmp <(node $F) ...` and other process substitutions with the same form.
+- `--session $SID`: a session id from a variable, after `node`.
+
+A variable as the only program word, for example `$RUNNER file`, is not read as a queue script call.
 
 A split name stays refused too. For example, `a=que; node ${a}ue.mjs` builds the name of the script at run time.
 The hook does not resolve a variable, because a resolved value can hide the queue script.

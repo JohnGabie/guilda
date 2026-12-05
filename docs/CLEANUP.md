@@ -33,10 +33,12 @@ List first:
 
 ```sh
 find "${XDG_CACHE_HOME:-$HOME/.cache}" -maxdepth 2 -name 't9q*'
-find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'guilda-review-*'
 ```
 
-Warning: read the list first. If a path is not a QA folder or a reviewer copy, do not remove it.
+Reviewer temp copies are made with mkdtemp. Read the list of the OS temp folder first, and remove only the folders
+that you know are reviewer copies.
+
+Warning: read the list first. If a path is not a QA folder, do not remove it.
 
 Then remove (only the paths of the list):
 

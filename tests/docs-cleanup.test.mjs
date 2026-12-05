@@ -10,10 +10,12 @@ test('S51-10: each remove command comes after a list command', () => {
   const finds = [...doc.matchAll(/^find .*$/gm)].map((m) => m.index);
   const removes = [...doc.matchAll(/^rm -rf -- /gm)].map((m) => m.index);
   assert.equal(removes.length, 2);
-  assert.ok(finds.length >= 2);
+  assert.equal(finds.length, 2);
   assert.ok(finds[0] < removes[0], 'list before the first remove');
-  assert.ok(finds[finds.length - 1] < removes[1], 'list before the second remove');
-  assert.ok(removes[0] < finds[2], 'the first remove is before the second list');
+  assert.ok(finds[1] < removes[1], 'list before the second remove');
+  assert.ok(removes[0] < finds[1], 'the first remove is before the second list');
+  assert.match(doc, /Reviewer temp copies are made with mkdtemp\. Read the list of the OS temp folder first, and remove only the folders\s+that you know are reviewer copies\./);
+  assert.doesNotMatch(doc, /guilda-review/);
   assert.match(doc, /Always read the list first/);
 });
 
