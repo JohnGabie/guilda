@@ -132,20 +132,23 @@ export function readRecord(projectDir, id) {
  */
 export function resumeGuard(projectDir, command) {
   if (typeof command !== 'string' || !command.includes('resume.mjs')) return { allow: true };
+  const unreadable = { allow: false, reason: 'R41: the resume run cannot be read' };
+  if (hasOpenQuote(command)) return unreadable;
   const mine = mainRoot(projectDir);
-  let sawRun = false;
   let commands;
   try {
     commands = splitCommands(command);
   } catch {
-    return { allow: false, reason: 'R41: the resume run cannot be read' };
+    return unreadable;
   }
   for (const words of commands) {
+    // A word that holds `run` as a token of its own text (bash -c '...') hides a call from the split.
+    if (words.some((w) => /\s/.test(w) && /(^|\s)run(\s|$)/.test(w))) return unreadable;
+    if (!words.includes('run')) continue;
+    // A word equal to `run` is allowed only inside a validated `resume.mjs <literal own project> run` call.
     const at = words.findIndex((w) => path.basename(w) === 'resume.mjs');
-    if (at < 0) continue;
-    const args = words.slice(at + 1);
-    if (!args.includes('run')) continue;
-    sawRun = true;
+    const args = at < 0 ? [] : words.slice(at + 1);
+    if (at < 0 || !args.includes('run')) return unreadable;
     const target = args[0];
     if (target === undefined || target === 'run' || isVariable(target) || !/^[/~]/.test(target)) {
       return { allow: false, reason: 'R41: the project of the resume run cannot be read' };
@@ -155,9 +158,23 @@ export function resumeGuard(projectDir, command) {
       return { allow: false, reason: 'R41: a resume run is only for the project of this session' };
     }
   }
-  // A bare word equal to `run` that no resume.mjs call owns is unreadable; a path that holds `run` is not.
-  if (!sawRun && commands.some((words) => words.includes('run'))) {
-    return { allow: false, reason: 'R41: the resume run cannot be read' };
-  }
   return { allow: true };
+}
+
+/** True when a quote opened in the command is never closed (the split would swallow the rest). */
+function hasOpenQuote(command) {
+  let quote = null;
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+    } else if (ch === '\\') {
+      i += 1;
+    } else if (quote === '"') {
+      if (ch === '"') quote = null;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+    }
+  }
+  return quote !== null;
 }

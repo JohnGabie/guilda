@@ -260,6 +260,24 @@ test('resumeGuard: R41 cases', () => {
   assert.equal(call(path.join(p1, 'missing'), `node resume.mjs ${q(p1)} run ${id}`), false);
 });
 
+test('resumeGuard: R41 hidden calls are refused', () => {
+  const p1 = tempProject({ config: MINIMAL_CONFIG });
+  const p2 = tempProject({ config: MINIMAL_CONFIG });
+  const id = projectId(p1);
+  const call = (c) => resumeGuard(p1, c).allow;
+  const R = 'node /x/scripts/resume.mjs';
+  assert.equal(call(`${R} '${p1}' status\n${R} '${p2}' run ${id}`), false, 'newline between commands');
+  assert.equal(call(`${R} '${p1}' status \\\n&& ${R} \\\n'${p2}' run ${id}`), false, 'backslash continuation');
+  assert.equal(call(`${R} '${p1}' run ${id} '`), false, 'unterminated quote');
+  assert.equal(call(`${R} '${p2}' "run ${id}`), false, 'unterminated double quote');
+  assert.equal(call(`${R} "$(echo ${p2})" run ${id}`), false, 'command substitution as target');
+  assert.equal(call(`echo $(${R} '${p2}' run ${id})`), false, 'call inside $(...)');
+  assert.equal(call(`bash -c "${R} '${p2}' run ${id}"`), false, 'bash -c');
+  assert.equal(call(`bash -c '${R} ${p2} run ${id}'`), false, 'bash -c single quote');
+  assert.equal(call(`${R} '${p1}' run ${id}; node $X ${p2} run ${id}`), false, 'second command is not a validated call');
+  assert.equal(call(`${R} '${p1}' run ${id}`), true);
+});
+
 test('F1: a session id that is not a UUID is refused by arm and remove', () => {
   const dir = tempProject({ config: MINIMAL_CONFIG });
   const b = bins(['systemd-run', 'systemctl']);
