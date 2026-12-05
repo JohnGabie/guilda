@@ -563,23 +563,53 @@ test('endGroup sends nothing to a pid that is now another process', async () => 
   }
 });
 
-test('liveRun reads run.pid when run.json has no wrapperPid yet', async () => {
+/** A project whose run.json has no wrapperPid yet, and a process that the test starts, with its pid in run.pid. */
+async function pidFileRun(t, { args, startedAt = nowIso() }) {
   const dir = tempProject({ config: MINIMAL_CONFIG });
   const sup = path.join(dir, '.guilda', 'supervisor');
   fs.mkdirSync(sup, { recursive: true });
-  fs.writeFileSync(path.join(sup, 'run.json'), JSON.stringify({ run: RUN_ID, session: 's1', wrapperPid: null, wrapperStart: null }));
-  assert.equal(liveRun(dir), null, 'no pid file: not live');
-  // A process that the test starts stands for the wrapper.
-  const child = spawn('sleep', ['5'], { stdio: 'ignore' });
+  fs.writeFileSync(path.join(sup, 'run.json'), JSON.stringify({ run: RUN_ID, session: 's1', wrapperPid: null, wrapperStart: null, startedAt }));
+  const empty = liveRun(dir);
+  const child = spawn(args[0], args.slice(1), { stdio: 'ignore' });
   const gone = new Promise((r) => child.on('exit', r));
-  try {
-    fs.writeFileSync(path.join(sup, 'run.pid'), `${child.pid}\n`);
-    assert.deepEqual(liveRun(dir), { run: RUN_ID, session: 's1', wrapperPid: child.pid });
-  } finally {
-    child.kill('SIGTERM');
-    await gone;
-  }
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGTERM');
+      await gone;
+    }
+  });
+  // Wait until the command line of the child is its own (after the exec).
+  await waitFor(() => {
+    try {
+      return fs.readFileSync(`/proc/${child.pid}/cmdline`, 'utf8').includes(args.at(-1));
+    } catch {
+      return false;
+    }
+  }, 'the command line of the child', 5000);
+  fs.writeFileSync(path.join(sup, 'run.pid'), `${child.pid}\n`);
+  return { dir, child, gone, empty };
+}
+
+/** A stand-in for the wrapper: its command line has supervisor-run.mjs and the run ID. */
+const WRAPPER_LIKE = [process.execPath, '-e', 'setTimeout(() => {}, 5000)', 'supervisor-run.mjs', RUN_ID];
+
+test('liveRun reads run.pid when run.json has no wrapperPid yet', { timeout: TIMEOUT }, async (t) => {
+  const { dir, child, gone, empty } = await pidFileRun(t, { args: WRAPPER_LIKE });
+  assert.equal(empty, null, 'no pid file: not live');
+  assert.deepEqual(liveRun(dir), { run: RUN_ID, session: 's1', wrapperPid: child.pid });
+  child.kill('SIGTERM');
+  await gone;
   assert.equal(liveRun(dir), null, 'a dead pid in run.pid: not live');
+});
+
+test('a run.pid of a process that is not the wrapper is not live', { timeout: TIMEOUT }, async (t) => {
+  const { dir } = await pidFileRun(t, { args: ['sleep', '5'] });
+  assert.equal(liveRun(dir), null);
+});
+
+test('an old startedAt is not live', { timeout: TIMEOUT }, async (t) => {
+  const { dir } = await pidFileRun(t, { args: WRAPPER_LIKE, startedAt: new Date(Date.now() - 120000).toISOString() });
+  assert.equal(liveRun(dir), null);
 });
 
 test('alive is false for a pid with another start time', () => {

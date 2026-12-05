@@ -17,6 +17,10 @@ const START_FIELD = 22;
 const GROUP_FIELD = 5;
 /** The fields of /proc/<pid>/stat that come before the text after the name: the pid and the name. */
 const FIELDS_BEFORE_REST = 2;
+/** The start gap, in ms: the time after `startedAt` while run.pid can name the wrapper before run.json does. */
+export const START_GAP_MS = 60000;
+/** The file name of the wrapper script, for the identity check of a pid from run.pid. */
+const WRAPPER_SCRIPT = 'supervisor-run.mjs';
 const POLL_MS = 100;
 const TMP_BYTES = 6;
 const PS_TIMEOUT_MS = 5000;
@@ -191,16 +195,39 @@ export function alive(pid, start) {
   return aliveWith(pid, start, defaultKill);
 }
 
-/** The live run of a project: { run, session, wrapperPid } when the wrapper of run.json lives, else null. */
+/**
+ * True when the process `pid` is the supervisor wrapper of the run `runId`: on Linux its /proc/<pid>/cmdline has a
+ * word whose base name is `supervisor-run.mjs` and a word equal to the run ID. Elsewhere the command line is not read,
+ * and the result is true.
+ */
+export function isWrapperProcess(pid, runId) {
+  if (process.platform !== 'linux') return true;
+  if (!Number.isInteger(pid) || pid < 1 || typeof runId !== 'string' || runId === '') return false;
+  try {
+    const words = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+    return words.some((w) => path.basename(w) === WRAPPER_SCRIPT) && words.includes(runId);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The live run of a project: { run, session, wrapperPid } when the wrapper of run.json lives, else null. Before the
+ * wrapper writes its pid to run.json, the pid file run.pid of the launcher names it. That pid counts only while the
+ * start gap is open (startedAt under 60 s ago) and the process is the wrapper of this run (isWrapperProcess).
+ * The launcher uses this check before any signal to the wrapper.
+ */
 export function liveRun(projectDir) {
   const r = readRun(projectDir);
   if (!r || typeof r.run !== 'string') return null;
   let pid = r.wrapperPid;
   let start = r.wrapperStart ?? null;
   if (!Number.isInteger(pid)) {
-    // The wrapper has not written its pid to run.json yet: the pid file of the launcher names it.
+    const startedMs = Date.parse(r.startedAt);
+    if (!Number.isFinite(startedMs) || Date.now() - startedMs >= START_GAP_MS) return null;
     pid = readPidFile(statePaths(projectDir).pid);
     start = null;
+    if (pid === null || !isWrapperProcess(pid, r.run)) return null;
   }
   if (pid === null || !alive(pid, start)) return null;
   return { run: r.run, session: typeof r.session === 'string' ? r.session : null, wrapperPid: pid };
