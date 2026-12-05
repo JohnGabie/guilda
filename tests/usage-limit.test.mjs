@@ -63,6 +63,11 @@ test('status allowed is not a limit', () => {
   assert.deepEqual(r, { limit: false });
 });
 
+test('status allowed_warning is not a limit', () => {
+  const r = readLimit([rateEvent({ status: 'allowed_warning', resetsAt: NOW / 1000 + 60 })], { now: NOW });
+  assert.deepEqual(r, { limit: false });
+});
+
 test('a text of lines is read as the lines', () => {
   const text = `${rateEvent({ status: 'rejected', resetsAt: NOW / 1000 + 60 })}\n${result429}\n`;
   assert.deepEqual(readLimit(text, { now: NOW }), { limit: true, until: '2026-12-05T10:01:00.000Z' });

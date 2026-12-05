@@ -162,12 +162,13 @@ class Wrapper {
     }
   }
 
-  /** True when no exit record of this session exists: the run gets --session-id, else --resume. */
+  /**
+   * True when no wrapper `start` record of this session exists: the run gets --session-id, else --resume. The wrapper
+   * writes a `start` record before each spawn, so a run that dies before its `exit` record still resumes. The `start`
+   * record of the launcher (by `architect` or `user`) comes before the first spawn, so it does not count.
+   */
   firstOfSession() {
-    const records = readRecords(this.root);
-    const runs = new Set(records.filter((r) => r.type === 'start' && r.session === this.session).map((r) => r.run));
-    runs.add(this.runId);
-    return !records.some((r) => r.type === 'exit' && runs.has(r.run));
+    return !readRecords(this.root).some((r) => r.type === 'start' && r.by === BY && r.session === this.session);
   }
 
   prompt(cause) {
@@ -203,8 +204,10 @@ class Wrapper {
   /** One `claude` run in its own process group. Result: { code, signal, pid, start, lines }. */
   async runOnce(cause) {
     const env = { ...process.env, [ROLE_ENV]: ROLE, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0' };
+    const argv = this.argv(cause);
+    this.record({ type: 'start', session: this.session });
     // The project folder is the working folder of the run. The wrapper runs no git command that changes it (A6).
-    const child = spawn('claude', this.argv(cause), { cwd: this.root, detached: true, stdio: ['ignore', 'pipe', 'inherit'], env });
+    const child = spawn('claude', argv, { cwd: this.root, detached: true, stdio: ['ignore', 'pipe', 'inherit'], env });
     this.child = child;
     const start = Number.isInteger(child.pid) ? procStart(child.pid) : null;
     if (Number.isInteger(child.pid)) this.updateRun({ claudePid: child.pid, claudeStart: start });
@@ -326,6 +329,8 @@ class Wrapper {
     const since = Date.now() - RESTART_WINDOW_MS;
     const recent = readRecords(this.root).filter((r) => r.type === 'restart' && Date.parse(r.t) >= since).length;
     if (recent >= RESTART_LIMIT) {
+      // The run group is ended already (each run end ends it). Release the claim, so a new start is not blocked.
+      this.node('queue.mjs', ['unclaim', '--session', this.session]);
       this.notice(RESTART_LIMIT_TEXT);
       this.summary('restart-limit');
       this.record({ type: 'end', why: 'restart-limit' });

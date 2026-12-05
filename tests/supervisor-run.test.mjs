@@ -8,7 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
 import { runWriter, readClaim, readJournal } from '../scripts/lib/queue.mjs';
 import { readMailbox } from '../scripts/lib/bus.mjs';
-import { readRecords, procStart, procGroup, alive, endGroup } from '../scripts/lib/supervisor-state.mjs';
+import { readRecords, appendRecord, procStart, procGroup, alive, endGroup } from '../scripts/lib/supervisor-state.mjs';
 
 const WRAPPER = path.join(REPO_ROOT, 'scripts', 'supervisor-run.mjs');
 const STUB = path.join(REPO_ROOT, 'tests', 'fixtures', 'supervisor-run', 'claude-stub.mjs');
@@ -199,7 +199,30 @@ test('the argv has no --dangerously-skip-permissions', { timeout: TIMEOUT }, asy
   assert.match(c[0].argv[1], new RegExp(`Work ID: ${WORK}`));
 });
 
-test('the run env has GUILDA_ROLE=supervisor', { timeout: TIMEOUT }, async (t) => {
+test('a start record with no exit record gives --resume', { timeout: TIMEOUT }, async (t) => {
+  // A wrapper start record of the session with no exit record: an earlier run died before its exit record.
+  const died = fixture({ tasks: { T1: 'done' }, plan: [{ end: 'exit0' }] });
+  appendRecord(died.dir, { run: 'r-20261205T090000Z-000001', type: 'start', by: 'wrapper', session: died.session, pid: 1234 });
+  // The start record of the launcher comes before the first spawn: it does not count.
+  const fresh = fixture({ tasks: { T1: 'done' }, plan: [{ end: 'exit0' }] });
+  appendRecord(fresh.dir, { run: RUN_ID, type: 'start', by: 'architect', session: fresh.session, work: WORK, pid: 1234 });
+  const [a, b] = await Promise.all([startWrapper(t, died).exited, startWrapper(t, fresh).exited]);
+  assert.equal(a.code, 0, a.out + a.err);
+  assert.equal(b.code, 0, b.out + b.err);
+  const [ca] = calls(died);
+  const [cb] = calls(fresh);
+  assert.equal(ca.argv[ca.argv.indexOf('--resume') + 1], died.session);
+  assert.equal(ca.argv.includes('--session-id'), false);
+  assert.equal(cb.argv[cb.argv.indexOf('--session-id') + 1], fresh.session);
+  assert.equal(cb.argv.includes('--resume'), false);
+  // The wrapper writes its own start record before the spawn.
+  const own = ofType(fresh, 'start').filter((r) => r.by === 'wrapper');
+  assert.equal(own.length, 1);
+  assert.equal(own[0].session, fresh.session);
+  assert.ok(Date.parse(own[0].t) <= cb.t);
+});
+
+test('the run env has GUILDA_ROLE=supervisor',{ timeout: TIMEOUT }, async (t) => {
   const { calls: c } = await s5118(t);
   for (const call of c) assert.equal(call.env.GUILDA_ROLE, 'supervisor');
 });
@@ -239,8 +262,9 @@ test('S51-15', { timeout: TIMEOUT }, async (t) => {
 });
 
 test('S51-19', { timeout: TIMEOUT }, async (t) => {
-  const fx = fixture({ tasks: { T1: 'ready' }, plan: [{ end: 'kill' }] });
+  const fx = fixture({ tasks: { T1: 'ready' }, plan: [{ cmds: [claimCmd], end: 'kill' }] });
   const r = await startWrapper(t, fx).exited;
+  assert.equal(readClaim(fx.dir).live, false, 'the restart-limit end releases the claim');
   assert.equal(r.code, 0, r.out + r.err);
   assert.equal(calls(fx).length, 6);
   const restarts = ofType(fx, 'restart');

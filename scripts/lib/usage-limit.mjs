@@ -4,7 +4,7 @@ import { paceOf, DEFAULT_WAIT_MIN } from './pace.mjs';
 /** The HTTP status of a usage limit in a `result` event. */
 export const LIMIT_HTTP_STATUS = 429;
 /** The `rate_limit_info.status` values that are not a limit. Any other status is a limit. */
-export const ALLOWED_STATUSES = Object.freeze(['allowed']);
+export const ALLOWED_STATUSES = Object.freeze(['allowed', 'allowed_warning']);
 /** The wait, in ms, when no reset time is known (L51-4 b fallback). */
 export const FALLBACK_WAIT_MS = DEFAULT_WAIT_MIN * 60000;
 const MS_PER_SECOND = 1000;
