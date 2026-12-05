@@ -158,11 +158,11 @@ test('rule 9: each task done gives finish done', () => {
   assert.deepEqual({ step: s.step, why: s.why }, { step: 'finish', why: 'done' });
 });
 
-test('rule 10: no task that can move gives finish needs-user', () => {
+test('rule 10: no task that can move gives wait-user', () => {
   const s = nextStep(facts({ T1: task({ state: 'done' }), T2: task({ state: 'stalled', attempt: 2, cause: 'failed' }) }, {
     records: [{ type: 'needs-user', task: 'T2', attempt: 2, reason: 'failed', t: at(1) }],
   }));
-  assert.deepEqual({ step: s.step, why: s.why }, { step: 'finish', why: 'needs-user' });
+  assert.deepEqual({ step: s.step, waits: s.waits }, { step: 'wait-user', waits: ['T2'] });
   assert.deepEqual(s.idle, [{ task: 'T2', cause: 'waits-user' }]);
 });
 
@@ -793,4 +793,120 @@ test('during hold-all a stalled task gives no retry and a ready task no dispatch
   assert.equal(nextStep(facts({ T1: task({ state: 'ready' }) }, { records: [hold, after] })).step, 'dispatch');
   // A running task still gets its save request.
   assert.equal(nextStep(facts({ T1: lateRunning() }, { records: [hold] })).step, 'save-request');
+});
+
+// ---- 0.5.1 F5 T3: wait-user, lost, summary status, base ----
+
+const BUS = path.join(REPO_ROOT, 'scripts', 'bus.mjs');
+const qcmd = (dir, min, ...a) => spawnSync(process.execPath, [QUEUE, dir, ...a, '--session', 's1', '--now', at(min)], { encoding: 'utf8' });
+
+/** T1 held and asked, T2 done, one live claim. */
+function waitProject() {
+  const dir = tempProject({ config: MINIMAL_CONFIG, git: true });
+  seed(dir, [
+    { type: 'plan', slots: 2, work: 'w-00000001' },
+    { type: 'task', task: 'T1', work: 'w-00000001', title: 'first' },
+    { type: 'task', task: 'T2', work: 'w-00000001', title: 'second' },
+    { type: 'state', task: 'T1', from: 'pending', to: 'ready', cause: 'deps-done' },
+    { type: 'state', task: 'T2', from: 'pending', to: 'ready', cause: 'deps-done' },
+    { type: 'state', task: 'T2', from: 'ready', to: 'done', cause: 'approve' },
+    { type: 'state', task: 'T1', from: 'ready', to: 'held', cause: 'hold' },
+  ]);
+  claim(dir);
+  assert.equal(tick(dir, 1, '--record', 'needs-user', '--task', 'T1', '--reason', 'need an answer').code, 0);
+  return dir;
+}
+
+test('S51-16: only user items left give wait-user, not finish', () => {
+  const dir = waitProject();
+  const r = tick(dir, 2, '--json');
+  assert.equal(r.code, 0, r.out);
+  const s = JSON.parse(r.out);
+  assert.equal(s.step, 'wait-user');
+  assert.deepEqual(s.waits, ['T1']);
+  // The pure function gives the same step on the same shape.
+  const p = nextStep(facts({ T1: task({ state: 'held' }), T2: task({ state: 'done' }) }, {
+    records: [{ type: 'needs-user', task: 'T1', attempt: 1, reason: 'r', t: at(1) }],
+  }));
+  assert.deepEqual({ step: p.step, waits: p.waits }, { step: 'wait-user', waits: ['T1'] });
+});
+
+test('S51-17: an answer moves the work again', () => {
+  const dir = waitProject();
+  const sent = spawnSync(process.execPath, [BUS, dir, 'send', '--from', 'architect', '--to', 'supervisor', '--type', 'reply', '--text', 'release T1'], { encoding: 'utf8' });
+  assert.equal(sent.status, 0, sent.stdout + sent.stderr);
+  const id = /m-[0-9a-f]{8}/.exec(sent.stdout)?.[0];
+  assert.ok(id, sent.stdout);
+  const first = JSON.parse(tick(dir, 2, '--json').out);
+  assert.deepEqual({ step: first.step, ids: first.ids }, { step: 'read-bus', ids: [id] });
+  const rel = qcmd(dir, 3, 'release', 'T1');
+  assert.equal(rel.status, 0, rel.stdout + rel.stderr);
+  assert.equal(tick(dir, 3, '--record', 'read', '--ids', id).code, 0);
+  const sync = qcmd(dir, 4, 'sync');
+  assert.equal(sync.status, 0, sync.stdout + sync.stderr);
+  const releases = readJournal(dir).events.filter((e) => e.type === 'decision' && e.decision === 'release' && e.tasks.includes('T1'));
+  assert.equal(releases.length, 1);
+  const second = JSON.parse(tick(dir, 5, '--json').out);
+  assert.equal(second.step, 'dispatch');
+  assert.equal(second.task, 'T1');
+});
+
+test('the dispatch step has base work/<work id>', () => {
+  const s = nextStep(facts({ T1: task({ state: 'ready', work: 'w-0000abcd' }) }));
+  assert.equal(s.step, 'dispatch');
+  assert.equal(s.base, 'work/w-0000abcd');
+  assert.equal(s.branch, 'task/T1-1');
+});
+
+test('lost makes a running attempt stalled with cause lost', () => {
+  const { dir } = runningProject({ withWorktree: false });
+  const r = tick(dir, 3, '--record', 'lost', '--task', 'T1', '--attempt', '1');
+  assert.equal(r.code, 0, r.out);
+  const ev = readJournal(dir).events;
+  assert.equal(ev.filter((e) => e.type === 'decision' && e.decision === 'lost' && e.tasks.includes('T1')).length, 1);
+  const st = ev.filter((e) => e.type === 'state' && e.task === 'T1').at(-1);
+  assert.deepEqual([st.from, st.to, st.cause], ['running', 'stalled', 'lost']);
+  assert.equal(readFacts(dir, { now: at(4), session: 's1' }).state.tasks.T1.state, 'stalled');
+});
+
+test('lost of a task that is not busy exits 1', () => {
+  const { dir } = runningProject({ withWorktree: false });
+  assert.equal(tick(dir, 3, '--record', 'lost', '--task', 'T1', '--attempt', '1').code, 0);
+  const again = tick(dir, 4, '--record', 'lost', '--task', 'T1', '--attempt', '1');
+  assert.equal(again.code, 1);
+  assert.match(again.out, /^refused: T1 has no busy attempt/);
+  const pending = tick(dir, 4, '--record', 'lost', '--task', 'T2');
+  assert.equal(pending.code, 1);
+  assert.match(pending.out, /^refused: T2 has no busy attempt/);
+});
+
+test('rule 4 retries a lost stall up to MAX_ATTEMPTS', () => {
+  assert.equal(nextStep(facts({ T1: task({ state: 'stalled', attempt: 2, cause: 'lost' }) })).step, 'retry');
+  const last = nextStep(facts({ T1: task({ state: 'stalled', attempt: 3, cause: 'lost' }) }));
+  assert.equal(last.step, 'needs-user');
+  // A lost stall at attempt 2 is not a user wait.
+  assert.deepEqual(nextStep(facts({ T1: task({ state: 'stalled', attempt: 2, cause: 'lost' }) })).idle, []);
+});
+
+test('the summary has Status: stopped with --status stopped', () => {
+  const { dir } = runningProject({ withWorktree: false });
+  const r = tick(dir, 4, '--summary', '--status', 'stopped');
+  assert.equal(r.code, 0, r.out);
+  const lines = fs.readFileSync(r.out.trim(), 'utf8').split('\n');
+  assert.equal(lines[0], '# Supervisor summary');
+  assert.equal(lines[2], 'Status: stopped');
+  // No status: not each task is done, so stopped.
+  assert.equal(fs.readFileSync(tick(dir, 5, '--summary').out.trim(), 'utf8').split('\n')[2], 'Status: stopped');
+  const d = tempProject({ config: MINIMAL_CONFIG });
+  seed(d, [{ type: 'plan', slots: 1, work: 'w-00000001' }, { type: 'task', task: 'T1', work: 'w-00000001', title: 'x' }, { type: 'state', task: 'T1', from: 'pending', to: 'ready', cause: 'deps-done' }, { type: 'state', task: 'T1', from: 'ready', to: 'done', cause: 'approve' }]);
+  claim(d);
+  assert.equal(fs.readFileSync(tick(d, 1, '--summary').out.trim(), 'utf8').split('\n')[2], 'Status: done');
+});
+
+test('a bad --status exits 1', () => {
+  const { dir } = runningProject({ withWorktree: false });
+  const r = tick(dir, 4, '--summary', '--status', 'finished');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /^refused: bad --status/);
+  assert.equal(fs.existsSync(path.join(dir, '.guilda', 'supervisor-summary.md')), false);
 });

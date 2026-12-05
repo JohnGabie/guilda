@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The sleep of the supervisor with no tokens (0.5.0 supervisor, T5).
 // Usage: node scripts/watch.mjs <projectDir> --session <id> [--interval <seconds>] [--until <ISO with zone>]
-// It keeps the claim alive and prints one line when the next step is not `watch`, then exits.
+// It keeps the claim alive and prints one line when the next step is not `watch` or `wait-user`, then exits.
+// With --while-busy it prints `idle` and exits 0 when no task is dispatched or running and the step is `watch` or `wait-user`.
 // Exit codes: 0 a line was printed (or SIGTERM), 1 refused, 2 I/O error, 3 claim lost.
 import { setTimeout as sleep } from 'node:timers/promises';
 import crypto from 'node:crypto';
@@ -12,7 +13,7 @@ import { readClaim, touchClaim, queuePaths } from './lib/queue.mjs';
 import { readFacts, nextStep } from './lib/tick.mjs';
 import { USAGE_TIMEOUT_MS } from './lib/usage.mjs';
 
-const USAGE = 'usage: node scripts/watch.mjs <projectDir> --session <id> [--interval <seconds>] [--until <ISO with zone>]';
+const USAGE = 'usage: node scripts/watch.mjs <projectDir> --session <id> [--interval <seconds>] [--until <ISO with zone>] [--while-busy]';
 const DEFAULT_INTERVAL_SEC = 30;
 const MIN_INTERVAL_SEC = 1;
 const MAX_INTERVAL_SEC = 3600;
@@ -39,6 +40,8 @@ function parseArgs(argv) {
     if (['--session', '--interval', '--until'].includes(a)) {
       if (i + 1 >= argv.length) return null;
       flags[a.slice(2)] = argv[++i];
+    } else if (a === '--while-busy') {
+      flags['while-busy'] = true;
     } else if (a.startsWith('--')) return null;
     else positional.push(a);
   }
@@ -161,8 +164,13 @@ async function main() {
         return;
       }
       const step = nextStep(facts);
-      if (step.step !== 'watch') {
+      const silent = step.step === 'watch' || step.step === 'wait-user';
+      if (!silent) {
         line(stepLine(step));
+        return;
+      }
+      if (flags['while-busy'] && !Object.values(facts.state.tasks).some((t) => ['dispatched', 'running'].includes(t.state))) {
+        line('idle');
         return;
       }
       if (untilMs !== null && Date.now() >= untilMs) {

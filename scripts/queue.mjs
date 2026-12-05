@@ -329,14 +329,19 @@ function cmdHoldRelease(decision) {
   return ({ args }) => {
     if (args.length < 1) throw refuse(USAGE);
     const ids = [...new Set(args.map(checkTask))];
-    return ({ state, emit }) => {
+    return ({ state, events, emit }) => {
       const lines = [];
       const moves = ids.map((id) => {
         if (!Object.hasOwn(state.tasks, id)) throw refuse(`queue: unknown task ${id}`);
         const s = state.tasks[id].state;
         const heldByAll = s === 'held' && state.tasks[id].cause === 'hold-all';
         if (decision === 'hold' && !['pending', 'ready'].includes(s) && !heldByAll) throw refuse(`${id}: cannot hold ${s}`);
-        if (decision === 'release' && s !== 'held') throw refuse(`${id}: release not allowed in ${s}`);
+        if (decision === 'release' && s !== 'held') {
+          // A stalled or failed task on the needs-user list: the answer of the user releases it. The attempt count stays.
+          const onList = ['stalled', 'failed'].includes(s)
+            && events.some((e) => e.type === 'needs-user' && e.task === id && e.attempt === state.tasks[id].attempt);
+          if (!onList) throw refuse(`${id}: release not allowed in ${s}`);
+        }
         return { id, from: s, to: decision === 'hold' ? 'held' : 'pending' };
       });
       emit({ type: 'decision', tasks: ids, decision, by: WRITER_ROLE });
