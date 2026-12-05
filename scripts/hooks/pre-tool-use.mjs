@@ -11,6 +11,7 @@ import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, live
 import { busPaths, MAIN, COUNCIL_NAME, readLines, readMailbox, appendMessage } from '../lib/bus.mjs';
 import { redteamGuard } from '../lib/redteam-guard.mjs';
 import { awayGuard, architectSide } from '../lib/away.mjs';
+import { supervisorRole, startsSupervisor, launcherCall } from '../lib/supervisor-guard.mjs';
 import { resumeGuard } from '../lib/resume.mjs';
 import { councilState, JUDGE, USER } from '../council.mjs';
 import { readBindings, validId, queuePaths } from '../lib/queue.mjs';
@@ -108,6 +109,15 @@ const COUNCIL_R34 = {
   read: { action: 'council say refused: cannot read the council channel', reason: 'CNL1: cannot read the council channel' },
 };
 const SUPERVISOR = 'supervisor';
+// R36 (0.5.1 F5). A record never holds the command text.
+const R36 = {
+  start: 'supervisor start refused',
+  launcher: 'launcher call refused',
+  error: 'hook error: cannot check the supervisor start',
+  reason: 'R36: only the launcher starts the supervisor, and only the Architect side runs it',
+};
+// The one launcher subcommand that an agent and the supervisor run can call: it only reads.
+const LAUNCHER_READ = 'status';
 const NODE_WORD = /^node(?:js)?(?:\.exe)?$/;
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
 const MAX_DEPTH = 8;
@@ -896,6 +906,39 @@ async function main(input) {
     if (refused) {
       record('R38', 'usage account command refused');
       deny('R38: read usage only (cswap budget or the cswap MCP tools); never switch or list accounts');
+      return 0;
+    }
+  }
+  // R36 (0.5.1 F5): only the launcher starts the supervisor, and only the Architect side runs the launcher. The role
+  // comes from the env of this hook process, never from the command text. An error inside the check denies the call.
+  if (input.tool_name === 'Bash' && typeof toolInput.command === 'string') {
+    let action = null;
+    let asQueueCall = false;
+    try {
+      const command = toolInput.command;
+      const role = supervisorRole();
+      // Each other command of the supervisor run passes only on the allow list of command shapes (R40, awayGuard).
+      if (startsSupervisor(command)) action = R36.start;
+      else if (hasAgentId(input) || role) {
+        // An agent and the supervisor run call no launcher start or stop.
+        if (launcherCall(command).some((c) => c.sub !== LAUNCHER_READ)) {
+          action = R36.launcher;
+          // The refusal is made here, in each folder. An open word that R32 also reads as a queue script call of an
+          // agent gets the R32 text of an agent: the two laws refuse the same call.
+          asQueueCall = hasAgentId(input) && queueScriptCall(command) !== null;
+        }
+      }
+    } catch {
+      action = R36.error;
+    }
+    if (asQueueCall) {
+      record('R32', R32.agent.action);
+      deny(R32.agent.reason);
+      return 0;
+    }
+    if (action !== null) {
+      record('R36', action);
+      deny(R36.reason);
       return 0;
     }
   }

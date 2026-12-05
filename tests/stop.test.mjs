@@ -53,6 +53,23 @@ function project(kind) {
 
 const BLOCK = { decision: 'block', reason: 'guilda supervisor: the next step is dispatch T1. Run tick.mjs --json and do it.' };
 
+// S51-22 (stop part): the stop hook runs no claude, no /loop and no launcher, and prints no offer to start the supervisor.
+test('S51-22: the stop hook starts no supervisor and offers none', () => {
+  const source = fs.readFileSync(path.join(REPO_ROOT, HOOK), 'utf8');
+  assert.doesNotMatch(source, /supervisor-launch/);
+  assert.doesNotMatch(source, /['"`]\/loop/);
+  assert.doesNotMatch(source, /spawn(?:Sync)?\(\s*['"`]claude['"`]/);
+  const offer = [/--agent[ =]guilda:supervisor/, /claude -p/, /\/loop/, /supervisor-launch/];
+  for (const kind of ['ready', 'running', 'done']) {
+    const dir = project(kind);
+    for (const input of [{ session_id: 's1', cwd: dir }, { session_id: 's2', cwd: dir }]) {
+      const r = runHook(HOOK, input, dir);
+      assert.equal(r.code, 0, r.stderr);
+      for (const re of offer) assert.doesNotMatch(r.stdout + r.stderr, re, kind);
+    }
+  }
+});
+
 test('blocks on a dispatch step', () => {
   const dir = project('ready');
   const r = runHook(HOOK, { session_id: 's1', cwd: dir }, dir);
