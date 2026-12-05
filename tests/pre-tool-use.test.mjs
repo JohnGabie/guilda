@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT, testEnv } from './helpers.mjs';
+import { needsUserAction } from '../scripts/lib/away.mjs';
+import { roleAction, roleReason } from '../scripts/lib/supervisor-guard.mjs';
 
 const SCRIPT = 'scripts/hooks/pre-tool-use.mjs';
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -1348,13 +1350,27 @@ test('S51-6: bus.mjs pending is not checked by the hook (documented in docs/SECU
 // 0.5.1 F5 T4: the R36 law and the R40 law of the supervisor role. The hook reads only its own env (A3).
 const R36_REASON = 'R36: only the launcher starts the supervisor, and only the Architect side runs it';
 const NEUTRAL_TEXT = 'This waits. Go on with the rest.';
-// LV2: a role allow-list refusal has an R40 reason; a user item keeps the neutral text. Both are a refusal.
-const assertRefusedText = (text, msg) => assert.ok(text === NEUTRAL_TEXT || /^R40: /.test(text), `${msg ?? ''} ${text}`);
+// LV2: a user item keeps the neutral text; every other role refusal has the exact roleReason of its class.
+// The last supervisor-role call of roleHook is kept, so each pin below is checked against the command that was run.
+let lastRoleCall = null;
+const roleExpected = ({ dir, command, cwd }) => {
+  const action = roleAction(command, cwd, dir);
+  assert.notEqual(action, null, `the role refuses: ${command}`);
+  return needsUserAction(command, cwd) === null ? roleReason(action) : NEUTRAL_TEXT;
+};
+// Commands that an earlier law (R36 or R38) refuses first, with the exact text of that law.
+const EARLIER_LAW = new Map([
+  ...['$G push', '"$G" status', 'nohup $G push', 'timeout 9 $(echo git) push', 'x; $RUN'].map((c) => [c, R36_REASON]),
+  ...['{git,x} status', 'find . -ok git * ;', 'nice -n 5 node a.mjs *', "alias g=$'\\x67it'"].map((c) => [c, R38_REASON]),
+]);
+const assertRefusedText = (text, msg) =>
+  assert.equal(text, EARLIER_LAW.get(lastRoleCall.command) ?? roleExpected(lastRoleCall), msg ?? lastRoleCall.command);
 const LAUNCH = `node ${path.join(REPO_ROOT, 'scripts', 'supervisor-launch.mjs')} . start --auto --session s1`;
 /** Run the hook with a temp state folder, and the env role only when `role` is set. */
 function roleHook(dir, input, role) {
   const env = { XDG_STATE_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'guilda-role-state-')) };
   if (role !== undefined) env.GUILDA_ROLE = role;
+  if (role === 'supervisor') lastRoleCall = { dir, command: input.tool_input.command, cwd: input.cwd };
   return runHook(SCRIPT, input, dir, env);
 }
 const mainBash = (dir, command, extra = {}) =>
@@ -1483,7 +1499,7 @@ test('role supervisor: a read of the away folder is refused (R39)', () => {
   const xdg = path.dirname(path.dirname(path.dirname(state)));
   const run = (role) => runHook(SCRIPT, input, dir, role ? { XDG_STATE_HOME: xdg, GUILDA_ROLE: role } : { XDG_STATE_HOME: xdg });
   assertAllow(run());
-  assertRefusedText(assertDeny(run('supervisor')));
+  assert.equal(assertDeny(run('supervisor')), NEUTRAL_TEXT);
   assert.deepEqual(ruleOf(dir), ['R39']);
 });
 
@@ -1499,7 +1515,7 @@ test('runHook removes GUILDA_ROLE of the test run unless the test sets it', () =
   process.env.GUILDA_ROLE = 'supervisor';
   try {
     assertAllow(runHook(SCRIPT, mainBash(dir, 'git merge task/T1'), dir));
-    assertRefusedText(assertDeny(runHook(SCRIPT, mainBash(dir, 'git merge task/T1'), dir, { GUILDA_ROLE: 'supervisor' })));
+    assert.equal(assertDeny(runHook(SCRIPT, mainBash(dir, 'git merge task/T1'), dir, { GUILDA_ROLE: 'supervisor' })), NEUTRAL_TEXT);
   } finally {
     if (before === undefined) delete process.env.GUILDA_ROLE;
     else process.env.GUILDA_ROLE = before;
@@ -1645,7 +1661,7 @@ test('role supervisor: switch and checkout of a branch are refused in a folder o
 test('N3 role supervisor: an open program word is refused at each program position', () => {
   const dir = branchProject('work/w1');
   for (const c of ['$G push', '"$G" status', 'g?t push', 'gi[t] push', '{git,x} status', 'nohup $G push', 'timeout 9 $(echo git) push', '`echo git` push', 'x; $RUN']) {
-    assert.match(roleDeny(dir, c), /^(?:This waits|R40: |R3[68]: )/, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   // A variable program word can also be claude (R36 first); these forms only N3 refuses.
   for (const c of ['g?t push', 'gi[t] push', '`echo git` push', 'git commit -m "$(cat m)"']) assertRefusedText(roleDeny(dir, c), c);
@@ -1673,7 +1689,7 @@ test('M1 role supervisor: a GIT_* assignment, export and env are refused', () =>
   const dir = branchProject('work/w1');
   for (const c of ['GIT_DIR=/x/.git git status', 'GIT_EXEC_PATH=/x git status', 'GIT_X=1; git status', 'export GIT_DIR=/x', 'export FOO=1',
     'env git status', 'env FOO=1 node a.mjs', 'nohup env git status', 'declare GIT_DIR=/x', 'export']) {
-    assert.match(roleDeny(dir, c), /^(?:This waits|R40: |R36: )/, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   for (const c of ['GIT_X=1; git status', 'export FOO=1', 'env FOO=1 node a.mjs', 'GIT_DIR=/x/.git git status']) assertRefusedText(roleDeny(dir, c), c);
   roleAllow(dir, 'grep -n export a.mjs');
@@ -1683,7 +1699,7 @@ test('M2 role supervisor: an open word after a wrapper or -exec, and an assignme
   const dir = branchProject('work/w1');
   for (const c of ['nohup git $SUB', 'timeout 9 git push$X', 'xargs -I{} git {}', 'find . -exec git $A ;', 'find . -execdir sh $F ;',
     'find . -ok git * ;', 'G=git', 'G=/usr/bin/git; echo', 'C=claude', 'H=/usr/local/bin/gh', 'nice -n 5 node a.mjs *']) {
-    assert.match(roleDeny(dir, c), /^(?:This waits|R40: |R3[268]: )/, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   for (const c of ['nohup git $SUB', 'find . -exec git $A ;', 'G=git', 'H=/usr/local/bin/gh']) assertRefusedText(roleDeny(dir, c), c);
   // The allow list: no wrapper program and no assignment word at all.
@@ -1765,7 +1781,7 @@ test('role supervisor: the Security forms M1 and M2 (second round) are refused',
   for (const c of ['set -a; read GIT_EXTERNAL_DIFF < /tmp/x; git diff', 'declare -x GIT_EXTERNAL_DIFF=/tmp/x', 'printf -v GIT_DIR /x',
     'mapfile -t A < /tmp/x', "flock /tmp/l $SHELL -c 'git push'", "alias g=$'\\x67it'", 'shopt -s expand_aliases',
     'read X', 'source /tmp/x', '. /tmp/x', 'eval git push']) {
-    assert.match(roleDeny(dir, c), /^(?:This waits|R40: |R3[268]: )/, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   for (const c of ['declare -x GIT_EXTERNAL_DIFF=/tmp/x', 'printf -v GIT_DIR /x', 'shopt -s expand_aliases', 'eval git push']) {
     assertRefusedText(roleDeny(dir, c), c);

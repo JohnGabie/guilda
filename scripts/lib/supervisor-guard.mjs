@@ -488,10 +488,10 @@ const ROLE_REASONS = {
   program: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; this program is not on the list.`,
   find: 'R40: under the supervisor run, find may not run a program or write a file (no -exec, -delete, -fprint).',
   claude: 'R40: under the supervisor run, claude runs only "claude plugin eval ..." with no permission, tool or plugin flag.',
-  node: 'R40: under the supervisor run, node runs only "node --test <files>" or a script of the plugin scripts folder, with no flag that loads or runs other code.',
+  node: 'R40: under the supervisor run, node runs only "node --test <files>" or a script of the plugin scripts folder. Use no flag that loads or runs other code.',
 };
 const ROLE_GIT_REASON =
-  'R40: under the supervisor run, this git call is not allowed; use a read git call or the role git rules, one per Bash call, with git -C <worktree>.';
+  'R40: under the supervisor run, this git call is not allowed. The role runs one read git call or one git call of the role rules per Bash call, with git -C <worktree>.';
 
 /** The deny reason for a refusal class of roleAction (R40): short, names the rule and what to do. */
 export function roleReason(action) {

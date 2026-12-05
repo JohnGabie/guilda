@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { REPO_ROOT, tempProject, MINIMAL_CONFIG, testEnv } from './helpers.mjs';
-import { awayPath, readAway, awayGuard, setAway, clearAway, architectSide } from '../scripts/lib/away.mjs';
+import { awayPath, readAway, awayGuard, setAway, clearAway, architectSide, needsUserAction } from '../scripts/lib/away.mjs';
+import { roleReason } from '../scripts/lib/supervisor-guard.mjs';
 
 const AWAY = path.join(REPO_ROOT, 'scripts', 'away.mjs');
 const NEUTRAL = 'This waits. Go on with the rest.';
@@ -275,10 +276,11 @@ test('role supervisor: merge on main, tag and push are refused with the neutral 
   const dir = project({ git: true });
   spawnSync('git', ['commit', '--allow-empty', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
   spawnSync('git', ['checkout', '-B', 'main'], { cwd: dir, stdio: 'ignore' });
-  for (const c of ['git merge task/T1', 'git tag v1', 'git push', 'GUILDA_ROLE= git push']) {
+  const pins = [['git merge task/T1', NEUTRAL], ['git tag v1', roleReason('git tag')], ['git push', NEUTRAL], ['GUILDA_ROLE= git push', NEUTRAL]];
+  for (const [c, text] of pins) {
     const g = awayGuard(dir, bash(dir, c), ROLE);
     assert.equal(g?.rule, 'R40', c);
-    assert.ok(g.refusal === NEUTRAL || g.refusal.startsWith('R40: '), c);
+    assert.equal(g.refusal, text, c);
     assert.equal(g.reason, undefined, c);
   }
   // The main session (no role) is not away: the merge on main and the tag pass (the 0.5.0 result).
@@ -288,6 +290,33 @@ test('role supervisor: merge on main, tag and push are refused with the neutral 
   for (const c of [`git -C '${dir}' merge task/T1`, 'git tag -l', 'git tag']) assert.equal(awayGuard(dir, bash(dir, c), ROLE), null, c);
   assert.equal(awayGuard(dir, bash(dir, 'git merge task/T1'), ROLE).rule, 'R40');
   assert.equal(awayGuard(dir, bash(dir, 'git tag v1'), ROLE).rule, 'R40');
+});
+
+test('LV2: while away, a non-user class is neutral for the Architect side and has the role reason for the role', () => {
+  stateHome();
+  const dir = project({ git: true });
+  setAway(dir);
+  assert.equal(readAway(dir).away, true);
+  const classes = [
+    ['git -C x status; echo ok', 'shell syntax'],
+    ['FOO=1 ls', 'assignment'],
+    ['curl x', 'program'],
+    ['find . -delete', 'find'],
+    ['claude -p hi', 'claude'],
+    ['node -e 1', 'node'],
+  ];
+  for (const [c, cls] of classes) {
+    assert.equal(needsUserAction(c, dir), null, c);
+    assert.equal(awayGuard(dir, bash(dir, c), ROLE).refusal, roleReason(cls), c);
+    assert.equal(roleReason(cls).startsWith('R40: '), true, c);
+    // the Architect side (no role) runs these commands: the away guard has no refusal for a non-user class
+    assert.equal(awayGuard(dir, bash(dir, c), {}), null, c);
+  }
+  // a user item: neutral for the role, and the away reason for the Architect side
+  assert.equal(awayGuard(dir, bash(dir, 'git push'), ROLE).refusal, NEUTRAL);
+  const arch = awayGuard(dir, bash(dir, 'git push'), {});
+  assert.equal(arch.refusal, NEUTRAL);
+  assert.match(arch.reason, /^R40: the user is away/);
 });
 
 test('role supervisor: a read of the away folder is refused (R39)', () => {
