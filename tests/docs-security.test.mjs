@@ -33,6 +33,16 @@ test('T4: the supervisor role limits name the interpreter forms and a script fil
   assert.match(s, /`node --test` runs a test file that the Write tool made/);
 });
 
+test('T5: the supervisor role limits list the scripts, the programs, the write rules and two known limits', () => {
+  const s = section('Supervisor role limits');
+  assert.match(s, /These are queue, tick, watch, bus, trace, status, ste-check and check-turn-budget/);
+  assert.match(s, /`supervisor-launch` only with `status`/);
+  assert.match(s, /`claude plugin eval`/);
+  assert.match(s, /worktree roots are writable/);
+  assert.match(s, /SIGKILL/);
+  assert.match(s, /mutant copies/);
+});
+
 test('S51-7: the R32 section lists the refused forms and the safe form', () => {
   const s = section('Commands that R32 refuses');
   assert.match(s, /variable as a program word/);

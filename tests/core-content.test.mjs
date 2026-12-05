@@ -60,6 +60,12 @@ test('R31 has the level gate', () => {
   assert.equal(blocks(read('core/rules.md')).R31?.level, 'gate');
 });
 
+test('R31 gate applies only to a project with a block index', () => {
+  const r31 = blocks(read('core/rules.md')).R31.text;
+  assert.match(r31, /applies only to a project with a block index \(`\.guilda\/trace\/index\.json`\)/);
+  assert.match(r31, /R31: no block index, not applied/);
+});
+
 test('R32 has the level law', () => {
   assert.equal(blocks(read('core/rules.md')).R32?.level, 'law');
 });

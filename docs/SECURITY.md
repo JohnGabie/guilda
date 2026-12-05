@@ -19,8 +19,9 @@ both doors together (a check on `pending` and a refusal of the mailbox read). Th
 ## Commands that R32 refuses
 
 R32 is a law: only the holder of the claim runs the queue scripts. The hook reads each shell command as text and
-refuses when it is unsure. After a program word that is `node` or a variable, a later word that is only a variable,
-or that ends in a variable, can be the name of a queue script. The hook then reads the command as a queue script call.
+refuses when it is unsure. Take a command with `node` or a variable as the program word. A later word of that command
+can be only a variable, or can end in a variable. That word can be the name of a queue script.
+The hook then reads the command as a queue script call.
 These forms are refused, although some of them do not touch the queue:
 
 - A variable as a program word followed by a variable word, for example `$RUNNER $f`.
@@ -47,4 +48,15 @@ They also do not see a `claude` binary that has another name.
 They do not see an env reset by `systemd-run`, `sudo` or `pkexec`, which can drop `GUILDA_ROLE` for the child.
 They do not see a Write or an Edit on `.git/config` or `.git/hooks`. The deny list of the supervisor run refuses a Write or an Edit into `.git`.
 They do not see a git helper binary, for example `git-push` under the git exec path.
-The role runs `node` only as `node --test` or as a script of the plugin. But `node --test` runs a test file that the Write tool made, and that file can do anything.
+The role runs `node` only as `node --test` or as one of 8 named scripts of the plugin.
+These are queue, tick, watch, bus, trace, status, ste-check and check-turn-budget.
+It runs `supervisor-launch` only with `status`. But `node --test` runs a test file that the Write tool made, and that file can do anything.
+
+The role allows one simple command at a time. The program allow list is: `node`, `git`, `ls`, `cat`, `pwd`, `echo`, `grep`, `head`, `tail`, `wc`, `diff`, `mkdir`, `find`, `claude plugin eval` and the plugin `task-brief` script.
+
+Write rules of a run: the worktree roots are writable. The `.git` and `.claude` folders of those roots, and the guilda state paths, are denied.
+
+Known limits:
+
+- After a SIGKILL of a run, a Bash child (for example `node --test`) can keep running until it ends by itself.
+- A Reviewer under the supervisor role cannot make mutant copies (no `mktemp` or `cp`). So the mutant checks of a `full` review need a review outside the supervisor run.

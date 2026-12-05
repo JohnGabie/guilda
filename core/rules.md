@@ -151,7 +151,7 @@ Check: law — PreToolUse refuses a `Skill` call of a guilda skill from an agent
 ### R31 — Cite each block that a task uses
 Rule:  Give each plan task and each brief a `Uses:` line that cites each block it uses with its hash.
 Why:   A change to a cited block then reaches each task that used it, with no full read of the spec again.
-Check: gate — The Reviewer runs the trace check. It rejects a task or brief with no `Uses:` line, an unknown or ambiguous ID, or an unread suspect link.
+Check: gate — The gate applies only to a project with a block index (`.guilda/trace/index.json`). There the Reviewer runs the trace check. It rejects a task or brief with no `Uses:` line, an unknown or ambiguous ID, or an unread suspect link. With no index the Reviewer writes "R31: no block index, not applied".
 
 ### R32 — One writer for the queue
 Rule:  Change the queue only through the queue script, as the writer role, and never edit its files by hand.

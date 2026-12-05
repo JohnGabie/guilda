@@ -97,6 +97,9 @@ Limits. The R38 hook refuses each `cswap` command except `cswap budget`. It does
 It does not see a script file made with Write, or a renamed binary.
 It does not see a program that runs the text it gets, or a glob with dotglob.
 For R37, a script that the Security Executor writes and runs is seen only by the sandbox.
+After a SIGKILL of a run, a Bash child (for example `node --test`) can keep running until it ends by itself.
+A Reviewer under the supervisor role cannot make mutant copies, so the mutant checks of a `full` review need a review outside the supervisor run.
+`transcriptBytes` in `runs.jsonl` stays empty when the run gives no transcript path (not checked against a real run).
 The Security Executor needs the project sandbox on. The red team and blue team skills wait for your curation.
 The usage source is `off` by default. Only you turn it on, with `"usage": { "source": "cswap" }` in
 `.guilda/config.json`. Read the terms first. The Claude Code legal page says that the advertised usage limits

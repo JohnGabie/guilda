@@ -10,17 +10,26 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ### Added
 
-- `docs/SECURITY.md`: what `bus.mjs pending` shows and to whom (the R34 limit), and the commands that R32 refuses
-  with the safe form (a script file written with the Write tool and run with `node`).
-- `docs/CLEANUP.md`: commands for the user to list and remove the test temp parents, the live QA folders and the
-  reviewer copies. Agents never run them.
+- `docs/SECURITY.md`: what `bus.mjs pending` shows and to whom (the R34 limit). It also lists the commands that
+  R32 refuses. The safe form is a script file made with the Write tool and run with `node`.
+- `docs/CLEANUP.md`: commands for the user to list and remove the test temp parents. They also list and remove the
+  live QA folders and the reviewer copies. Agents never run them.
 - `scripts/supervisor-launch.mjs`: the launcher, with `start [--auto]`, `stop` and `status`. The supervisor wrapper
-  lives only while work exists. `scripts/inbox-wait.mjs` waits for a message with no tokens.
-- R40, the law of the supervisor role. It waits for the items of the user. It ends only when no work is left.
+  lives only while work exists. It waits for the items of the user. It ends only when no work is left.
+- `scripts/inbox-wait.mjs` waits for a message with no tokens. The option `--delivered` is new.
+- R40, the law of the supervisor role.
+- The supervisor role allow list. It allows one simple command at a time. It allows 14 programs and the plugin
+  `task-brief` script. It allows `node` only as `--test` or as one of 8 named plugin scripts. It also allows
+  `supervisor-launch status`.
+- The run write rules: the worktree roots are writable. Their `.git` and `.claude` folders and the guilda state
+  paths are denied.
 - The config key `supervisor.autoStart` (default `true`) turns the automatic start off.
 
 ### Changed
 
+- R31: the gate applies only to a project with a block index (`.guilda/trace/index.json`). With no index the
+  Reviewer writes "R31: no block index, not applied".
+- R41: the guard reads `run` as a word, so it no longer refuses a command that only holds that text.
 - R36: the launcher starts the supervisor. The user changed D15 G5, D38 and D18.
   The version stays 0.5.1 by a decision of the user, as an exception to the version rule: R36 changes meaning.
   The floor of the budget is a pause, not a stop. The supervisor works in its own worktree
