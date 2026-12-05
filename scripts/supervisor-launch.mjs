@@ -19,6 +19,7 @@ import { projectState } from './lib/project.mjs';
 import { mainRoot, SESSION_UUID } from './lib/resume.mjs';
 import {
   openState,
+  statePaths,
   readRun,
   writeRun,
   appendRecord,
@@ -26,6 +27,7 @@ import {
   procStart,
   alive,
   liveRun,
+  isWrapperProcess,
   endGroup,
 } from './lib/supervisor-state.mjs';
 
@@ -41,6 +43,8 @@ const BY_USER = 'user';
 const BY_LAUNCHER = 'launcher';
 /** The time, in ms, that the wrapper gets to stop by the marker before the launcher sends SIGTERM. */
 const STOP_GRACE_MS = 5000;
+/** The most time, in ms, that `stop` waits while start.lock names a live start. */
+const STOP_LOCK_WAIT_MS = 3000;
 /** The wait for the end of the wrapper after SIGTERM, in ms. */
 const STOP_WAIT_MS = 15000;
 const POLL_MS = 100;
@@ -182,7 +186,20 @@ function takeOverStale(P) {
   return true;
 }
 
-/** Make start.lock with O_EXCL. A lock of a start that is not alive is taken over one time. The lock text, or null. */
+/** True when start.lock is a plain file with the lock text `mine`. */
+function holdsLock(P, mine) {
+  try {
+    return fs.lstatSync(P.lock).isFile() && fs.readFileSync(P.lock, 'utf8') === mine;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Make start.lock with O_EXCL. A lock of a start that is not alive is taken over one time. After a takeover, the lock
+ * must still hold the text of this start: with 3 starts at the same time, another start can move it. The lock text,
+ * or null.
+ */
 function takeStartLock(P) {
   const mine = lockText();
   for (let i = 0; i < 2; i++) {
@@ -193,6 +210,7 @@ function takeStartLock(P) {
       } finally {
         fs.closeSync(fd);
       }
+      if (i > 0 && !holdsLock(P, mine)) return null;
       return mine;
     } catch (err) {
       if (err?.code !== 'EEXIST') throw err;
@@ -247,6 +265,25 @@ function chooseSession(root, run) {
   return last?.type === 'end' ? crypto.randomUUID() : session;
 }
 
+/** run.json when it is of this project (its `project` is the main project root `root`), else null. */
+function ownRun(root) {
+  const run = readRun(root);
+  return run !== null && run.project === root ? run : null;
+}
+
+/**
+ * The live run of this project: the liveRun result only when run.json is of this project and the live pid is the
+ * wrapper of that run (isWrapperProcess, also when run.json gives the pid). A run.json of another project, or a pid
+ * that is another program, is no run of this project.
+ */
+function ownLive(root) {
+  if (ownRun(root) === null) return null;
+  const live = liveRun(root);
+  if (live === null || !isWrapperProcess(live.wrapperPid, live.run)) return null;
+  // run.json can change between the reads.
+  return ownRun(root)?.run === live.run ? live : null;
+}
+
 /** A new run ID: r-<YYYYMMDDTHHMMSSZ>-<6 hex>. */
 function newRunId(now) {
   const stamp = now.toISOString().replace(/\.[0-9]+Z$/, 'Z').replace(/[-:]/g, '');
@@ -270,14 +307,17 @@ async function start(root, { auto }) {
   const mine = takeStartLock(P);
   if (mine === null) return { code: EXIT.busy, text: 'refused: another start runs' };
   try {
-    const live = liveRun(root);
+    const live = ownLive(root);
     if (live) return { code: EXIT.busy, text: `refused: a supervisor runs (${live.run})` };
-    const old = readRun(root);
+    // A run.json of another project gives no session and no run group.
+    const old = ownRun(root);
     const session = chooseSession(root, old);
     const claim = readClaim(root);
     if (claim?.live && claim.session !== session) return { code: EXIT.busy, text: `refused: the queue is claimed by session ${claim.session}` };
-    // The wrapper of run.json is not alive (liveRun): end the run group that it left, only with a known start time.
+    // The wrapper of run.json is not alive: end the run group that it left, only with a known start time.
     if (old && Number.isInteger(old.claudePid) && typeof old.claudeStart === 'string') await endGroup(old.claudePid, old.claudeStart);
+    // Another start can take the lock while this start waits: go on only with the lock of this start.
+    if (!holdsLock(P, mine)) return { code: EXIT.busy, text: 'refused: another start runs' };
     const now = new Date();
     const runId = newRunId(now);
     writeRun(root, {
@@ -315,20 +355,42 @@ async function start(root, { auto }) {
   }
 }
 
+/** True while start.lock is a plain file of a start that is alive. */
+function startRuns(root) {
+  const P = statePaths(root);
+  try {
+    const st = fs.lstatSync(P.lock);
+    if (!st.isFile()) return false;
+    return !lockIsStale(fs.readFileSync(P.lock, 'utf8'), st.mtimeMs);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Wait at most STOP_LOCK_WAIT_MS while a start runs: before its start record and run.pid, liveRun cannot see the new
+ * run, and a stop would miss it.
+ */
+async function waitForStart(root) {
+  const end = Date.now() + STOP_LOCK_WAIT_MS;
+  while (Date.now() < end && startRuns(root)) await sleep(POLL_MS);
+}
+
 /**
  * Stop the live run: the stop marker and the launcher `stop` record first. The wrapper reads the marker and stops
  * itself. Only when liveRun still gives the same run after the grace time does the launcher send SIGTERM to the
  * wrapper, so a wrapper with no SIGTERM handler yet still leaves a stop record. After 15 s more: the forced stop.
  */
 async function stop(root, { session }) {
-  const live = liveRun(root);
+  await waitForStart(root);
+  const live = ownLive(root);
   if (!live) return { code: EXIT.ok, text: 'not running' };
   const by = session === null ? BY_USER : BY_ARCHITECT;
   const P = openState(root);
   writeState(P, P.stop, `${JSON.stringify({ t: new Date().toISOString(), by })}\n`);
   appendRecord(root, { run: live.run, type: 'stop', by: BY_LAUNCHER, why: 'stop', pid: live.wrapperPid });
   const sameRun = () => {
-    const now = liveRun(root);
+    const now = ownLive(root);
     return now !== null && now.run === live.run ? now : null;
   };
   let cur = sameRun();
@@ -340,6 +402,8 @@ async function stop(root, { session }) {
   if (cur === null) return { code: EXIT.ok, text: `stopped ${live.run}` };
   const pid = cur.wrapperPid;
   const wrapperStart = procStart(pid);
+  // The identity check right before each signal to the wrapper pid.
+  if (!isWrapperProcess(pid, live.run)) return { code: EXIT.ok, text: `stopped ${live.run}` };
   try {
     process.kill(pid, 'SIGTERM');
   } catch (err) {
@@ -348,8 +412,9 @@ async function stop(root, { session }) {
   const deadline = Date.now() + STOP_WAIT_MS;
   while (Date.now() < deadline && alive(pid, wrapperStart)) await sleep(POLL_MS);
   if (alive(pid, wrapperStart)) {
-    await endGroup(pid, wrapperStart);
-    const run = readRun(root);
+    if (isWrapperProcess(pid, live.run)) await endGroup(pid, wrapperStart);
+    // The run group only of run.json of this project and of this run, with the known start time.
+    const run = ownRun(root);
     if (run?.run === live.run && Number.isInteger(run.claudePid) && typeof run.claudeStart === 'string') await endGroup(run.claudePid, run.claudeStart);
     appendRecord(root, { run: live.run, type: 'stop', by, why: 'forced', pid });
     if (typeof live.session === 'string' && SESSION_UUID.test(live.session)) {
@@ -369,7 +434,7 @@ async function stop(root, { session }) {
 }
 
 function status(root) {
-  const live = liveRun(root);
+  const live = ownLive(root);
   if (!live) return { code: EXIT.ok, text: 'not running' };
   return { code: EXIT.ok, text: `running ${live.run} pid ${live.wrapperPid} session ${live.session}` };
 }

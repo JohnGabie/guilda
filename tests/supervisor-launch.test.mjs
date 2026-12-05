@@ -290,6 +290,8 @@ test('S51-21', { timeout: TIMEOUT }, async (t) => {
   const s = await launch(fx, ['stop', '--session', ARCHITECT_SESSION]);
   assert.equal(s.code, 0, s.out + s.err);
   assert.equal(s.out, `stopped ${m[1]}\n`);
+  // The wrapper stops on the marker within the grace time: the launcher sends no SIGTERM.
+  assert.ok(Date.now() - t0 < 5000, `the stop took ${Date.now() - t0} ms`);
   const term = path.join(fx.stubDir, 'term-0');
   assert.ok(fs.existsSync(term), 'the stub got SIGTERM');
   assert.ok(Number(fs.readFileSync(term, 'utf8')) - t0 < 10000);
@@ -379,7 +381,11 @@ test('two starts at the same time: one started, one exit 3', { timeout: TIMEOUT 
   fs.unlinkSync(lock);
   const both = await Promise.all([launch(fx, args), launch(fx, args)]);
   assert.deepEqual(both.map((r) => r.code).sort(), [0, 3], both.map((r) => r.out + r.err).join(' | '));
-  assert.match(both.find((r) => r.code === 3).out, /^refused: /);
+  const id = both.find((r) => r.code === 0).out.match(STARTED)[1];
+  assert.ok(
+    ['refused: another start runs\n', `refused: a supervisor runs (${id})\n`].includes(both.find((r) => r.code === 3).out),
+    both.find((r) => r.code === 3).out,
+  );
   await waitFor(() => ready(fx, 0), 'the stub runs');
   await sleep(1000);
   assert.equal(calls(fx).length, 1);
@@ -538,6 +544,116 @@ test('stop of a wrapper that lives on: the forced stop record, the summary and t
   assert.equal(ofType(fx, 'stop').filter((x) => x.by === 'launcher').length, 1);
   assert.match(fs.readFileSync(summaryFile(fx), 'utf8'), /^Status: stopped$/m);
   assert.equal(readClaim(fx.dir).live, false);
+});
+
+test('a run.json of another project is no run of this project: no signal, no session, no group end', { timeout: TIMEOUT }, async (t) => {
+  const other = fixture();
+  const fx = fixture();
+  const out = path.join(fx.stubDir, 'fake-term.log');
+  const wrapper = await ownProcess(t, [process.execPath, FAKE, 'term', out, 'supervisor-run.mjs', OLD_RUN]);
+  const group = await ownProcess(t, ['sleep', '30']);
+  const session = crypto.randomUUID();
+  // A copy of the run.json of the other project: its wrapper and its run group live.
+  writeRunJson(fx, {
+    run: OLD_RUN, session, project: fs.realpathSync(other.dir), pluginRoot: REPO_ROOT, work: WORK,
+    wrapperPid: wrapper.child.pid, wrapperStart: procStart(wrapper.child.pid),
+    claudePid: group.child.pid, claudeStart: procStart(group.child.pid), startedAt: nowIso(),
+  });
+  appendRecord(fx.dir, { run: OLD_RUN, type: 'start', by: 'architect', work: WORK, session, pid: wrapper.child.pid });
+  const s = await launch(fx, ['stop', '--session', ARCHITECT_SESSION]);
+  assert.equal(s.code, 0, s.out + s.err);
+  assert.equal(s.out, 'not running\n');
+  const st = await launch(fx, ['status']);
+  assert.equal(st.out, 'not running\n');
+  const r = await start(t, fx, ['start']);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, STARTED);
+  assert.notEqual(readRun(fx.dir).session, session);
+  await waitFor(() => ready(fx, 0), 'the stub runs');
+  await sleep(300);
+  for (const p of [wrapper.child, group.child]) {
+    assert.equal(p.exitCode, null, 'no signal');
+    assert.equal(p.signalCode, null, 'no signal');
+  }
+  assert.equal(fs.existsSync(out), false, 'the other wrapper got no SIGTERM');
+});
+
+test('a run.json that names a process that is not the wrapper is no live run, and the process gets no signal', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture();
+  const { child } = await ownProcess(t, ['sleep', '30']);
+  writeRunJson(fx, {
+    run: OLD_RUN, session: crypto.randomUUID(), project: fs.realpathSync(fx.dir), pluginRoot: REPO_ROOT, work: WORK,
+    wrapperPid: child.pid, wrapperStart: procStart(child.pid), claudePid: null, claudeStart: null, startedAt: nowIso(),
+  });
+  const st = await launch(fx, ['status']);
+  assert.equal(st.code, 0, st.out + st.err);
+  assert.equal(st.out, 'not running\n');
+  const s = await launch(fx, ['stop']);
+  assert.equal(s.code, 0, s.out + s.err);
+  assert.equal(s.out, 'not running\n');
+  await sleep(300);
+  assert.equal(child.exitCode, null, 'no signal');
+  assert.equal(child.signalCode, null, 'no signal');
+});
+
+test('start goes on only while start.lock holds the text of this start', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture();
+  const out = path.join(fx.stubDir, 'orphan-term.log');
+  // An orphan run group that ignores SIGTERM: the start waits for it, and another start takes the lock meanwhile.
+  const orphan = await ownProcess(t, [process.execPath, FAKE, 'ignore', out, 'orphan', 'group']);
+  oldRun(fx, { claudePid: orphan.child.pid, claudeStart: procStart(orphan.child.pid) });
+  const running = start(t, fx, ['start']);
+  await waitFor(() => fs.existsSync(out), 'the orphan gets SIGTERM', 10000);
+  const other = JSON.stringify({ pid: process.pid, start: procStart(process.pid) });
+  fs.writeFileSync(path.join(supDir(fx), 'start.lock'), other);
+  const r = await running;
+  assert.equal(r.code, 3, r.out + r.err);
+  assert.equal(r.out, 'refused: another start runs\n');
+  assert.equal((await orphan.gone).signal, 'SIGKILL');
+  assert.equal(readRun(fx.dir).run, OLD_RUN, 'no new run.json');
+  assert.equal(launcherStarts(fx).length, 1, 'only the start record of the old run');
+  assert.equal(fs.readFileSync(path.join(supDir(fx), 'start.lock'), 'utf8'), other, 'the lock of the other start stays');
+  await sleep(500);
+  assert.equal(calls(fx).length, 0);
+});
+
+test('a stop during a held start.lock waits for the lock and then stops the run', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture();
+  const r = await start(t, fx, ['start']);
+  const m = r.out.match(STARTED);
+  assert.ok(m, r.out + r.err);
+  await waitFor(() => ready(fx, 0), 'the stub runs');
+  // The test holds start.lock, as a start that has not written its run yet.
+  const lock = path.join(supDir(fx), 'start.lock');
+  fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, start: procStart(process.pid) }));
+  const stopping = launch(fx, ['stop', '--session', ARCHITECT_SESSION]);
+  await sleep(1000);
+  assert.equal(ofType(fx, 'stop').length, 0, 'no stop record while the lock is held');
+  // The lock is a file of this test project (a mkdtemp folder).
+  fs.unlinkSync(lock);
+  const released = Date.now();
+  const s = await stopping;
+  assert.equal(s.code, 0, s.out + s.err);
+  assert.equal(s.out, `stopped ${m[1]}\n`);
+  const own = ofType(fx, 'stop').filter((x) => x.by === 'launcher');
+  assert.equal(own.length, 1);
+  assert.ok(Date.parse(own[0].t) >= released - 200, 'the stop goes on after the lock ends');
+  assert.equal(liveRun(fx.dir), null);
+});
+
+test('a stop marker older than a new start does not stop the new run', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture();
+  fs.mkdirSync(supDir(fx), { recursive: true });
+  fs.writeFileSync(path.join(supDir(fx), 'stop'), JSON.stringify({ t: new Date(Date.now() - 60000).toISOString(), by: 'architect' }));
+  const r = await start(t, fx, ['start']);
+  const m = r.out.match(STARTED);
+  assert.ok(m, r.out + r.err);
+  await waitFor(() => ready(fx, 0), 'the stub runs');
+  await sleep(2500);
+  assert.equal(liveRun(fx.dir)?.run, m[1], 'the new run lives');
+  assert.equal(ofType(fx, 'stop').length, 0);
+  assert.equal(ofType(fx, 'end').length, 0);
+  assert.equal(fs.existsSync(path.join(fx.stubDir, 'term-0')), false);
 });
 
 test('a stop right after start leaves a stop record when the wrapper has no SIGTERM handler yet', { timeout: TIMEOUT }, async (t) => {
