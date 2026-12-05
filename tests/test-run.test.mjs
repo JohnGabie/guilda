@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const wrapper = path.join(root, 'scripts', 'test-run.mjs');
 
-function run(body) {
+function run(body, extraEnv = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda-test-run-fixture-'));
   const out = path.join(dir, 'tmpdir.txt');
   const file = path.join(dir, 'fx.test.mjs');
@@ -19,6 +19,7 @@ function run(body) {
   delete env.NODE_TEST_CONTEXT;
   // Start with TMPDIR, TMP and TEMP set elsewhere, so the wrapper must override each.
   env.TMPDIR = env.TMP = env.TEMP = os.tmpdir();
+  Object.assign(env, extraEnv);
   const r = spawnSync(process.execPath, [wrapper, file], { encoding: 'utf8', cwd: root, env });
   const m = /guilda test temp folder: (.+)\n/.exec(r.stderr);
   return { r, out, parent: m && m[1] };
@@ -46,6 +47,14 @@ test('S51-2 parent survives and wrapper has no delete call', () => {
 test('S51-3 package.json test script', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts.test, 'node scripts/test-run.mjs');
+});
+
+test('the child run has no GUILDA_ROLE, also when the wrapper gets the supervisor role', () => {
+  const role = `import {test} from 'node:test'; import fs from 'node:fs';
+test('x', () => { fs.writeFileSync(__OUT__, String(process.env.GUILDA_ROLE)); });`;
+  const { r, out } = run(role, { GUILDA_ROLE: 'supervisor' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(out, 'utf8'), 'undefined');
 });
 
 test('S51-4 exit code follows the child', () => {

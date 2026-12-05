@@ -12,10 +12,9 @@ const args = process.argv.slice(2);
 const patterns = args.length ? args : ['tests/**/*.test.mjs'];
 
 const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda-test-run-'));
-const res = spawnSync(process.execPath, ['--test', ...patterns], {
-  stdio: 'inherit',
-  cwd: root,
-  env: { ...process.env, TMPDIR: parent, TMP: parent, TEMP: parent },
-});
+// No test sees the role of a supervisor run (GUILDA_ROLE): a run inside the supervisor gives the plain results.
+const env = { ...process.env, TMPDIR: parent, TMP: parent, TEMP: parent };
+delete env.GUILDA_ROLE;
+const res = spawnSync(process.execPath, ['--test', ...patterns], { stdio: 'inherit', cwd: root, env });
 process.stderr.write(`guilda test temp folder: ${parent}\n`);
 process.exit(res.status === null ? 1 : res.status);

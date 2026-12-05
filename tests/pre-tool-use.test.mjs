@@ -1541,7 +1541,7 @@ test('F3 role supervisor: aliases, config-env and each git subcommand off the ro
     'git fetch . work/w1:main',
     'git rebase main',
     'git cherry-pick abc',
-    'git reset --hard main',
+    'git pull origin work/w1',
     'git stash',
     'git stash pop',
     'git branch -f main HEAD',
@@ -1560,9 +1560,20 @@ test('F3 role supervisor: aliases, config-env and each git subcommand off the ro
     'git ls-files', 'git cat-file -t HEAD', 'git stash list', 'git restore a.txt', 'git config user.name',
     'git branch task/T1', 'git branch task/T2 main', 'git switch task/T1', 'git checkout -b task/T3',
     'git worktree add -b task/T4 ../wt4 work/w1', 'git tag', 'git --no-pager log -1',
+    'git rm a.txt', 'git mv a.txt b.txt', 'git grep -n x', 'git reset --soft HEAD', 'git rev-list --count HEAD', 'git merge-base HEAD main',
   ]) {
     roleAllow(dir, c);
   }
+});
+
+test('role supervisor: git commit is refused on main, master or an unknown branch, and passes on work/w1', () => {
+  const dir = branchProject('main');
+  const wt = worktree(dir, 'work/w1');
+  for (const c of ['git commit -m x', 'cd "$D" && git commit -m x', `git -C '${dir}' commit -m x`, 'git -C "$D" commit -m x']) {
+    assert.equal(roleDeny(dir, c, c.startsWith('git commit') ? dir : wt), NEUTRAL_TEXT, c);
+  }
+  roleAllow(dir, 'git commit -m x', wt);
+  roleAllow(dir, `git -C '${wt}' commit -m x`, dir);
 });
 
 test('F4: an open program word or script word that can be claude, the launcher or the agent is refused', () => {

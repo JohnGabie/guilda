@@ -33,7 +33,10 @@ const GLOB_CHARS = /[*?[{]/;
 // The `git tag` forms that only read: a list, a verify, or no argument.
 const TAG_READS = new Set(['-l', '--list', '-v', '--verify']);
 // R40 for the role (F3): the git subcommands that the supervisor run and its agents can run. Each other one is refused.
-const ROLE_GIT = new Set(['branch', 'switch', 'checkout', 'rev-parse', 'worktree', 'merge', 'status', 'log', 'diff', 'show', 'add', 'commit', 'config', 'restore', 'stash', 'ls-files', 'cat-file', 'tag']);
+const ROLE_GIT = new Set(['branch', 'switch', 'checkout', 'rev-parse', 'worktree', 'merge', 'status', 'log', 'diff', 'show', 'add', 'commit', 'config', 'restore', 'stash', 'ls-files', 'cat-file', 'tag',
+  'rm', 'mv', 'grep', 'reset', 'rev-list', 'merge-base']);
+// The subcommands that write to the branch of the folder: refused on main, master or an unknown branch.
+const BRANCH_WRITERS = new Set(['merge', 'commit']);
 const STASH_READS = new Set(['list', 'show']);
 // Git global options that change nothing of the repository or the config.
 const GIT_PLAIN_OPTIONS = new Set(['--no-pager', '-P', '-p', '--paginate', '--no-optional-locks', '--literal-pathspecs', '--glob-pathspecs', '--noglob-pathspecs', '--icase-pathspecs', '--no-replace-objects']);
@@ -321,10 +324,10 @@ function gitCall(rest, at, state) {
     if (sub !== 'worktree') state.moved = true;
     return null;
   }
-  if (sub === 'merge') {
-    if (placed || state.moved || gitCwd === null) return 'git merge';
+  if (BRANCH_WRITERS.has(sub)) {
+    if (placed || state.moved || gitCwd === null) return `git ${sub}`;
     const branch = currentBranch(gitCwd);
-    return branch === null || MAIN_NAME.test(branch) ? 'git merge' : null;
+    return branch === null || MAIN_NAME.test(branch) ? `git ${sub}` : null;
   }
   return null;
 }
