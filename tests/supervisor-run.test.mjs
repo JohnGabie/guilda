@@ -8,7 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
 import { runWriter, readClaim, readJournal } from '../scripts/lib/queue.mjs';
 import { readMailbox } from '../scripts/lib/bus.mjs';
-import { readRecords, appendRecord, procStart, procGroup, alive, endGroup } from '../scripts/lib/supervisor-state.mjs';
+import { readRecords, appendRecord, procStart, procGroup, alive, endGroup, liveRun } from '../scripts/lib/supervisor-state.mjs';
 
 const WRAPPER = path.join(REPO_ROOT, 'scripts', 'supervisor-run.mjs');
 const STUB = path.join(REPO_ROOT, 'tests', 'fixtures', 'supervisor-run', 'claude-stub.mjs');
@@ -366,6 +366,37 @@ test('S51-23', { timeout: TIMEOUT }, async (t) => {
   assert.ok(used.every((l) => l === 'budget --json'), used.join('\n'));
 });
 
+test('a limit pause ends the run group', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({
+    tasks: { T1: 'done' },
+    plan: [
+      { sleepChild: true, events: [{ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: { $inSec: 4 } } }], end: 1 },
+      { end: 'exit0' },
+    ],
+  });
+  const w = startWrapper(t, fx);
+  await waitFor(() => ofType(fx, 'pause').length === 1, 'the pause record');
+  const pid = Number(fs.readFileSync(path.join(fx.stubDir, 'sleep-0.pid'), 'utf8'));
+  await waitFor(() => !alive(pid, null), 'the sleep child ends', 2000);
+  assert.equal(calls(fx).length, 1, 'the sleep child ends before run 2 starts');
+  const r = await w.exited;
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(calls(fx).length, 2);
+});
+
+test('a --resume run with no conversation: the next run uses --session-id with the same id, one time', { timeout: TIMEOUT }, async (t) => {
+  const noConversation = { stderr: 'No conversation found with session ID: {session}', end: 1 };
+  const fx = fixture({ tasks: { T1: 'done' }, plan: [noConversation, noConversation, { end: 'exit0' }] });
+  appendRecord(fx.dir, { run: 'r-20261205T090000Z-000001', type: 'start', by: 'wrapper', session: fx.session, pid: 1234 });
+  const r = await startWrapper(t, fx).exited;
+  assert.equal(r.code, 0, r.out + r.err);
+  const c = calls(fx);
+  assert.equal(c.length, 3);
+  const mode = (call) => (call.argv.includes('--resume') ? '--resume' : '--session-id');
+  assert.deepEqual(c.map(mode), ['--resume', '--session-id', '--resume']);
+  for (const call of c) assert.equal(call.argv[call.argv.indexOf(mode(call)) + 1], fx.session);
+});
+
 // ---- Other wrapper cases ----
 
 test('a run that exits 0 with a busy task is an early-exit restart, not a wait', { timeout: TIMEOUT }, async (t) => {
@@ -530,6 +561,25 @@ test('endGroup sends nothing to a pid that is now another process', async () => 
     // The test started this group; it ends it.
     await endGroup(child.pid, procStart(child.pid), { termMs: 1000 });
   }
+});
+
+test('liveRun reads run.pid when run.json has no wrapperPid yet', async () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const sup = path.join(dir, '.guilda', 'supervisor');
+  fs.mkdirSync(sup, { recursive: true });
+  fs.writeFileSync(path.join(sup, 'run.json'), JSON.stringify({ run: RUN_ID, session: 's1', wrapperPid: null, wrapperStart: null }));
+  assert.equal(liveRun(dir), null, 'no pid file: not live');
+  // A process that the test starts stands for the wrapper.
+  const child = spawn('sleep', ['5'], { stdio: 'ignore' });
+  const gone = new Promise((r) => child.on('exit', r));
+  try {
+    fs.writeFileSync(path.join(sup, 'run.pid'), `${child.pid}\n`);
+    assert.deepEqual(liveRun(dir), { run: RUN_ID, session: 's1', wrapperPid: child.pid });
+  } finally {
+    child.kill('SIGTERM');
+    await gone;
+  }
+  assert.equal(liveRun(dir), null, 'a dead pid in run.pid: not live');
 });
 
 test('alive is false for a pid with another start time', () => {

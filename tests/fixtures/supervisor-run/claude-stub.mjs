@@ -5,6 +5,7 @@
 //   cmds: [[script, ...args]]  run `node <plugin dir>/scripts/<script>.mjs <cwd> <args>`; each result goes to cmds.jsonl
 //   transcript: <bytes>        write a transcript file and a stream-json `system` event with its path
 //   events: [<object>]         write each object as one stream-json line
+//   stderr: <text>             write the text and a newline to stderr
 //   sleepChild: true           start `sleep 30` in the own process group; its pid goes to sleep-<n>.pid
 //   waitMs: <ms>               wait
 //   end: 'exit0' | 'kill' (SIGKILL of itself) | 'term' (wait for SIGTERM) | <exit code>
@@ -71,6 +72,7 @@ if (Number.isInteger(entry.transcript)) {
   process.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init', session_id: session, transcript_path: file })}\n`);
 }
 for (const e of events) process.stdout.write(`${JSON.stringify(e)}\n`);
+if (typeof entry.stderr === 'string') process.stderr.write(`${resolve(entry.stderr)}\n`);
 if (entry.sleepChild) {
   const child = spawn('sleep', ['30'], { stdio: 'ignore' });
   child.unref();

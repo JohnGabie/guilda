@@ -194,9 +194,29 @@ export function alive(pid, start) {
 /** The live run of a project: { run, session, wrapperPid } when the wrapper of run.json lives, else null. */
 export function liveRun(projectDir) {
   const r = readRun(projectDir);
-  if (!r || typeof r.run !== 'string' || !Number.isInteger(r.wrapperPid)) return null;
-  if (!alive(r.wrapperPid, r.wrapperStart ?? null)) return null;
-  return { run: r.run, session: typeof r.session === 'string' ? r.session : null, wrapperPid: r.wrapperPid };
+  if (!r || typeof r.run !== 'string') return null;
+  let pid = r.wrapperPid;
+  let start = r.wrapperStart ?? null;
+  if (!Number.isInteger(pid)) {
+    // The wrapper has not written its pid to run.json yet: the pid file of the launcher names it.
+    pid = readPidFile(statePaths(projectDir).pid);
+    start = null;
+  }
+  if (pid === null || !alive(pid, start)) return null;
+  return { run: r.run, session: typeof r.session === 'string' ? r.session : null, wrapperPid: pid };
+}
+
+/** The whole number of a plain pid file, or null. */
+function readPidFile(file) {
+  try {
+    if (!fs.lstatSync(file).isFile()) return null;
+    const text = fs.readFileSync(file, 'utf8').trim();
+    if (!/^[0-9]{1,10}$/.test(text)) return null;
+    const pid = Number(text);
+    return pid > 0 ? pid : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The reason why endGroup must not signal `pgid`, or null. It sends nothing. */

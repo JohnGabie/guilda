@@ -62,6 +62,10 @@ const MAX_KEPT_LINES = 1000;
 /** A stdout line longer than this is skipped. */
 const MAX_LINE_CHARS = 16 * 1024 * 1024;
 const MS_PER_SECOND = 1000;
+/** The text of `claude --resume <id>` when the session has no conversation. */
+const NO_CONVERSATION = 'No conversation found with session ID';
+/** The end of stderr that the wrapper keeps to find that text across two chunks. */
+const ERR_TAIL_CHARS = 512;
 /** The git subcommands of the allowed tool list (L51-2), with no `switch` (A6) and no `config`. */
 const GIT_SUBCOMMANDS = Object.freeze(['branch', 'rev-parse', 'worktree add', 'merge', 'status', 'log', 'add', 'commit', 'diff', 'show', '-C']);
 const QUEUE_SCRIPTS = Object.freeze(['queue', 'tick', 'watch', 'bus']);
@@ -198,7 +202,17 @@ class Wrapper {
     ].join('\n');
   }
 
-  argv(cause) {
+  /** True when the next run resumes the session: a wrapper start record exists, and no one-time new session is due. */
+  resumeNext() {
+    if (this.newSessionNext) {
+      this.newSessionNext = false;
+      this.newSessionUsed = true;
+      return false;
+    }
+    return !this.firstOfSession();
+  }
+
+  argv(cause, resume) {
     return [
       '-p',
       this.prompt(cause),
@@ -213,7 +227,7 @@ class Wrapper {
       '--output-format',
       'stream-json',
       '--verbose',
-      this.firstOfSession() ? '--session-id' : '--resume',
+      resume ? '--resume' : '--session-id',
       this.session,
       '--plugin-dir',
       PLUGIN_ROOT,
@@ -223,10 +237,23 @@ class Wrapper {
   /** One `claude` run in its own process group. Result: { code, signal, pid, start, lines }. */
   async runOnce(cause) {
     const env = { ...process.env, [ROLE_ENV]: ROLE, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0' };
-    const argv = this.argv(cause);
+    const resumed = this.resumeNext();
+    const argv = this.argv(cause, resumed);
     this.record({ type: 'start', session: this.session });
     // The project folder is the working folder of the run. The wrapper runs no git command that changes it (A6).
-    const child = spawn('claude', argv, { cwd: this.root, detached: true, stdio: ['ignore', 'pipe', 'inherit'], env });
+    const child = spawn('claude', argv, { cwd: this.root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env });
+    // stderr goes on to the wrapper stderr; the wrapper only looks for the text of a missing conversation in it.
+    let noConversation = false;
+    let errTail = '';
+    if (child.stderr) {
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', (d) => {
+        process.stderr.write(d);
+        errTail = `${errTail}${d}`.slice(-ERR_TAIL_CHARS);
+        if (errTail.includes(NO_CONVERSATION)) noConversation = true;
+      });
+    }
+    const errClosed = new Promise((resolve) => (child.stderr ? child.stderr.on('close', resolve) : resolve()));
     this.child = child;
     const start = Number.isInteger(child.pid) ? procStart(child.pid) : null;
     if (Number.isInteger(child.pid)) this.updateRun({ claudePid: child.pid, claudeStart: start });
@@ -252,6 +279,7 @@ class Wrapper {
         buf += d;
         let i;
         while ((i = buf.indexOf('\n')) >= 0) {
+          if (!skipping && buf.slice(0, i).includes(NO_CONVERSATION)) noConversation = true;
           if (!skipping) keep(buf.slice(0, i));
           skipping = false;
           buf = buf.slice(i + 1);
@@ -286,9 +314,9 @@ class Wrapper {
       }
     }
     if (result.error) warn(`claude did not start: ${result.error.message}`);
-    await Promise.race([closed, sleep(CLOSE_WAIT_MS)]);
+    await Promise.race([Promise.all([closed, errClosed]), sleep(CLOSE_WAIT_MS)]);
     this.child = null;
-    return { ...result, pid: child.pid ?? null, start, lines };
+    return { ...result, pid: child.pid ?? null, start, lines, resumed, noConversation };
   }
 
   /** The size of the transcript file whose path a stream-json `system` event gives, or null. */
@@ -409,19 +437,23 @@ class Wrapper {
       const run = await this.runOnce(cause);
       const bytes = this.transcriptBytes(run.lines);
       this.record({ type: 'exit', pid: run.pid, code: run.code ?? null, signal: run.signal ?? null, ...(bytes === null ? {} : { transcriptBytes: bytes }) });
+      // A member of the run group that lives on is part of the run: end the group before any other case, so no
+      // process of the run lives through a pause, a wait or the next run.
+      if (Number.isInteger(run.pid)) await endGroup(run.pid, run.start, { termMs: END_TERM_MS });
       // 1. The stop marker, or SIGTERM.
       if (this.stopWanted()) return this.stop(run);
       // 2. A usage limit.
       const limit = readLimit(run.lines, { now: Date.now(), budget: () => readUsage(projectState(this.root).config ?? {}) });
       if (limit.limit) {
         this.record({ type: 'pause', why: 'limit', until: limit.until });
-        if ((await this.waitUntil(Date.parse(limit.until), { touch: true })) === 'stop') return this.stop(null);
+        if ((await this.waitUntil(Date.parse(limit.until), { touch: true })) === 'stop') return this.stop(run);
         cause = 'limit-reset';
         continue;
       }
       // 3. A death: an exit by a signal, or an exit code that is not 0.
       if (run.signal || run.code !== 0) {
-        if (Number.isInteger(run.pid)) await endGroup(run.pid, run.start, { termMs: END_TERM_MS });
+        // A --resume run that finds no conversation: the next run makes the session with --session-id, one time.
+        if (run.resumed && run.noConversation && !this.newSessionUsed) this.newSessionNext = true;
         this.recordLost();
         const next = await this.restart('died');
         if (next === 'end') return 0;
@@ -429,8 +461,6 @@ class Wrapper {
         cause = 'restart';
         continue;
       }
-      // A member of the run group that lives on is part of the run: no second run starts while it lives.
-      if (Number.isInteger(run.pid)) await endGroup(run.pid, run.start, { termMs: END_TERM_MS });
       const decided = await this.afterExit();
       if (typeof decided === 'number') return decided;
       cause = decided;
