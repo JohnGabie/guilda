@@ -918,12 +918,14 @@ async function main(input) {
     let asQueueCall = false;
     try {
       const command = toolInput.command;
+      const role = supervisorRole();
       if (startsSupervisor(command)) action = R36.start;
-      else if (hasAgentId(input) || supervisorRole()) {
-        // An agent and the supervisor run start no claude, set or reset no role env, and call no launcher start or stop.
-        if (startsClaude(command)) action = R36.claude;
-        else if (setsRole(command) || resetsEnv(command)) action = R36.role;
-        else if (launcherCall(command).some((c) => c.sub !== LAUNCHER_READ)) {
+      // The supervisor run starts no claude except `claude plugin eval`, and sets or resets no role env.
+      else if (role && startsClaude(command)) action = R36.claude;
+      else if (role && (setsRole(command) || resetsEnv(command))) action = R36.role;
+      else if (hasAgentId(input) || role) {
+        // An agent and the supervisor run call no launcher start or stop.
+        if (launcherCall(command).some((c) => c.sub !== LAUNCHER_READ)) {
           action = R36.launcher;
           // The refusal is made here, in each folder. An open word that R32 also reads as a queue script call of an
           // agent gets the R32 text of an agent: the two laws refuse the same call.

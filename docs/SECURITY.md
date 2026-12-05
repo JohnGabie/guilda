@@ -1,6 +1,6 @@
 # Security notes
 
-These notes state three limits of guilda 0.5.1. Neither limit is a secret boundary. Read them before you trust a check.
+These notes state three limits of guilda 0.5.1. No limit is a secret boundary. Read them before you trust a check.
 
 ## Bus pending
 
@@ -45,3 +45,5 @@ Safe form:
 R36 and R40 read each shell command of the supervisor run as text. So they do not see an interpreter form (`node -e`, `python3 -c`), or a script file that the Write tool made and the run then runs.
 They also do not see a `claude` binary that has another name.
 They do not see an env reset by `systemd-run`, `sudo` or `pkexec`, which can drop `GUILDA_ROLE` for the child.
+They do not see a Write or an Edit on `.git/config` or `.git/hooks`. The deny list of the supervisor run refuses a Write or an Edit into `.git`.
+They do not see a git helper binary, for example `git-push` under the git exec path.

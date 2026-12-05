@@ -171,7 +171,7 @@ Check: gate — The Reviewer runs `verify` on the record that each new `@decided
 ### R36 — Only the launcher starts the supervisor
 Rule:  Start the supervisor only through the launcher script, and let no hook start it or ask for it.
 Why:   No hook checks the plan, but the launcher checks it and records each start and stop (D15 G5, changed by the user on 2026-12-04).
-Check: law — PreToolUse refuses a Bash command that runs `claude` with the agent `guilda:supervisor`. It also refuses a launcher `start` or `stop` from an agent or from the supervisor run. From them, it also refuses each `claude` start and each change of `GUILDA_ROLE`. The gate part: the hooks test fails when a hook command starts a Claude Code session, a `/loop` or the launcher. It also fails when a hook prints an offer to start the supervisor.
+Check: law — PreToolUse refuses a Bash command that runs `claude` with the agent `guilda:supervisor`. It also refuses a launcher `start` or `stop` from an agent or from the supervisor run. From the supervisor run, it also refuses each change of `GUILDA_ROLE` and each `claude` start except `claude plugin eval`. The gate part: the hooks test fails when a hook command starts a Claude Code session, a `/loop` or the launcher. It also fails when a hook prints an offer to start the supervisor.
 
 ### R37 — Red team limits are laws
 Rule:  Run red team work only on this project's code, in a local test environment, after the user approves the task.

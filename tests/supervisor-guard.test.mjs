@@ -87,7 +87,8 @@ test('F5: startsClaude and setsRole', () => {
   for (const c of ['claude', 'claude -p hi', 'nohup claude &', 'timeout 9 claude', 'xargs claude', '$C hi', 'cl?ude', 'env -S "claude -p x"']) {
     assert.equal(startsClaude(c), true, c);
   }
-  for (const c of ['grep -rn claude docs', 'git commit -m claude', 'ls .claude', 'node a.mjs']) assert.equal(startsClaude(c), false, c);
+  for (const c of ['grep -rn claude docs', 'git commit -m claude', 'ls .claude', 'node a.mjs', 'claude plugin eval x']) assert.equal(startsClaude(c), false, c);
+  for (const c of ['nohup claude plugin eval x', 'claude plugin install x']) assert.equal(startsClaude(c), true, c);
   for (const c of ['GUILDA_ROLE= x', 'GUILDA_ROLE=supervisor node a', 'export GUILDA_ROLE', 'unset GUILDA_ROLE', 'env -u GUILDA_ROLE x', 'env -uGUILDA_ROLE x', 'env --unset=GUILDA_ROLE x', 'env --unset GUILDA_ROLE x']) {
     assert.equal(setsRole(c), true, c);
   }

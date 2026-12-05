@@ -43,6 +43,12 @@ const CONFIG_READ = new Set(['--get', '--get-all', '--list', '-l', '--get-regexp
 const CONFIG_READ_MODS = /^(?:--show-origin|--show-scope|--global|--local|--system|--worktree|--file(?:=.*)?|-f|--null|-z|--name-only|--includes|--no-includes|--type(?:=.*)?|--bool|--int|--default(?:=.*)?)$/;
 // `git branch` flags that only read; each other flag writes (N2).
 const BRANCH_WRITE = /^(?:--force|--move|--delete|--copy|--set-upstream-to(?:=.*)?|--unset-upstream|--edit-description|--track(?:=.*)?|--no-track|-[A-Za-z]*[fMDmdCcut][A-Za-z]*)$/;
+// M1, M2: a GIT_* assignment, and an assignment whose value is or ends in a program of the role checks.
+const GIT_ASSIGN = /^GIT_\w*=/;
+const PROGRAM_VALUE = /^[A-Za-z_]\w*=(?:.*\/)?(?:git|claude|gh)(?:\.exe)?$/;
+const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir']);
+// The branches of the role (N2 notes): a branch writer, a restore and a file checkout need one of them.
+const ROLE_BRANCH = /^(?:work|task)\//;
 // A command substitution (N3), and the shell syntax that makes more than one command or a subshell (N2).
 const SUBSTITUTION = /\$\(|`/;
 const SHELL_SYNTAX = /[;&|()`<>\n]/;
@@ -230,9 +236,15 @@ export function startsSupervisor(command) {
   });
 }
 
-/** True when a shell command starts `claude` in any form (F5). Refused for an agent and for the supervisor role. */
+/** True when a simple command is exactly `claude plugin eval ...`: the literal program word, then `plugin eval`. */
+const pluginEval = (rest) => rest[0] === CLAUDE && rest[1] === 'plugin' && rest[2] === 'eval';
+
+/**
+ * True when a shell command starts `claude` in any form other than `claude plugin eval ...` (F5, R3). Refused for
+ * the supervisor role only. A child `claude plugin eval` keeps GUILDA_ROLE, because the role cannot reset its env.
+ */
 export function startsClaude(command) {
-  return simpleCommands(command).some((rest) => claudeAt(rest) >= 0);
+  return simpleCommands(command).some((rest) => claudeAt(rest) >= 0 && !pluginEval(rest));
 }
 
 /**
@@ -399,21 +411,62 @@ function gitCall(rest, at, state) {
   if (sub === 'branch' && branchMovesMain(args)) return 'git branch';
   if ((sub === 'checkout' || sub === 'switch' || sub === 'worktree') && resetsMain(args)) return `git ${sub}`;
   if (writesBranch(sub, args)) {
-    // N2: only `git -C <literal path> <subcommand> ...` as the whole command, on a folder off main and master.
+    // N2: only `git -C <literal path> <subcommand> ...` as the whole command, on a folder on a work/* or task/* branch.
     if (placed || state.moved || state.only === null || at !== 0 || i !== 3) return `git ${sub}`;
-    const branch = currentBranch(state.only);
-    return branch === null || MAIN_NAME.test(branch) ? `git ${sub}` : null;
+    return onRoleBranch(state.only) ? null : `git ${sub}`;
+  }
+  const filesOnly = sub === 'restore' || (sub === 'checkout' && args.includes('--'));
+  if (filesOnly) {
+    // A restore and a `checkout -- <path>` change files: only in a folder on a work/* or task/* branch.
+    return !placed && gitCwd !== null && onRoleBranch(gitCwd) ? null : `git ${sub}`;
   }
   if (sub === 'checkout' || sub === 'switch') {
     // A switch, or a checkout with no `--` (a branch, `-` or a detach), moves the checkout of its folder: refused when
-    // that folder is on main, master or an unknown branch (the checkout of the user). `checkout -- <path>` passes.
-    if (sub === 'switch' || !args.includes('--')) {
-      if (placed || gitCwd === null) return `git ${sub}`;
-      const branch = currentBranch(gitCwd);
-      // A detached HEAD (`HEAD`) has no known branch: it counts as unknown.
-      if (branch === null || branch === 'HEAD' || MAIN_NAME.test(branch)) return `git ${sub}`;
-    }
+    // that folder is on main, master or an unknown branch (the checkout of the user), and when the target is main or
+    // master (or an open word) in any folder.
+    if (args.some((a) => !a.startsWith('-') && isMainName(a))) return `git ${sub}`;
+    if (placed || gitCwd === null) return `git ${sub}`;
+    const branch = currentBranch(gitCwd);
+    // A detached HEAD (`HEAD`) has no known branch: it counts as unknown.
+    if (branch === null || branch === 'HEAD' || MAIN_NAME.test(branch)) return `git ${sub}`;
     state.moved = true;
+  }
+  return null;
+}
+
+/** True when the folder is on a branch of the role: `work/<id>` or `task/<id>` (an allow list). */
+function onRoleBranch(dir) {
+  const branch = currentBranch(dir);
+  return branch !== null && ROLE_BRANCH.test(branch);
+}
+
+/** The raw words of each simple command of a shell text (with its prefix), and of each inner text (depth 8). */
+function rawCommands(command, depth = 0, out = []) {
+  if (depth > MAX_DEPTH) return out;
+  for (const words of splitCommands(command)) {
+    out.push(words);
+    const inner = innerText(stripPrefix(words).rest);
+    if (inner !== null) rawCommands(inner, depth + 1, out);
+  }
+  return out;
+}
+
+/**
+ * The shell action that the role must not run (M1, M2, M3), or null: a GIT_* assignment, an `export` or `env` word,
+ * an open word after a wrapper or after `find -exec`, an assignment whose value is or ends in git, claude or gh, and
+ * a `gh` word. A command that only names a word (echo, grep, git) is not read for `export`, `env` and `gh`.
+ */
+function roleShellAction(command) {
+  for (const words of rawCommands(command)) {
+    if (words.some((w) => GIT_ASSIGN.test(w))) return 'git env';
+    if (words.some((w) => PROGRAM_VALUE.test(w))) return 'program assignment';
+    const { rest } = stripPrefix(words);
+    if (rest.length === 0) continue;
+    const naming = NAMING_ONLY.has(base(rest[0]));
+    if (!naming && rest.some((w) => base(w) === 'export' || base(w) === 'env')) return 'env';
+    if (!naming && rest.some((w) => base(w) === 'gh')) return 'gh';
+    const from = rest.findIndex((w) => WRAPPERS.has(base(w)) || FIND_EXEC.has(w));
+    if (from >= 0 && rest.slice(from + 1).some((w) => OPEN_CHARS.test(w))) return 'open word after a wrapper';
   }
   return null;
 }
@@ -426,5 +479,7 @@ function gitCall(rest, at, state) {
 export function roleAction(command, cwd) {
   // N3: an open program word (a variable, a glob, a brace or a command substitution) can run any program.
   if (openProgram(command)) return 'open program word';
+  const shell = roleShellAction(command);
+  if (shell) return shell;
   return roleGitAction(command, cwd) ?? needsUserAction(command, cwd);
 }

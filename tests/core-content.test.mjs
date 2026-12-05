@@ -83,7 +83,7 @@ test('R36 has the level law, and its Rule: line is the text of 0.5.1 F5', () => 
   assert.match(r36.text, /^### R36 — Only the launcher starts the supervisor\n/);
   assert.match(r36.text, /\nRule: +Start the supervisor only through the launcher script, and let no hook start it or ask for it\.\n/);
   assert.match(r36.text, /\nWhy: +No hook checks the plan, but the launcher checks it and records each start and stop \(D15 G5, changed by the user on 2026-12-04\)\.\n/);
-  assert.match(r36.text, /\nCheck: law — PreToolUse refuses a Bash command that runs `claude` with the agent `guilda:supervisor`\. It also refuses a launcher `start` or `stop` from an agent or from the supervisor run\. From them, it also refuses each `claude` start and each change of `GUILDA_ROLE`\. The gate part: the hooks test fails when a hook command starts a Claude Code session, a `\/loop` or the launcher\. It also fails when a hook prints an offer to start the supervisor\.$/);
+  assert.match(r36.text, /\nCheck: law — PreToolUse refuses a Bash command that runs `claude` with the agent `guilda:supervisor`\. It also refuses a launcher `start` or `stop` from an agent or from the supervisor run\. From the supervisor run, it also refuses each change of `GUILDA_ROLE` and each `claude` start except `claude plugin eval`\. The gate part: the hooks test fails when a hook command starts a Claude Code session, a `\/loop` or the launcher\. It also fails when a hook prints an offer to start the supervisor\.$/);
 });
 
 test('R40 Check line names the supervisor role and the tag', () => {
