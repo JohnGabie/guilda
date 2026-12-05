@@ -408,7 +408,10 @@ function nodeCall(words, cwd) {
   // Both sides after realpath: a plugin root under a symlink passes; a path that does not exist stays refused.
   const script = realWord(words[1], cwd);
   if (script === null || path.dirname(script) !== realOrNull(PLUGIN_SCRIPTS) || !script.endsWith('.mjs')) return 'node';
-  if (!ROLE_SCRIPTS.includes(path.basename(script, '.mjs'))) return 'node';
+  const name = path.basename(script, '.mjs');
+  // The launcher is not on ROLE_SCRIPTS: the role may run only `supervisor-launch.mjs <project> status` (start and stop stay refused, R36).
+  if (name === 'supervisor-launch') return words.length === 4 && words[3] === 'status' ? null : 'node';
+  if (!ROLE_SCRIPTS.includes(name)) return 'node';
   return null;
 }
 

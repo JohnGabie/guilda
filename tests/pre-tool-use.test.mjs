@@ -1423,6 +1423,13 @@ test('launcher status from the supervisor role passes', { skip: !fs.existsSync(L
   assertAllow(roleHook(dir, mainBash(dir, `node ${LAUNCHER_FILE} . status`), 'supervisor'));
 });
 
+test('role supervisor: the real launcher path with start, stop or extra words is refused', { skip: !fs.existsSync(LAUNCHER_FILE) && 'no launcher on this branch' }, () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const tail of ['start', 'stop', 'status extra', 'status;start']) {
+    assert.equal(assertDeny(roleHook(dir, mainBash(dir, `node ${LAUNCHER_FILE} . ${tail}`), 'supervisor')).length > 0, true, tail);
+  }
+});
+
 test('role supervisor: a launcher start or stop is refused', () => {
   const dir = tempProject({ config: MINIMAL_CONFIG });
   for (const sub of ['start', 'stop']) {
