@@ -75,9 +75,11 @@ test('supervisor.md has the Bash timeout 7200000 and run_in_background for the b
   assert.doesNotMatch(SUPERVISOR, /\b1200000\b/);
 });
 
-test('supervisor.md: the read-bus step releases a task on the text release <task> from architect', () => {
+test('supervisor.md: the read-bus step releases a task on the text release <task> from architect or main', () => {
   const b = bullet('read-bus');
-  assert.match(b, /message from `architect` has the text `release <task>` alone/);
+  assert.match(b, /message from `architect` or `main` has the text `release <task>` alone/);
+  assert.match(b, /message from `architect` or `main` has the text `hold-all` or `release-all` alone/);
+  assert.match(b, /only the main session can send it/);
   assert.ok(b.includes('`S/queue.mjs <dir> release <task> --session <session id>`'), b);
   assert.match(b, /, then reply\. Then run `S\/queue\.mjs <dir> sync/);
   assert.match(b, /`S\/queue\.mjs <dir> sync --session <session id>` before the next `tick --json`/);
@@ -164,7 +166,8 @@ test('skill: the wait is a background Bash with the timeout 7200000 and a comman
 });
 
 test('skill: the answer of the user goes as a reply release <task>', () => {
-  assert.match(queueSection(), /bus\.mjs <project> send --from architect --to supervisor --type reply --text "release <task>"/);
+  assert.match(queueSection(), /bus\.mjs <project> send --from main --to supervisor --type reply --text "release <task>"/);
+  assert.doesNotMatch(queueSection(), /--from architect --to supervisor/);
 });
 
 test('skill: the stop and the no-hook line', () => {

@@ -258,7 +258,7 @@ The supervisor. Only the launcher starts the supervisor. No hook starts the supe
    Pass one `--delivered <id>` for each message id of your last `bus.mjs pending` read of `architect` and `main`. Before the first read, pass none.
    When it ends, read `bus.mjs pending` of `architect` and `main`. Deliver each message and act on it.
    Run `node <plugin root>/scripts/supervisor-launch.mjs <project> status`. Start the wait again while `status` prints `running`.
-4. Send the answer of the user to the supervisor with `node <plugin root>/scripts/bus.mjs <project> send --from architect --to supervisor --type reply --text "release <task>"`.
+4. Send the answer of the user to the supervisor with `node <plugin root>/scripts/bus.mjs <project> send --from main --to supervisor --type reply --text "release <task>"`. The main session sends as `main`, the address that the hook gives an interactive session. `--from architect` is refused (R34).
 5. To stop the supervisor, run `node <plugin root>/scripts/supervisor-launch.mjs <project> stop --session <id>`.
 
 Before each dispatch, run `trace.mjs <project> check` and `queue.mjs sync` (D14, D27).

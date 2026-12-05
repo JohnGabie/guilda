@@ -93,7 +93,8 @@ A council is a live chat of the leads about one serious problem. A Judge runs it
 While you are away, the Architect holds each action that needs you (R40). Only the Architect reads the away state (R39).
 A resume of stopped work runs only in its own project (R41).
 
-Limits. The R38 hook refuses each `cswap` command except `cswap budget`. It does not see interpreter forms.
+Limits. Answer a supervisor question from an interactive session; a print-mode session has no bus address.
+The R38 hook refuses each `cswap` command except `cswap budget`. It does not see interpreter forms.
 It does not see a script file made with Write, or a renamed binary.
 It does not see a program that runs the text it gets, or a glob with dotglob.
 For R37, a script that the Security Executor writes and runs is seen only by the sandbox.

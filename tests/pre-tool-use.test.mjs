@@ -1109,6 +1109,16 @@ test('the claim session sends --from supervisor', () => {
   assertAllow(hookEnv(dir, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: sendCmd('supervisor') }, cwd: dir, session_id: 's1' }));
 });
 
+test('an interactive main session sends --from main to the supervisor and not --from architect', () => {
+  const dir = busProject();
+  writeClaim(dir, 's1');
+  const cmd = (from) => `node "${BUS_SCRIPT}" . send --from ${from} --to supervisor --type reply --text "release P1T1"`;
+  const call = (from, opts) => hookEnv(dir, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: cmd(from) }, cwd: dir, session_id: 's9' }, opts);
+  assertAllow(call('main', { entry: 'cli' }));
+  assert.equal(assertDeny(call('architect', { entry: 'cli' })), 'R34: --from is not your address');
+  assertAllow(call('architect', { entry: 'cli', address: 'architect' }));
+});
+
 test('the claim session cannot send --from main', () => {
   const dir = busProject();
   writeClaim(dir, 's1');
