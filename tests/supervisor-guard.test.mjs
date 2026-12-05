@@ -207,10 +207,10 @@ test('P4 roleAction: node runs only --test or a script of this plugin, with no c
   }
 });
 
-test('P4 roleAction: node runs only the seven named scripts of this plugin', () => {
+test('P4 roleAction: node runs only the eight named scripts of this plugin', () => {
   const dir = repo('work/w1');
   const S = path.join(REPO_ROOT, 'scripts');
-  for (const name of ['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check']) {
+  for (const name of ['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check', 'check-turn-budget']) {
     assert.equal(roleAction(`node ${S}/${name}.mjs ${dir} x`, dir), null, name);
   }
   for (const c of [`node ${S}/supervisor-run.mjs ${dir} r-x`, `node ${S}/config-write.mjs ${dir}`, `node ${S}/supervisor-launch.mjs ${dir} status`,

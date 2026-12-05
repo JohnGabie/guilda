@@ -17,7 +17,7 @@ const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const TASK_BRIEF_PATH = path.join(PLUGIN_ROOT, 'skills', 'architect', 'scripts', 'task-brief');
 const PLUGIN_SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 /** The scripts of this plugin that the supervisor role may run with node, by name without `.mjs`. */
-export const ROLE_SCRIPTS = Object.freeze(['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check']);
+export const ROLE_SCRIPTS = Object.freeze(['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check', 'check-turn-budget']);
 
 export const ROLE_ENV = 'GUILDA_ROLE';
 export const SUPERVISOR_ROLE = 'supervisor';

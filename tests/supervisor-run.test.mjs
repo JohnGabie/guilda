@@ -319,10 +319,10 @@ test('Write and Edit stay allowed in both worktrees folders and are denied in th
   }
 });
 
-test('the allowed list has one node rule for each of the seven named scripts and no rule for the whole scripts folder', { timeout: TIMEOUT }, async (t) => {
+test('the allowed list has one node rule for each of the eight named scripts and no rule for the whole scripts folder', { timeout: TIMEOUT }, async (t) => {
   const { calls: c } = await s5118(t);
   const scripts = path.join(REPO_ROOT, 'scripts');
-  const want = ['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check'].map((n) => `Bash(node ${path.join(scripts, `${n}.mjs`)}:*)`);
+  const want = ['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check', 'check-turn-budget'].map((n) => `Bash(node ${path.join(scripts, `${n}.mjs`)}:*)`);
   for (const call of c) {
     const allowed = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
     const node = allowed.filter((r) => r.startsWith('Bash(node '));
