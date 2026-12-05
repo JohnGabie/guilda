@@ -6,6 +6,7 @@
 // R40 for the role: an allow list of command shapes (roleShape), then the git rules of ROLE_GIT (deny by default).
 // Stated limit (docs/SECURITY.md, "Supervisor role limits"): `node --test` runs a test file that the Write tool made,
 // and that file can run any program, so this text check does not see what a script does.
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
@@ -51,6 +52,11 @@ const BRANCH_WRITE = /^(?:--force|--move|--delete|--copy|--set-upstream-to(?:=.*
 const ROLE_PROGRAMS = new Set(['node', 'git', 'ls', 'cat', 'pwd', 'echo', 'grep', 'head', 'tail', 'wc', 'diff', 'mkdir', 'find', 'claude']);
 // P4: the node flags that load or run other code than the script.
 const NODE_CODE_FLAGS = /^(?:-[A-Za-z]*[epr][A-Za-z]*|--eval|--print|--import|--require|--loader|--experimental-loader|--input-type)(?:=.*)?$/;
+// The flags that may follow `node --test` for the role; true when the flag takes a value.
+const TEST_FLAGS = {
+  '--test-name-pattern': true, '--test-skip-pattern': true, '--test-concurrency': true, '--test-timeout': true,
+  '--test-reporter': true, '--test-only': false, '--test-force-exit': false,
+};
 // P2: the `git worktree add` flags that take a value.
 const WORKTREE_VALUE_FLAGS = new Set(['-b', '-B', '--reason']);
 // Rule 1 of the shapes: expansions that make a program or a text at run time, and the shell syntax outside quotes.
@@ -352,6 +358,19 @@ function onRoleBranch(dir) {
 /** The absolute path of a literal word, from the folder of the call, or null for an open word. */
 const literalPath = (word, cwd) => (word === undefined || OPEN_CHARS.test(word) ? null : path.resolve(cwd, word));
 
+/** The real path (symlinks resolved) of a path, or null when it does not exist or cannot be read. */
+function realOrNull(p) {
+  if (p === null) return null;
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return null;
+  }
+}
+
+/** The real path of a literal word of the command; null for an open word or a path that does not exist. */
+const realWord = (word, cwd) => realOrNull(literalPath(word, cwd));
+
 /** True when `abs` is inside the folder `dir` (not the folder itself). */
 const strictlyInside = (abs, dir) => {
   const rel = path.relative(dir, abs);
@@ -362,7 +381,11 @@ const strictlyInside = (abs, dir) => {
  * True when the words are the one `bash` form that the supervisor text teaches (P3): the task-brief script of this
  * plugin, its path resolved from the folder of the call to the plugin root of this file.
  */
-const taskBrief = (words, cwd) => words[0] === 'bash' && literalPath(words[1], cwd) === TASK_BRIEF_PATH;
+const taskBrief = (words, cwd) => {
+  if (words[0] !== 'bash') return false;
+  const real = realWord(words[1], cwd);
+  return real !== null && real === realOrNull(TASK_BRIEF_PATH);
+};
 
 /**
  * The refused action of a `node` call of the role (P4), or null: only `node --test <args>`, or
@@ -370,18 +393,30 @@ const taskBrief = (words, cwd) => words[0] === 'bash' && literalPath(words[1], c
  */
 function nodeCall(words, cwd) {
   if (words.some((w) => NODE_CODE_FLAGS.test(w))) return 'node';
-  if (words[1] === '--test') return null;
-  const script = literalPath(words[1], cwd);
-  if (script === null || path.dirname(script) !== PLUGIN_SCRIPTS || !script.endsWith('.mjs')) return 'node';
+  if (words[1] === '--test') {
+    // After --test: file words, and only the test flags of TEST_FLAGS (`--run`, `--test-reporter-destination` refused).
+    for (let i = 2; i < words.length; i += 1) {
+      if (!words[i].startsWith('-')) continue;
+      const [name, inline] = words[i].split(/=(.*)/s);
+      if (!Object.hasOwn(TEST_FLAGS, name)) return 'node';
+      if (TEST_FLAGS[name] && inline === undefined) i += 1;
+    }
+    return null;
+  }
+  // Both sides after realpath: a plugin root under a symlink passes; a path that does not exist stays refused.
+  const script = realWord(words[1], cwd);
+  if (script === null || path.dirname(script) !== realOrNull(PLUGIN_SCRIPTS) || !script.endsWith('.mjs')) return 'node';
   return null;
 }
 
 /**
- * The refused action of a `git worktree add` of the role (P2), or null: its target folder must be inside
+ * The refused action of a `git worktree add` or `remove` of the role (P2), or null (a `move` is refused): the target must be inside
  * `<project>/.guilda/worktrees/` or `<project parent>/<repo>.worktrees/`.
  */
 function worktreeAdd(args, gitCwd, projectDir) {
-  if (args[0] !== 'add') return null;
+  // A move is refused; a remove follows the rule of an add for its target folder.
+  if (args[0] === 'move') return 'git worktree';
+  if (args[0] !== 'add' && args[0] !== 'remove') return null;
   let target;
   for (let i = 1; i < args.length; i += 1) {
     if (WORKTREE_VALUE_FLAGS.has(args[i])) i += 1;

@@ -1395,8 +1395,14 @@ test('launcher stop from an agent is refused', () => {
 test('launcher status from an agent passes', () => {
   const dir = tempProject({ config: MINIMAL_CONFIG });
   assertAllow(roleHook(dir, agentBash(dir, 'node scripts/supervisor-launch.mjs . status')));
-  // P4: the role runs node only on a script of the plugin, so the launcher path is the one of the plugin root.
-  assertAllow(roleHook(dir, mainBash(dir, `node ${path.join(REPO_ROOT, 'scripts', 'supervisor-launch.mjs')} . status`), 'supervisor'));
+});
+
+// P4: the role runs node only on a script of the plugin that exists (realpath), so this case needs the launcher file
+// of T2. On a branch without it, the case is skipped.
+const LAUNCHER_FILE = path.join(REPO_ROOT, 'scripts', 'supervisor-launch.mjs');
+test('launcher status from the supervisor role passes', { skip: !fs.existsSync(LAUNCHER_FILE) && 'no scripts/supervisor-launch.mjs on this branch (T2)' }, () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  assertAllow(roleHook(dir, mainBash(dir, `node ${LAUNCHER_FILE} . status`), 'supervisor'));
 });
 
 test('role supervisor: a launcher start or stop is refused', () => {

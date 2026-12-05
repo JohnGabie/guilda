@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 import path from 'node:path';
 import { tempProject, REPO_ROOT } from './helpers.mjs';
 import { supervisorRole, startsSupervisor, launcherCall, roleAction } from '../scripts/lib/supervisor-guard.mjs';
@@ -147,6 +148,42 @@ test('P2 roleAction: git worktree add only into .guilda/worktrees/ or <repo>.wor
     `git -C ${D} worktree add $W -b task/T1 abc`, `git -C ${D} worktree add .guilda/worktrees/../../x -b task/T1 abc`, 'git -C "$P" worktree add .guilda/worktrees/T1']) {
     assert.equal(roleAction(c, dir, dir), 'git worktree', c);
   }
+});
+
+test('roleAction: git worktree move is refused; remove only inside the two worktree roots', () => {
+  const dir = repo('main');
+  const D = `'${dir}'`;
+  const name = path.basename(dir);
+  for (const c of [`git -C ${D} worktree move .guilda/worktrees/T1-1 .guilda/worktrees/T1-2`, `git -C ${D} worktree remove /tmp/x`,
+    `git -C ${D} worktree remove --force ../other/x`, `git -C ${D} worktree remove $W`]) {
+    assert.equal(roleAction(c, dir, dir), 'git worktree', c);
+  }
+  for (const c of [`git -C ${D} worktree remove .guilda/worktrees/T1-1`, `git -C ${D} worktree remove --force '../${name}.worktrees/work-w1'`, `git -C ${D} worktree list`]) {
+    assert.equal(roleAction(c, dir, dir), null, c);
+  }
+});
+
+test('roleAction: after node --test, only file words and the listed test flags', () => {
+  const dir = repo('work/w1');
+  for (const c of ['node --test --test-name-pattern x a.test.mjs', 'node --test --test-name-pattern=x', 'node --test --test-skip-pattern x',
+    'node --test --test-concurrency 1', 'node --test --test-timeout=600000 a.test.mjs', 'node --test --test-reporter spec', 'node --test --test-reporter=tap',
+    'node --test --test-only a.test.mjs', 'node --test --test-force-exit']) {
+    assert.equal(roleAction(c, dir), null, c);
+  }
+  for (const c of ['node --test --run build', 'node --test --run=build', 'node --test --test-reporter-destination /tmp/x', 'node --test --test-reporter-destination=x',
+    'node --test --watch', 'node --test --experimental-test-coverage', 'node --test --env-file=.env']) {
+    assert.equal(roleAction(c, dir), 'node', c);
+  }
+});
+
+test('roleAction: a plugin root under a symlink passes for node and task-brief; a missing path stays refused', () => {
+  const dir = repo('work/w1');
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guilda-link-')), 'plugin');
+  fs.symlinkSync(REPO_ROOT, link);
+  assert.equal(roleAction(`node ${link}/scripts/tick.mjs . --json --session s1`, dir), null);
+  assert.equal(roleAction(`bash ${link}/skills/architect/scripts/task-brief p.md T1`, dir), null);
+  assert.equal(roleAction(`node ${link}/scripts/no-such-script.mjs`, dir), 'node');
+  assert.equal(roleAction(`bash ${link}/skills/architect/scripts/no-such-file`, dir), 'program');
 });
 
 test('P3 roleAction: bash runs only the task-brief script of this plugin', () => {
