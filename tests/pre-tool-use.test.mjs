@@ -1576,6 +1576,15 @@ test('role supervisor: git commit is refused on main, master or an unknown branc
   roleAllow(dir, `git -C '${wt}' commit -m x`, dir);
 });
 
+test('role supervisor: git reset is refused on main or an unknown branch, and passes on work/w1', () => {
+  const dir = branchProject('main');
+  const wt = worktree(dir, 'work/w1');
+  for (const c of ['git reset --hard task/T1', 'cd "$D" && git reset --hard x', `git -C '${dir}' reset --soft HEAD`]) {
+    assert.equal(roleDeny(dir, c, c.startsWith('git reset') ? dir : wt), NEUTRAL_TEXT, c);
+  }
+  roleAllow(dir, 'git reset --hard task/T1', wt);
+});
+
 test('F4: an open program word or script word that can be claude, the launcher or the agent is refused', () => {
   const dir = tempProject({ config: MINIMAL_CONFIG });
   // A brace program word ({claude,x}) is refused by R38 first (a brace can match cswap); the unit test covers it.

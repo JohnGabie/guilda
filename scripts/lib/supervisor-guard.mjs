@@ -36,7 +36,7 @@ const TAG_READS = new Set(['-l', '--list', '-v', '--verify']);
 const ROLE_GIT = new Set(['branch', 'switch', 'checkout', 'rev-parse', 'worktree', 'merge', 'status', 'log', 'diff', 'show', 'add', 'commit', 'config', 'restore', 'stash', 'ls-files', 'cat-file', 'tag',
   'rm', 'mv', 'grep', 'reset', 'rev-list', 'merge-base']);
 // The subcommands that write to the branch of the folder: refused on main, master or an unknown branch.
-const BRANCH_WRITERS = new Set(['merge', 'commit']);
+const BRANCH_WRITERS = new Set(['merge', 'commit', 'reset']);
 const STASH_READS = new Set(['list', 'show']);
 // Git global options that change nothing of the repository or the config.
 const GIT_PLAIN_OPTIONS = new Set(['--no-pager', '-P', '-p', '--paginate', '--no-optional-locks', '--literal-pathspecs', '--glob-pathspecs', '--noglob-pathspecs', '--icase-pathspecs', '--no-replace-objects']);
