@@ -17,6 +17,7 @@ import { projectState } from './lib/project.mjs';
 import { mainRoot, SESSION_UUID } from './lib/resume.mjs';
 import { readLimit } from './lib/usage-limit.mjs';
 import { IGNORED } from './lib/violations.mjs';
+import { ROLE_SCRIPTS } from './lib/supervisor-guard.mjs';
 import {
   statePaths,
   readRun,
@@ -69,8 +70,6 @@ const NO_CONVERSATION = 'No conversation found with session ID';
 const ERR_TAIL_CHARS = 512;
 /** The git subcommands of the allowed tool list (L51-2), with no `switch` (A6) and no `config`. */
 const GIT_SUBCOMMANDS = Object.freeze(['branch', 'rev-parse', 'worktree add', 'merge', 'status', 'log', 'add', 'commit', 'diff', 'show', '-C']);
-/** The scripts of this copy that a run may start with node: one allow rule each. */
-const RUN_SCRIPTS = Object.freeze(['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check', 'check-turn-budget']);
 /**
  * The paths of the project, relative to its root, where a run never writes with Write or Edit (gitignore patterns).
  * Each state path of IGNORED (.guilda/.gitignore) is in it, so a new state path is never missed. The task worktrees
@@ -113,7 +112,8 @@ const siblingWorktrees = (projectRoot) => path.join(path.dirname(projectRoot), `
 function allowedTools(projectRoot) {
   const worktrees = siblingWorktrees(projectRoot);
   return [
-    ...RUN_SCRIPTS.map((n) => `Bash(node ${path.join(SCRIPTS, `${n}.mjs`)}:*)`),
+    // The same names as the role law (ROLE_SCRIPTS): one allow rule for each.
+    ...ROLE_SCRIPTS.map((n) => `Bash(node ${path.join(SCRIPTS, `${n}.mjs`)}:*)`),
     `Bash(bash ${path.join(PLUGIN_ROOT, 'skills', 'architect', 'scripts', 'task-brief')}:*)`,
     ...GIT_SUBCOMMANDS.map((s) => `Bash(git ${s}:*)`),
     'Bash(node --test:*)',

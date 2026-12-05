@@ -151,9 +151,10 @@ test('skill: the start after queue init and at the start of each session', () =>
 
 test('skill: the wait is a background Bash with the timeout 7200000 and a command line with no bus.mjs', () => {
   const s = queueSection();
-  const cmd = s.match(/`(node <plugin root>\/scripts\/inbox-wait\.mjs <project>)`/);
+  const cmd = s.match(/`(node <plugin root>\/scripts\/inbox-wait\.mjs <project> --delivered <id>)`/);
   assert.ok(cmd, 'the wait command is in backticks');
   assert.doesNotMatch(cmd[1], /bus\.mjs/);
+  assert.match(s, /Pass one `--delivered <id>` for each message id of your last `bus\.mjs pending` read of `architect` and `main`\./);
   const para = s.split('\n').find((l) => l.includes('inbox-wait.mjs'));
   assert.match(para, /`run_in_background: true`/);
   assert.match(para, /Bash `timeout` parameter 7200000/);

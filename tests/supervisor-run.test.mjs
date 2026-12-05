@@ -9,6 +9,7 @@ import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
 import { runWriter, readClaim, readJournal } from '../scripts/lib/queue.mjs';
 import { readMailbox } from '../scripts/lib/bus.mjs';
 import { IGNORED } from '../scripts/lib/violations.mjs';
+import { ROLE_SCRIPTS } from '../scripts/lib/supervisor-guard.mjs';
 import { readRecords, appendRecord, procStart, procGroup, alive, endGroup, liveRun } from '../scripts/lib/supervisor-state.mjs';
 
 const WRAPPER = path.join(REPO_ROOT, 'scripts', 'supervisor-run.mjs');
@@ -328,6 +329,13 @@ test('the allowed list has one node rule for each of the eight named scripts and
     const node = allowed.filter((r) => r.startsWith('Bash(node '));
     assert.deepEqual([...node].sort(), [...want, 'Bash(node --test:*)'].sort());
   }
+});
+
+test('the run allow list and the role law share one list of script names', () => {
+  const src = fs.readFileSync(WRAPPER, 'utf8');
+  assert.match(src, /import \{ ROLE_SCRIPTS \} from '\.\/lib\/supervisor-guard\.mjs';/);
+  // `status` and `watch` are also git and step words of the wrapper; the other names appear only in a copy of the list.
+  for (const name of ROLE_SCRIPTS.filter((n) => !['status', 'watch'].includes(n))) assert.equal(src.includes(`'${name}'`), false, `no own copy of ${name}`);
 });
 
 test('a work ID in run.json that is not of the work ID form: exit 1, no run', { timeout: TIMEOUT }, async (t) => {

@@ -254,7 +254,8 @@ The `<id>` is the ID of the context line `guilda session: <id>`.
 The supervisor. Only the launcher starts the supervisor. No hook starts the supervisor (R36). Follow these steps:
 1. After `queue.mjs init` of an approved plan, run `node <plugin root>/scripts/supervisor-launch.mjs <project> start --auto --session <id>`.
 2. At the start of each session in a project whose queue has work, run the same command. Exit 3 and exit 5 are normal.
-3. While a supervisor runs, start `node <plugin root>/scripts/inbox-wait.mjs <project>` with the Bash tool, `run_in_background: true` and the Bash `timeout` parameter 7200000.
+3. While a supervisor runs, start `node <plugin root>/scripts/inbox-wait.mjs <project> --delivered <id>` with the Bash tool, `run_in_background: true` and the Bash `timeout` parameter 7200000.
+   Pass one `--delivered <id>` for each message id of your last `bus.mjs pending` read of `architect` and `main`. Before the first read, pass none.
    When it ends, read `bus.mjs pending` of `architect` and `main`. Deliver each message and act on it.
    Run `node <plugin root>/scripts/supervisor-launch.mjs <project> status`. Start the wait again while `status` prints `running`.
 4. Send the answer of the user to the supervisor with `node <plugin root>/scripts/bus.mjs <project> send --from architect --to supervisor --type reply --text "release <task>"`.

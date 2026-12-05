@@ -85,23 +85,23 @@ test('a message to supervisor does not end it', async () => {
   assert.equal(run.output(), '');
 });
 
-test('with --include-pending, a pending message at the start ends it at once', async () => {
+test('a pending message at the start, not passed with --delivered, ends it at once', async () => {
   const dir = project();
   const msg = send(dir, 'main');
-  const run = startWait(dir, ['--interval', '3600', '--include-pending']);
+  const run = startWait(dir, ['--interval', '3600']);
   const r = await within(run, FAST_MS);
   assert.ok(r, 'the wait ended');
   assert.equal(r.code, 0);
   assert.equal(r.out.trim(), `message main ${msg.id}`);
 });
 
-test('a pending message from before the start does not end it; a new message does', async () => {
+test('a delivered id does not end the wait', async () => {
   const dir = project();
-  send(dir, 'architect', 'old notice');
-  send(dir, 'main', 'old report');
-  const run = startWait(dir);
+  const a = send(dir, 'architect', 'old notice');
+  const b = send(dir, 'main', 'old report');
+  const run = startWait(dir, ['--interval', '1', '--delivered', a.id, '--delivered', b.id]);
   await sleep(SLOW_MS);
-  assert.equal(run.output(), '', 'the old messages do not end the wait');
+  assert.equal(run.output(), '', 'the delivered messages do not end the wait');
   const msg = send(dir, 'architect', 'new notice');
   const r = await within(run, FAST_MS);
   assert.ok(r, 'the wait ended');
@@ -109,12 +109,24 @@ test('a pending message from before the start does not end it; a new message doe
   assert.equal(r.out.trim(), `message architect ${msg.id}`);
 });
 
+test('a message sent after the pending read and before the wait start ends the wait', async () => {
+  const dir = project();
+  // The main reads `pending` and gets `read`; then `late` comes; then the main starts the wait with --delivered of `read`.
+  const read = send(dir, 'architect', 'read by the main');
+  const late = send(dir, 'architect', 'after the pending read');
+  const run = startWait(dir, ['--interval', '3600', '--delivered', read.id]);
+  const r = await within(run, FAST_MS);
+  assert.ok(r, 'the wait ended');
+  assert.equal(r.code, 0);
+  assert.equal(r.out.trim(), `message architect ${late.id}`);
+});
+
 test('the mailbox bytes do not change', async () => {
   const dir = project();
   send(dir, 'main', 'one');
   send(dir, 'architect', 'two');
   const before = busSnapshot(dir);
-  const run = startWait(dir, ['--interval', '1', '--include-pending']);
+  const run = startWait(dir);
   const r = await within(run, FAST_MS);
   assert.ok(r, 'the wait ended');
   assert.deepEqual(busSnapshot(dir), before);
@@ -149,7 +161,8 @@ test('no live run at the start: the wait does not end by itself', async () => {
 
 test('bad input gives exit 1', async () => {
   const dir = project();
-  for (const args of [[], [dir, '--interval', '0'], [dir, '--interval', '3601'], [dir, '--interval', 'x'], [dir, '--bogus']]) {
+  for (const args of [[], [dir, '--interval', '0'], [dir, '--interval', '3601'], [dir, '--interval', 'x'], [dir, '--bogus'],
+    [dir, '--delivered'], [dir, '--delivered', 'x'], [dir, '--delivered', 'm-1234567'], [dir, '--include-pending']]) {
     const run = spawn(process.execPath, [SCRIPT, ...args], { stdio: 'ignore' });
     const code = await new Promise((resolve) => run.on('close', resolve));
     assert.equal(code, 1, JSON.stringify(args));
