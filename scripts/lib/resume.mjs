@@ -134,7 +134,13 @@ export function resumeGuard(projectDir, command) {
   if (typeof command !== 'string' || !command.includes('resume.mjs')) return { allow: true };
   const mine = mainRoot(projectDir);
   let sawRun = false;
-  for (const words of splitCommands(command)) {
+  let commands;
+  try {
+    commands = splitCommands(command);
+  } catch {
+    return { allow: false, reason: 'R41: the resume run cannot be read' };
+  }
+  for (const words of commands) {
     const at = words.findIndex((w) => path.basename(w) === 'resume.mjs');
     if (at < 0) continue;
     const args = words.slice(at + 1);
@@ -149,7 +155,8 @@ export function resumeGuard(projectDir, command) {
       return { allow: false, reason: 'R41: a resume run is only for the project of this session' };
     }
   }
-  if (!sawRun && /\brun\b/.test(command)) {
+  // A bare word equal to `run` that no resume.mjs call owns is unreadable; a path that holds `run` is not.
+  if (!sawRun && commands.some((words) => words.includes('run'))) {
     return { allow: false, reason: 'R41: the resume run cannot be read' };
   }
   return { allow: true };

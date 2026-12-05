@@ -252,6 +252,9 @@ test('resumeGuard: R41 cases', () => {
   assert.equal(call(p1, `node /x/scripts/resume.mjs run`), false);
   assert.equal(call(p1, `node /x/scripts/resume.mjs ${q(p2)} status`), true);
   assert.equal(call(p1, `node /x/scripts/resume.mjs ${q(p2)} arm --session s --at 2026-11-23T00:00:00Z`), true);
+  assert.equal(call(p1, `node /x/scripts/resume.mjs '/tmp/guilda-test-run-x/p' status`), true);
+  assert.equal(call(p1, `node /x/scripts/resume.mjs '/tmp/guilda-test-run-x/p' arm --session s --at 2026-11-23T00:00:00Z`), true);
+  assert.equal(call(p1, `cat /x/scripts/resume.mjs && echo run`), false, 'a bare run word that no resume.mjs call owns is refused');
   assert.equal(call(p1, 'ls -la'), true);
   assert.equal(call(p1, undefined), true);
   assert.equal(call(path.join(p1, 'missing'), `node resume.mjs ${q(p1)} run ${id}`), false);
