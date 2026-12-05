@@ -4,11 +4,17 @@
 // The launcher sets the env role `supervisor` for its run. The hook reads the role from its own env, never from the
 // command text, so a command that sets GUILDA_ROLE changes nothing (the model cannot change the env of the hook).
 // R40 for the role: an allow list of command shapes (roleShape), then the git rules of ROLE_GIT (deny by default).
-// Stated limit (docs/SECURITY.md, "Supervisor role limits"): `node` runs any script, and a script file that the Write
-// tool made can run any program, so this text check does not see what a script does.
+// Stated limit (docs/SECURITY.md, "Supervisor role limits"): `node --test` runs a test file that the Write tool made,
+// and that file can run any program, so this text check does not see what a script does.
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
 import { needsUserAction, currentBranch } from './away.mjs';
+
+// The plugin root, from the location of this file (scripts/lib/), never from the hook input or the env (P3, P4).
+const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const TASK_BRIEF_PATH = path.join(PLUGIN_ROOT, 'skills', 'architect', 'scripts', 'task-brief');
+const PLUGIN_SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 
 export const ROLE_ENV = 'GUILDA_ROLE';
 export const SUPERVISOR_ROLE = 'supervisor';
@@ -43,8 +49,10 @@ const CONFIG_READ_MODS = /^(?:--show-origin|--show-scope|--global|--local|--syst
 const BRANCH_WRITE = /^(?:--force|--move|--delete|--copy|--set-upstream-to(?:=.*)?|--unset-upstream|--edit-description|--track(?:=.*)?|--no-track|-[A-Za-z]*[fMDmdCcut][A-Za-z]*)$/;
 // The role allow list (R40): the programs of the supervisor run and its agents, each as the literal first word.
 const ROLE_PROGRAMS = new Set(['node', 'git', 'ls', 'cat', 'pwd', 'echo', 'grep', 'head', 'tail', 'wc', 'diff', 'mkdir', 'find', 'claude']);
-// The one `bash` form that agents/supervisor.md teaches: `bash <plugin root>/skills/architect/scripts/task-brief ...`.
-const TASK_BRIEF = /(?:^|\/)skills\/architect\/scripts\/task-brief$/;
+// P4: the node flags that load or run other code than the script.
+const NODE_CODE_FLAGS = /^(?:-[A-Za-z]*[epr][A-Za-z]*|--eval|--print|--import|--require|--loader|--experimental-loader|--input-type)(?:=.*)?$/;
+// P2: the `git worktree add` flags that take a value.
+const WORKTREE_VALUE_FLAGS = new Set(['-b', '-B', '--reason']);
 // Rule 1 of the shapes: expansions that make a program or a text at run time, and the shell syntax outside quotes.
 const SHAPE_EXPANSIONS = /\$\(|`|\$'|<\(|>\(/;
 const SHAPE_SYNTAX = /[;&|()<>\n\r]/;
@@ -299,8 +307,13 @@ function gitCall(rest, at, state) {
   if (OPEN_CHARS.test(sub)) return 'git';
   const args = rest.slice(i + 1);
   if (!ROLE_GIT.has(sub)) return `git ${sub}`;
-  // N1: an external diff program, and a grep that opens the files in a pager program.
+  // N1: an external diff program, and a grep that opens the files in a pager program. P1: an output file.
   if (args.includes('--ext-diff')) return `git ${sub}`;
+  if (args.some((a) => a === '--output' || a.startsWith('--output='))) return `git ${sub}`;
+  if (sub === 'worktree') {
+    const hit = worktreeAdd(args, gitCwd, state.projectDir ?? state.cwd);
+    if (hit) return hit;
+  }
   if (sub === 'grep' && args.some((a) => /^-[A-Za-z]*O/.test(a) || a.startsWith('--open-files-in-pager'))) return 'git grep';
   if (sub === 'tag') return args.length === 0 || TAG_READS.has(args[0]) ? null : 'git tag';
   if (sub === 'stash') return STASH_READS.has(args[0]) ? null : 'git stash';
@@ -336,8 +349,53 @@ function onRoleBranch(dir) {
   return branch !== null && ROLE_BRANCH.test(branch);
 }
 
-/** True when the words are the one `bash` form that the supervisor text teaches: the task-brief script of the plugin. */
-const taskBrief = (words) => words[0] === 'bash' && words[1] !== undefined && !OPEN_CHARS.test(words[1]) && TASK_BRIEF.test(words[1]);
+/** The absolute path of a literal word, from the folder of the call, or null for an open word. */
+const literalPath = (word, cwd) => (word === undefined || OPEN_CHARS.test(word) ? null : path.resolve(cwd, word));
+
+/** True when `abs` is inside the folder `dir` (not the folder itself). */
+const strictlyInside = (abs, dir) => {
+  const rel = path.relative(dir, abs);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+};
+
+/**
+ * True when the words are the one `bash` form that the supervisor text teaches (P3): the task-brief script of this
+ * plugin, its path resolved from the folder of the call to the plugin root of this file.
+ */
+const taskBrief = (words, cwd) => words[0] === 'bash' && literalPath(words[1], cwd) === TASK_BRIEF_PATH;
+
+/**
+ * The refused action of a `node` call of the role (P4), or null: only `node --test <args>`, or
+ * `node <plugin root>/scripts/<name>.mjs <args>`, and no flag that loads or runs other code.
+ */
+function nodeCall(words, cwd) {
+  if (words.some((w) => NODE_CODE_FLAGS.test(w))) return 'node';
+  if (words[1] === '--test') return null;
+  const script = literalPath(words[1], cwd);
+  if (script === null || path.dirname(script) !== PLUGIN_SCRIPTS || !script.endsWith('.mjs')) return 'node';
+  return null;
+}
+
+/**
+ * The refused action of a `git worktree add` of the role (P2), or null: its target folder must be inside
+ * `<project>/.guilda/worktrees/` or `<project parent>/<repo>.worktrees/`.
+ */
+function worktreeAdd(args, gitCwd, projectDir) {
+  if (args[0] !== 'add') return null;
+  let target;
+  for (let i = 1; i < args.length; i += 1) {
+    if (WORKTREE_VALUE_FLAGS.has(args[i])) i += 1;
+    else if (!args[i].startsWith('-')) {
+      target = args[i];
+      break;
+    }
+  }
+  if (gitCwd === null) return 'git worktree';
+  const abs = literalPath(target, gitCwd);
+  const project = path.resolve(projectDir);
+  const homes = [path.join(project, '.guilda', 'worktrees'), path.join(path.dirname(project), `${path.basename(project)}.worktrees`)];
+  return abs !== null && homes.some((h) => strictlyInside(abs, h)) ? null : 'git worktree';
+}
 
 /**
  * The shape refusal of a command of the supervisor role (the allow list, R40), or the words of its one simple command.
@@ -348,7 +406,7 @@ const taskBrief = (words) => words[0] === 'bash' && words[1] !== undefined && !O
  * 3. The program word is on ROLE_PROGRAMS (or the task-brief form of `bash`).
  * An open word stays possible as an argument.
  */
-function roleShape(command) {
+function roleShape(command, cwd) {
   if (SHAPE_EXPANSIONS.test(command)) return { refused: 'shell syntax' };
   const bare = command.replace(/'[^']*'/g, ' ').replace(/"(?:[^"\\]|\\.)*"/g, ' ').replace(/(^|\s)2>&1(?=\s|$)/g, '$1');
   if (SHAPE_SYNTAX.test(bare)) return { refused: 'shell syntax' };
@@ -359,7 +417,7 @@ function roleShape(command) {
   if (SHELL_WORDS.has(words[0])) return { refused: 'shell word' };
   if (words.some((w) => ASSIGNMENT.test(w))) return { refused: 'assignment' };
   if (OPEN_CHARS.test(words[0])) return { refused: 'open program word' };
-  if (!ROLE_PROGRAMS.has(words[0]) && !taskBrief(words)) return { refused: 'program' };
+  if (!ROLE_PROGRAMS.has(words[0]) && !taskBrief(words, cwd)) return { refused: 'program' };
   return { words };
 }
 
@@ -371,14 +429,16 @@ const pluginEvalOnly = (words) => words[1] === 'plugin' && words[2] === 'eval' &
  * shapes of roleShape. Then (4): `git` follows the role git rules, `find` runs no program and writes no file, and
  * `claude` runs only `claude plugin eval ...`. Else the action of needsUserAction (a council open, a report send).
  */
-export function roleAction(command, cwd) {
-  const shape = roleShape(command);
+export function roleAction(command, cwd, projectDir = cwd) {
+  const shape = roleShape(command, cwd);
   if (shape.refused) return shape.refused;
   const { words } = shape;
-  if (words[0] === 'git') return gitCall(words, 0, { cwd, placed: false });
+  if (words[0] === 'git') return gitCall(words, 0, { cwd, placed: false, projectDir });
   if (words[0] === 'find' && words.some((w) => FIND_WRITES.test(w))) return 'find';
   if (words[0] === 'claude' && !pluginEvalOnly(words)) return 'claude';
-  // `node` runs any script (a stated limit), but a script of the claude package is a claude start (N4).
-  if (words[0] === 'node' && words.some((w) => CLAUDE_PATH.test(w))) return 'claude';
+  if (words[0] === 'node') {
+    const hit = nodeCall(words, cwd);
+    if (hit) return hit;
+  }
   return needsUserAction(command, cwd);
 }

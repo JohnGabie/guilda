@@ -30,7 +30,7 @@ test('T4: the supervisor role limits name the interpreter forms and a script fil
   assert.match(s, /`systemd-run`, `sudo` or `pkexec`/);
   assert.match(s, /`\.git\/config` or `\.git\/hooks`/);
   assert.match(s, /`git-push` under the git exec path/);
-  assert.match(s, /`node` runs any script/);
+  assert.match(s, /`node --test` runs a test file that the Write tool made/);
 });
 
 test('S51-7: the R32 section lists the refused forms and the safe form', () => {

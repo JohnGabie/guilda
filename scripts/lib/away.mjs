@@ -376,7 +376,7 @@ export function awayGuard(projectDir, input, env = process.env) {
   const architect = architectSide(projectDir, input, env);
   if (!architect && readsAway(tool, ti, cwd)) return refuse('R39');
   if (tool !== 'Bash') return null;
-  const action = supervisorRole(env) ? roleAction(ti.command, cwd) : needsUserAction(ti.command, cwd);
+  const action = supervisorRole(env) ? roleAction(ti.command, cwd, projectDir) : needsUserAction(ti.command, cwd);
   if (action === null) return null;
   // A caller that is not the Architect side is refused in each state, so the refusal is no sign of the absence.
   if (!architect) return refuse('R40', { action });

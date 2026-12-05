@@ -47,4 +47,4 @@ They also do not see a `claude` binary that has another name.
 They do not see an env reset by `systemd-run`, `sudo` or `pkexec`, which can drop `GUILDA_ROLE` for the child.
 They do not see a Write or an Edit on `.git/config` or `.git/hooks`. The deny list of the supervisor run refuses a Write or an Edit into `.git`.
 They do not see a git helper binary, for example `git-push` under the git exec path.
-The allow list of the role has `node`, and `node` runs any script. So the list cannot limit what a script does.
+The role runs `node` only as `node --test` or as a script of the plugin. But `node --test` runs a test file that the Write tool made, and that file can do anything.

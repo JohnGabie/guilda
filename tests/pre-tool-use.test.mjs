@@ -1395,7 +1395,8 @@ test('launcher stop from an agent is refused', () => {
 test('launcher status from an agent passes', () => {
   const dir = tempProject({ config: MINIMAL_CONFIG });
   assertAllow(roleHook(dir, agentBash(dir, 'node scripts/supervisor-launch.mjs . status')));
-  assertAllow(roleHook(dir, mainBash(dir, 'node scripts/supervisor-launch.mjs . status'), 'supervisor'));
+  // P4: the role runs node only on a script of the plugin, so the launcher path is the one of the plugin root.
+  assertAllow(roleHook(dir, mainBash(dir, `node ${path.join(REPO_ROOT, 'scripts', 'supervisor-launch.mjs')} . status`), 'supervisor'));
 });
 
 test('role supervisor: a launcher start or stop is refused', () => {
@@ -1560,7 +1561,7 @@ test('F3 role supervisor: aliases, config-env and each git subcommand off the ro
     'git status', 'git log --oneline -3', 'git diff HEAD', 'git show HEAD', 'git add a.txt', 'git rev-parse HEAD',
     'git ls-files', 'git cat-file -t HEAD', 'git stash list', 'git restore a.txt', 'git config --get user.name',
     'git branch task/T1', 'git branch task/T2 main', 'git switch task/T1', 'git checkout -b task/T3',
-    'git worktree add -b task/T4 ../wt4 work/w1', 'git tag', 'git --no-pager log -1',
+    'git worktree add -b task/T4 .guilda/worktrees/T4-1 work/w1', 'git tag', 'git --no-pager log -1',
     'git rm a.txt', 'git mv a.txt b.txt', 'git grep -n x', `git -C '${dir}' reset --soft HEAD`, 'git rev-list --count HEAD', 'git merge-base HEAD main',
   ]) {
     roleAllow(dir, c);
@@ -1722,7 +1723,7 @@ test('role supervisor: each command form of agents/supervisor.md passes', () => 
   const D = `'${dir}'`;
   const sid = '--session s1';
   for (const c of [
-    `git -C ${D} worktree add -b work/w2 '${path.dirname(wt)}/work-w2' main`,
+    `git -C ${D} worktree add -b work/w2 '../${path.basename(dir)}.worktrees/work-w2' main`,
     `${S}/queue.mjs ${D} claim ${sid}`, `${S}/queue.mjs ${D} sync ${sid}`, `${S}/tick.mjs ${D} --json ${sid}`,
     `${S}/tick.mjs ${D} --record sleep --until 2026-12-05T10:00:00Z ${sid}`,
     `${S}/tick.mjs ${D} --record save-request --task T1 --attempt 1 ${sid}`,
@@ -1768,7 +1769,19 @@ test('role supervisor: the allow list rules at the hook (1 syntax, 2 assignment,
   for (const c of ['git status > /tmp/x', 'node a.mjs GIT_DIR=/x', 'python3 -c x', 'find . -delete', 'claude plugin eval x --add-dir /']) {
     assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
   }
-  for (const c of ['git status 2>&1', 'node a.mjs', 'find . -name x', 'claude plugin eval x', 'ls $D', 'mkdir -p out']) roleAllow(dir, c);
+  for (const c of ['git status 2>&1', 'node --test tests/a.test.mjs', 'find . -name x', 'claude plugin eval x', 'ls $D', 'mkdir -p out']) roleAllow(dir, c);
+});
+
+test('role supervisor: P1 to P4 at the hook (git --output, worktree target, task-brief path, node forms)', () => {
+  const dir = branchProject('work/w1');
+  const D = `'${dir}'`;
+  for (const c of ['git log --output=.git/config', `git -C ${D} worktree add /tmp/x -b task/T9 HEAD`, 'bash /tmp/skills/architect/scripts/task-brief p.md T1',
+    'node -e 1', 'node /tmp/x.mjs', 'node --test --import ./x.mjs']) {
+    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+  }
+  // An Executor test run of the role: node --test with a file list.
+  roleAllow(dir, 'node --test tests/a.test.mjs tests/b.test.mjs tests/c.test.mjs');
+  roleAllow(dir, `git -C ${D} worktree add .guilda/worktrees/T9-1 -b task/T9-1 HEAD`);
 });
 
 test('F4: an open program word or script word that can be claude, the launcher or the agent is refused', () => {

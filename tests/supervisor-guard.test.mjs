@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { tempProject } from './helpers.mjs';
+import path from 'node:path';
+import { tempProject, REPO_ROOT } from './helpers.mjs';
 import { supervisorRole, startsSupervisor, launcherCall, roleAction } from '../scripts/lib/supervisor-guard.mjs';
 
 test('supervisorRole is true only for GUILDA_ROLE=supervisor', () => {
@@ -120,9 +121,52 @@ test('roleAction rule 3: only the programs of the list (and the task-brief form 
     'sh f', 'npx x', 'rm -rf x', 'cp a b', 'unset GUILDA_ROLE']) {
     assert.equal(roleAction(c, dir), 'program', c);
   }
-  for (const c of ['node a.mjs', 'ls', 'cat a', 'pwd', 'echo hi', 'grep -n x a', 'head a', 'tail a', 'wc -l a', 'diff a b', 'mkdir -p a/b',
-    'find . -name x', 'bash /p/skills/architect/scripts/task-brief plan.md T1 --part 2']) {
+  for (const c of ['node --test a.test.mjs', 'ls', 'cat a', 'pwd', 'echo hi', 'grep -n x a', 'head a', 'tail a', 'wc -l a', 'diff a b', 'mkdir -p a/b',
+    'find . -name x', `bash ${path.join(REPO_ROOT, 'skills', 'architect', 'scripts', 'task-brief')} plan.md T1 --part 2`]) {
     assert.equal(roleAction(c, dir), null, c);
+  }
+});
+
+test('P1 roleAction: --output on any git subcommand is refused', () => {
+  const dir = repo('work/w1');
+  for (const c of ['git log --output=.git/config', 'git diff --output /tmp/x', 'git show --output=x HEAD', 'git log -p --output=../.gitconfig']) {
+    assert.match(roleAction(c, dir), /^git /, c);
+  }
+  assert.equal(roleAction('git log --oneline', dir), null);
+});
+
+test('P2 roleAction: git worktree add only into .guilda/worktrees/ or <repo>.worktrees/', () => {
+  const dir = repo('main');
+  const D = `'${dir}'`;
+  const name = path.basename(dir);
+  for (const c of [`git -C ${D} worktree add .guilda/worktrees/T1-1 -b task/T1-1 abc`, `git -C ${D} worktree add -b work/w1 '../${name}.worktrees/work-w1' main`]) {
+    assert.equal(roleAction(c, dir, dir), null, c);
+  }
+  for (const c of [`git -C ${D} worktree add /tmp/x -b task/T1 abc`, `git -C ${D} worktree add .guilda/worktrees -b task/T1 abc`,
+    `git -C ${D} worktree add ../other.worktrees/x -b task/T1 abc`, `git -C ${D} worktree add .guilda/x -b task/T1 abc`,
+    `git -C ${D} worktree add $W -b task/T1 abc`, `git -C ${D} worktree add .guilda/worktrees/../../x -b task/T1 abc`, 'git -C "$P" worktree add .guilda/worktrees/T1']) {
+    assert.equal(roleAction(c, dir, dir), 'git worktree', c);
+  }
+});
+
+test('P3 roleAction: bash runs only the task-brief script of this plugin', () => {
+  const dir = repo('work/w1');
+  assert.equal(roleAction(`bash ${path.join(REPO_ROOT, 'skills', 'architect', 'scripts', 'task-brief')} p.md T1`, dir), null);
+  for (const c of ['bash /p/skills/architect/scripts/task-brief p.md T1', 'bash skills/architect/scripts/task-brief p.md T1', 'bash $R/skills/architect/scripts/task-brief']) {
+    assert.equal(roleAction(c, dir), 'program', c);
+  }
+});
+
+test('P4 roleAction: node runs only --test or a script of this plugin, with no code flag', () => {
+  const dir = repo('work/w1');
+  const S = path.join(REPO_ROOT, 'scripts');
+  for (const c of ['node --test tests/a.test.mjs tests/b.test.mjs', `node ${S}/tick.mjs . --json --session s1`, `node ${S}/queue.mjs . sync --session s1`]) {
+    assert.equal(roleAction(c, dir), null, c);
+  }
+  for (const c of ['node a.mjs', 'node -e x', 'node -p 1', 'node --eval x', 'node --print 1', 'node --import ./x.mjs --test', 'node --test -r ./x.cjs',
+    'node --require=./x.cjs --test', `node --loader ./x.mjs ${S}/tick.mjs`, 'node --experimental-loader=./x.mjs --test', 'node --input-type=module',
+    `node ${S}/hooks/stop.mjs`, `node ${S}/lib/queue.mjs`, `node ${S}/../x.mjs`, 'node scripts/tick.mjs', 'node $S/tick.mjs', 'node']) {
+    assert.equal(roleAction(c, dir), 'node', c);
   }
 });
 
