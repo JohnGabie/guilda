@@ -68,10 +68,25 @@ const NO_CONVERSATION = 'No conversation found with session ID';
 const ERR_TAIL_CHARS = 512;
 /** The git subcommands of the allowed tool list (L51-2), with no `switch` (A6) and no `config`. */
 const GIT_SUBCOMMANDS = Object.freeze(['branch', 'rev-parse', 'worktree add', 'merge', 'status', 'log', 'add', 'commit', 'diff', 'show', '-C']);
-const QUEUE_SCRIPTS = Object.freeze(['queue', 'tick', 'watch', 'bus']);
-/** The folders of the project where a run never writes with Write or Edit. */
-const PROTECTED_DIRS = Object.freeze(['.claude', '.git', '.guilda']);
-/** The folders or files under the worktrees folder where a run never writes with Write or Edit. */
+/**
+ * The paths of the project, relative to its root, where a run never writes with Write or Edit (gitignore patterns).
+ * The task worktrees folder `.guilda/worktrees` is not in the list: the Executors of the run write there.
+ */
+const PROTECTED_PATHS = Object.freeze([
+  '.guilda/config.json',
+  '.guilda/queue/**',
+  '.guilda/bus/**',
+  '.guilda/supervisor/**',
+  '.guilda/security/**',
+  '.guilda/resume/**',
+  '.guilda/*.jsonl',
+  '.guilda/*.md',
+  '.claude/**',
+  '.git/**',
+]);
+/** The task worktrees folder in the project. */
+const PROJECT_WORKTREES = '.guilda/worktrees';
+/** The folders or files under each worktrees folder where a run never writes with Write or Edit. */
 const WORKTREE_PROTECTED = Object.freeze(['.git', '.claude']);
 const RESTART_LIMIT_TEXT = `needs-user: restart limit, ${RESTART_LIMIT} restarts in 60 min`;
 const CLAIM_LOST_TEXT = 'needs-user: the supervisor lost the claim of the queue and ended';
@@ -86,15 +101,21 @@ function touchMs() {
   return typeof v === 'string' && /^[0-9]{1,7}$/.test(v) && Number(v) > 0 ? Number(v) : CLAIM_TOUCH_MS;
 }
 
-/** The allowed tool list of a run (L51-2). Never a bare `Bash`. */
+/** The worktrees folder next to the project: `<parent>/<repo>.worktrees`. */
+const siblingWorktrees = (projectRoot) => path.join(path.dirname(projectRoot), `${path.basename(projectRoot)}.worktrees`);
+
+/**
+ * The allowed tool list of a run (L51-2). Never a bare `Bash`. One rule covers each script of this copy: the `*`
+ * comes right after the `/` with no space, because `:*` and ` *` need a space after the prefix.
+ */
 function allowedTools(projectRoot) {
-  const worktrees = path.join(path.dirname(projectRoot), `${path.basename(projectRoot)}.worktrees`);
+  const worktrees = siblingWorktrees(projectRoot);
   return [
-    ...QUEUE_SCRIPTS.map((n) => `Bash(node ${path.join(SCRIPTS, `${n}.mjs`)}:*)`),
+    `Bash(node ${SCRIPTS}/*)`,
     `Bash(bash ${path.join(PLUGIN_ROOT, 'skills', 'architect', 'scripts', 'task-brief')}:*)`,
     ...GIT_SUBCOMMANDS.map((s) => `Bash(git ${s}:*)`),
     'Bash(node --test:*)',
-    // A leading `/` before an absolute path makes an absolute path rule.
+    // A leading `/` before an absolute path makes an absolute path rule. The project rule covers `.guilda/worktrees`.
     ...[projectRoot, worktrees].flatMap((d) => [`Write(/${d}/**)`, `Edit(/${d}/**)`]),
     'Read',
     'Agent',
@@ -104,14 +125,14 @@ function allowedTools(projectRoot) {
 }
 
 /**
- * The deny rules of a run: no Write or Edit in the `.claude`, `.git` and `.guilda` folders of the project, and in the
- * `.git` and `.claude` folders or files under the worktrees folder. A deny rule wins over an allow rule.
+ * The deny rules of a run: no Write or Edit in the protected paths of the project, and in the `.git` and `.claude`
+ * folders or files under both worktrees folders. A deny rule wins over an allow rule.
  */
 function deniedTools(projectRoot) {
-  const worktrees = path.join(path.dirname(projectRoot), `${path.basename(projectRoot)}.worktrees`);
+  const roots = [path.join(projectRoot, PROJECT_WORKTREES), siblingWorktrees(projectRoot)];
   const targets = [
-    ...PROTECTED_DIRS.map((d) => `/${path.join(projectRoot, d)}/**`),
-    ...WORKTREE_PROTECTED.flatMap((d) => [`/${worktrees}/**/${d}`, `/${worktrees}/**/${d}/**`]),
+    ...PROTECTED_PATHS.map((p) => `/${projectRoot}/${p}`),
+    ...roots.flatMap((w) => WORKTREE_PROTECTED.flatMap((d) => [`/${w}/**/${d}`, `/${w}/**/${d}/**`])),
   ];
   return ['Write', 'Edit'].flatMap((tool) => targets.map((p) => `${tool}(${p})`));
 }

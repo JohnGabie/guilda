@@ -85,14 +85,28 @@ test('a message to supervisor does not end it', async () => {
   assert.equal(run.output(), '');
 });
 
-test('a pending message at the start ends it at once', async () => {
+test('with --include-pending, a pending message at the start ends it at once', async () => {
   const dir = project();
   const msg = send(dir, 'main');
-  const run = startWait(dir, ['--interval', '3600']);
+  const run = startWait(dir, ['--interval', '3600', '--include-pending']);
   const r = await within(run, FAST_MS);
   assert.ok(r, 'the wait ended');
   assert.equal(r.code, 0);
   assert.equal(r.out.trim(), `message main ${msg.id}`);
+});
+
+test('a pending message from before the start does not end it; a new message does', async () => {
+  const dir = project();
+  send(dir, 'architect', 'old notice');
+  send(dir, 'main', 'old report');
+  const run = startWait(dir);
+  await sleep(SLOW_MS);
+  assert.equal(run.output(), '', 'the old messages do not end the wait');
+  const msg = send(dir, 'architect', 'new notice');
+  const r = await within(run, FAST_MS);
+  assert.ok(r, 'the wait ended');
+  assert.equal(r.code, 0);
+  assert.equal(r.out.trim(), `message architect ${msg.id}`);
 });
 
 test('the mailbox bytes do not change', async () => {
@@ -100,7 +114,7 @@ test('the mailbox bytes do not change', async () => {
   send(dir, 'main', 'one');
   send(dir, 'architect', 'two');
   const before = busSnapshot(dir);
-  const run = startWait(dir);
+  const run = startWait(dir, ['--interval', '1', '--include-pending']);
   const r = await within(run, FAST_MS);
   assert.ok(r, 'the wait ended');
   assert.deepEqual(busSnapshot(dir), before);

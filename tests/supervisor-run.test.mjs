@@ -189,7 +189,7 @@ test('the argv has no --dangerously-skip-permissions', { timeout: TIMEOUT }, asy
     assert.ok(call.argv.includes('--verbose'));
     const tools = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
     assert.equal(tools.includes('Bash'), false, 'never a bare Bash');
-    assert.ok(tools.includes(`Bash(node ${path.join(REPO_ROOT, 'scripts', 'queue.mjs')}:*)`));
+    assert.ok(tools.includes(`Bash(node ${path.join(REPO_ROOT, 'scripts')}/*)`));
     assert.ok(tools.includes(`Write(/${fs.realpathSync(fx.dir)}/**)`));
     assert.equal(tools.some((x) => x.startsWith('Bash(git switch')), false);
     assert.equal(call.cwd, fs.realpathSync(fx.dir));
@@ -222,18 +222,85 @@ test('a start record with no exit record gives --resume', { timeout: TIMEOUT }, 
   assert.ok(Date.parse(own[0].t) <= cb.t);
 });
 
-test('the argv denies Write and Edit in .claude, .git and .guilda of the project and in .git and .claude of the worktrees', { timeout: TIMEOUT }, async (t) => {
+const PROTECTED = ['.guilda/config.json', '.guilda/queue/**', '.guilda/bus/**', '.guilda/supervisor/**', '.guilda/security/**', '.guilda/resume/**', '.guilda/*.jsonl', '.guilda/*.md', '.claude/**', '.git/**'];
+
+test('the argv denies Write and Edit in the protected paths of the project and in .git and .claude of both worktrees folders', { timeout: TIMEOUT }, async (t) => {
   const { fx, calls: c } = await s5118(t);
   const root = fs.realpathSync(fx.dir);
-  const worktrees = path.join(path.dirname(root), `${path.basename(root)}.worktrees`);
+  const roots = [path.join(root, '.guilda', 'worktrees'), path.join(path.dirname(root), `${path.basename(root)}.worktrees`)];
   const want = [];
   for (const tool of ['Write', 'Edit']) {
-    for (const d of ['.claude', '.git', '.guilda']) want.push(`${tool}(/${path.join(root, d)}/**)`);
-    for (const d of ['.git', '.claude']) want.push(`${tool}(/${worktrees}/**/${d})`, `${tool}(/${worktrees}/**/${d}/**)`);
+    for (const p of PROTECTED) want.push(`${tool}(/${root}/${p})`);
+    for (const w of roots) for (const d of ['.git', '.claude']) want.push(`${tool}(/${w}/**/${d})`, `${tool}(/${w}/**/${d}/**)`);
   }
   for (const call of c) {
     const denied = call.argv.slice(call.argv.indexOf('--disallowedTools') + 1, call.argv.indexOf('--output-format'));
     assert.deepEqual([...denied].sort(), [...want].sort());
+  }
+});
+
+/** The regular expression of one absolute gitignore path pattern of a rule: `**` crosses folders, `*` does not. */
+function globRe(pattern) {
+  const abs = pattern.replace(/^\/\//, '/');
+  let re = '';
+  for (let i = 0; i < abs.length; i++) {
+    if (abs.startsWith('/**/', i)) {
+      re += '(?:/.*)?/';
+      i += 3;
+    } else if (abs.startsWith('/**', i) && i + 3 === abs.length) {
+      re += '/.*';
+      i += 2;
+    } else if (abs.startsWith('**', i)) {
+      re += '.*';
+      i += 1;
+    } else if (abs[i] === '*') re += '[^/]*';
+    else re += abs[i].replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`);
+}
+
+/** The path patterns of the rules of `tool` in a list, as regular expressions. */
+const rulesOf = (list, tool) => list.filter((r) => r.startsWith(`${tool}(`)).map((r) => globRe(r.slice(tool.length + 1, -1)));
+
+test('Write and Edit stay allowed in both worktrees folders and are denied in the queue', { timeout: TIMEOUT }, async (t) => {
+  const { fx, calls: c } = await s5118(t);
+  const root = fs.realpathSync(fx.dir);
+  const sibling = path.join(path.dirname(root), `${path.basename(root)}.worktrees`);
+  const open = [path.join(root, '.guilda', 'worktrees', 'T1-1', 'one.txt'), path.join(root, '.guilda', 'worktrees', 'T1-1', 'src', 'a.mjs'), path.join(sibling, 'task-T1', 'one.txt')];
+  const closed = [
+    path.join(root, '.guilda', 'queue', 'state.json'),
+    path.join(root, '.guilda', 'bus', 'architect.jsonl'),
+    path.join(root, '.guilda', 'config.json'),
+    path.join(root, '.guilda', 'audit.jsonl'),
+    path.join(root, '.guilda', 'rules.md'),
+    path.join(root, '.claude', 'settings.json'),
+    path.join(root, '.git', 'config'),
+    path.join(root, '.guilda', 'worktrees', 'T1-1', '.git'),
+    path.join(root, '.guilda', 'worktrees', 'T1-1', '.claude', 'settings.json'),
+    path.join(sibling, 'task-T1', '.git'),
+  ];
+  for (const call of c) {
+    const allowed = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
+    const denied = call.argv.slice(call.argv.indexOf('--disallowedTools') + 1, call.argv.indexOf('--output-format'));
+    for (const tool of ['Write', 'Edit']) {
+      const allow = rulesOf(allowed, tool);
+      const deny = rulesOf(denied, tool);
+      for (const p of open) {
+        assert.ok(allow.some((re) => re.test(p)), `${tool} allowed: ${p}`);
+        assert.equal(deny.some((re) => re.test(p)), false, `${tool} not denied: ${p}`);
+      }
+      for (const p of closed) assert.ok(deny.some((re) => re.test(p)), `${tool} denied: ${p}`);
+    }
+  }
+});
+
+test('the allowed list has one rule for the plugin scripts and no rule for one script', { timeout: TIMEOUT }, async (t) => {
+  const { calls: c } = await s5118(t);
+  const scripts = path.join(REPO_ROOT, 'scripts');
+  for (const call of c) {
+    const allowed = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
+    const node = allowed.filter((r) => r.startsWith('Bash(node '));
+    assert.deepEqual([...node].sort(), [`Bash(node ${scripts}/*)`, 'Bash(node --test:*)'].sort());
   }
 });
 
