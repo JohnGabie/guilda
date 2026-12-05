@@ -4,12 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
-import { awayPath, readAway, awayGuard, setAway, clearAway } from '../scripts/lib/away.mjs';
+import { REPO_ROOT, tempProject, MINIMAL_CONFIG, testEnv } from './helpers.mjs';
+import { awayPath, readAway, awayGuard, setAway, clearAway, architectSide } from '../scripts/lib/away.mjs';
 
 const AWAY = path.join(REPO_ROOT, 'scripts', 'away.mjs');
 const NEUTRAL = 'This waits. Go on with the rest.';
 const agent = { agent_id: 'a-1', agent_type: 'guilda:executor' };
+// The guard reads the role from process.env by default: a test run inside a supervisor run must not change the results.
+delete process.env.GUILDA_ROLE;
 
 /** A temp state folder for one test; the guard reads XDG_STATE_HOME at call time. */
 function stateHome() {
@@ -35,7 +37,7 @@ const call = (dir, tool, toolInput, who = {}) => ({ hook_event_name: 'PreToolUse
 const bash = (dir, command, who = {}) => call(dir, 'Bash', { command }, who);
 
 function cli(dir, args, env = {}) {
-  const r = spawnSync(process.execPath, [AWAY, dir, ...args], { encoding: 'utf8', cwd: dir, env: { ...process.env, ...env } });
+  const r = spawnSync(process.execPath, [AWAY, dir, ...args], { encoding: 'utf8', cwd: dir, env: testEnv(env) });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
@@ -237,6 +239,43 @@ test('R40: a merge, rebase or cherry-pick is refused only on main or master', ()
   const g = awayGuard(dir, bash(plain, 'git merge x', {}));
   assert.equal(g.rule, 'R40');
   assert.equal(g.refusal, NEUTRAL);
+});
+
+// 0.5.1 F5 (A3): the supervisor run of the launcher has the env role `supervisor`. It is never the Architect side.
+const ROLE = { GUILDA_ROLE: 'supervisor' };
+
+test('architectSide is false for the supervisor role, also with no agent_id and no claim', () => {
+  stateHome();
+  const dir = project();
+  assert.equal(architectSide(dir, bash(dir, 'ls'), {}), true);
+  assert.equal(architectSide(dir, bash(dir, 'ls'), ROLE), false);
+  assert.equal(architectSide(dir, bash(dir, 'ls'), { GUILDA_ROLE: 'architect' }), true);
+});
+
+test('role supervisor: merge on main, tag and push are refused with the neutral text; merge on work/w1 and tag -l pass', () => {
+  stateHome();
+  const dir = project({ git: true });
+  spawnSync('git', ['commit', '--allow-empty', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
+  spawnSync('git', ['checkout', '-B', 'main'], { cwd: dir, stdio: 'ignore' });
+  for (const c of ['git merge task/T1', 'git tag v1', 'git push', 'GUILDA_ROLE= git push']) {
+    const g = awayGuard(dir, bash(dir, c), ROLE);
+    assert.equal(g?.rule, 'R40', c);
+    assert.equal(g.refusal, NEUTRAL, c);
+    assert.equal(g.reason, undefined, c);
+  }
+  // The main session (no role) is not away: the merge on main and the tag pass (the 0.5.0 result).
+  for (const c of ['git merge task/T1', 'git tag v1']) assert.equal(awayGuard(dir, bash(dir, c), {}), null, c);
+  spawnSync('git', ['checkout', '-b', 'work/w1'], { cwd: dir, stdio: 'ignore' });
+  for (const c of ['git merge task/T1', 'git tag -l', 'git tag']) assert.equal(awayGuard(dir, bash(dir, c), ROLE), null, c);
+  assert.equal(awayGuard(dir, bash(dir, 'git tag v1'), ROLE).rule, 'R40');
+});
+
+test('role supervisor: a read of the away folder is refused (R39)', () => {
+  stateHome();
+  const dir = project();
+  setAway(dir);
+  assert.equal(awayGuard(dir, call(dir, 'Read', { file_path: awayPath(dir) }), {}), null);
+  assert.equal(awayGuard(dir, call(dir, 'Read', { file_path: awayPath(dir) }), ROLE).rule, 'R39');
 });
 
 test('X9: an away file that cannot be read or parsed counts as set (R40)', (t) => {

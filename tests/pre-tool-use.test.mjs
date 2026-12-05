@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT } from './helpers.mjs';
+import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT, testEnv } from './helpers.mjs';
 
 const SCRIPT = 'scripts/hooks/pre-tool-use.mjs';
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -654,7 +654,7 @@ const rawHook = (dir, text) =>
     input: text,
     encoding: 'utf8',
     cwd: dir,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: REPO_ROOT },
+    env: testEnv({ CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: REPO_ROOT }),
   });
 const queuePath = (dir, name) => path.join(dir, '.guilda', 'queue', name);
 
@@ -761,7 +761,7 @@ test('R32: an error in the check refuses the call with one record (fail closed)'
     input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'ls' }, cwd: dir }),
     encoding: 'utf8',
     cwd: dir,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: REPO_ROOT, GUILDA_TEST_HOOK_THROW: '1' },
+    env: testEnv({ CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: REPO_ROOT, GUILDA_TEST_HOOK_THROW: '1' }),
   });
   assert.equal(assertDeny({ code: r.status, stdout: r.stdout }), 'R32: cannot check the call');
   const v = violations(dir);
@@ -791,7 +791,7 @@ function busProject() {
 const sendCmd = (from) => `node "${BUS_SCRIPT}" . send --from ${from} --to architect --type notice --text "hi > there"`;
 /** Run the hook with exactly this entry point value ('none': no value) and this GUILDA_ADDRESS ('none': no value). */
 function hookEnv(dir, input, { entry = 'cli', address, env = {}, raw } = {}) {
-  const e = { ...process.env, ...env, CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: REPO_ROOT };
+  const e = testEnv({ ...env, CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: REPO_ROOT });
   delete e.GUILDA_ADDRESS;
   if (address !== undefined) e.GUILDA_ADDRESS = address;
   if (entry === 'none') delete e.CLAUDE_CODE_ENTRYPOINT;
@@ -1343,6 +1343,258 @@ test('S51-6: bus.mjs pending is not checked by the hook (documented in docs/SECU
   const run = (command) => hookEnv(dir, sub(dir, 'Bash', { command }));
   assertAllow(run('node scripts/bus.mjs . pending --address supervisor'));
   assertAllow(run(`node scripts/bus.mjs . pending --address ${BOUND}`));
+});
+
+// 0.5.1 F5 T4: the R36 law and the R40 law of the supervisor role. The hook reads only its own env (A3).
+const R36_REASON = 'R36: only the launcher starts the supervisor, and only the Architect side runs it';
+const NEUTRAL_TEXT = 'This waits. Go on with the rest.';
+const LAUNCH = `node ${path.join(REPO_ROOT, 'scripts', 'supervisor-launch.mjs')} . start --auto --session s1`;
+/** Run the hook with a temp state folder, and the env role only when `role` is set. */
+function roleHook(dir, input, role) {
+  const env = { XDG_STATE_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'guilda-role-state-')) };
+  if (role !== undefined) env.GUILDA_ROLE = role;
+  return runHook(SCRIPT, input, dir, env);
+}
+const mainBash = (dir, command, extra = {}) =>
+  ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd: dir, session_id: 's1', ...extra });
+const agentBash = (dir, command) => mainBash(dir, command, { agent_id: 'a1', agent_type: 'guilda:executor' });
+/** A git project with a .guilda folder and one commit, on `branch`. */
+function branchProject(branch) {
+  const dir = fs.realpathSync(tempProject({ config: MINIMAL_CONFIG, git: true }));
+  spawnSync('git', ['commit', '--allow-empty', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
+  spawnSync('git', ['checkout', '-B', branch], { cwd: dir, stdio: 'ignore' });
+  return dir;
+}
+/** A worktree of `dir` on a new branch `branch`, in a new temp folder. */
+function worktree(dir, branch) {
+  const wt = path.join(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'guilda role wt '))), 'w');
+  assert.equal(spawnSync('git', ['worktree', 'add', '-b', branch, wt], { cwd: dir, stdio: 'ignore' }).status, 0);
+  return wt;
+}
+const ruleOf = (dir) => violations(dir).map((v) => v.rule);
+
+test('S51-22: claude with guilda:supervisor and a launcher start from an agent are refused; the launcher from the main session passes', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'claude -p --agent guilda:supervisor'))), R36_REASON);
+  assert.equal(assertDeny(roleHook(dir, agentBash(dir, LAUNCH))), R36_REASON);
+  assert.deepEqual(ruleOf(dir), ['R36', 'R36']);
+  assertAllow(roleHook(dir, mainBash(dir, LAUNCH)));
+  assert.deepEqual(violations(dir).map((v) => v.level), ['law', 'law']);
+});
+
+test('launcher stop from an agent is refused', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  assert.equal(assertDeny(roleHook(dir, agentBash(dir, 'node scripts/supervisor-launch.mjs . stop'))), R36_REASON);
+  // A variable word after node is also a possible queue script call: R32 refuses it for an agent first.
+  assert.match(assertDeny(roleHook(dir, agentBash(dir, 'node scripts/supervisor-launch.mjs . $SUB'))), /^R3[26]: /);
+  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'node scripts/supervisor-launch.mjs . $SUB'), 'supervisor')), R36_REASON);
+  assert.equal(assertDeny(roleHook(dir, agentBash(dir, 'node scripts/supervisor-launch.mjs .'))), R36_REASON);
+  assertAllow(roleHook(dir, mainBash(dir, 'node scripts/supervisor-launch.mjs . stop')));
+});
+
+test('launcher status from an agent passes', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  assertAllow(roleHook(dir, agentBash(dir, 'node scripts/supervisor-launch.mjs . status')));
+  assertAllow(roleHook(dir, mainBash(dir, 'node scripts/supervisor-launch.mjs . status'), 'supervisor'));
+});
+
+test('role supervisor: a launcher start or stop is refused', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const sub of ['start', 'stop']) {
+    assert.equal(assertDeny(roleHook(dir, mainBash(dir, `node scripts/supervisor-launch.mjs . ${sub}`), 'supervisor')), R36_REASON, sub);
+  }
+});
+
+test('claude --agent $A is refused', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'claude --agent $A -p go'))), R36_REASON);
+});
+
+test('sh -c "claude --agent guilda:supervisor" is refused', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'sh -c "claude --agent guilda:supervisor"'))), R36_REASON);
+  assert.equal(assertDeny(roleHook(dir, agentBash(dir, 'eval claude -p --agent=guilda:supervisor'))), R36_REASON);
+});
+
+test('R36 also holds in a folder with no .guilda', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda bare '));
+  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'claude -p --agent guilda:supervisor'))), R36_REASON);
+});
+
+test('role supervisor: git merge on main is refused', () => {
+  const dir = branchProject('main');
+  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'git merge task/T1'), 'supervisor')), NEUTRAL_TEXT);
+  assert.deepEqual(ruleOf(dir), ['R40']);
+});
+
+test('role supervisor: git merge on work/w1 passes', () => {
+  const dir = branchProject('work/w1');
+  assertAllow(roleHook(dir, mainBash(dir, 'git merge task/T1'), 'supervisor'));
+});
+
+test('role supervisor: git -C <work worktree> merge passes when the worktree is on work/w1', () => {
+  const dir = branchProject('main');
+  const wt = worktree(dir, 'work/w1');
+  assertAllow(roleHook(dir, mainBash(dir, `git -C '${wt}' merge task/T1`), 'supervisor'));
+});
+
+test('role supervisor: git -C <worktree on main> merge is refused', () => {
+  const dir = branchProject('main');
+  const wt = worktree(dir, 'work/w1');
+  assert.equal(assertDeny(roleHook(dir, mainBash(wt, `git -C '${dir}' merge task/T1`), 'supervisor')), NEUTRAL_TEXT);
+  assert.equal(assertDeny(roleHook(dir, mainBash(wt, 'git -C "$MAIN" merge task/T1'), 'supervisor')), NEUTRAL_TEXT);
+});
+
+test('role supervisor: git tag v1 is refused, git tag -l passes', () => {
+  const dir = branchProject('work/w1');
+  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'git tag v1'), 'supervisor')), NEUTRAL_TEXT);
+  assert.deepEqual(ruleOf(dir), ['R40']);
+  assertAllow(roleHook(dir, mainBash(dir, 'git tag -l'), 'supervisor'));
+});
+
+test('role supervisor: git push is refused', () => {
+  const dir = branchProject('work/w1');
+  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'git push origin work/w1'), 'supervisor')), NEUTRAL_TEXT);
+});
+
+test('role supervisor: GUILDA_ROLE= git push in the command text is still refused', () => {
+  const dir = branchProject('work/w1');
+  // The role change itself is refused by R36 (F5); without it, R40 still refuses (the role comes from the hook env).
+  for (const c of ['GUILDA_ROLE= git push', 'env GUILDA_ROLE=architect git push', 'GUILDA_ROLE= git tag v1']) {
+    assert.equal(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), R36_REASON, c);
+  }
+  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'git push'), 'supervisor')), NEUTRAL_TEXT);
+});
+
+test('role supervisor: a read of the away folder is refused (R39)', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const state = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'guilda-role-state-')), 'guilda', 's', 'x.json');
+  const input = { hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: state }, cwd: dir, session_id: 's1' };
+  const xdg = path.dirname(path.dirname(path.dirname(state)));
+  const run = (role) => runHook(SCRIPT, input, dir, role ? { XDG_STATE_HOME: xdg, GUILDA_ROLE: role } : { XDG_STATE_HOME: xdg });
+  assertAllow(run());
+  assert.equal(assertDeny(run('supervisor')), NEUTRAL_TEXT);
+  assert.deepEqual(ruleOf(dir), ['R39']);
+});
+
+test('no role: the main session merges on main when the user is not away (0.5.0 result)', () => {
+  const dir = branchProject('main');
+  assertAllow(roleHook(dir, mainBash(dir, 'git merge task/T1')));
+  assertAllow(roleHook(dir, mainBash(dir, 'git tag v1')));
+});
+
+test('runHook removes GUILDA_ROLE of the test run unless the test sets it', () => {
+  const dir = branchProject('main');
+  const before = process.env.GUILDA_ROLE;
+  process.env.GUILDA_ROLE = 'supervisor';
+  try {
+    assertAllow(runHook(SCRIPT, mainBash(dir, 'git merge task/T1'), dir));
+    assert.equal(assertDeny(runHook(SCRIPT, mainBash(dir, 'git merge task/T1'), dir, { GUILDA_ROLE: 'supervisor' })), NEUTRAL_TEXT);
+  } finally {
+    if (before === undefined) delete process.env.GUILDA_ROLE;
+    else process.env.GUILDA_ROLE = before;
+  }
+});
+
+// The Security review of T4 (F1 to F5): each bypass form of the report.
+const roleDeny = (dir, command, cwd = dir) => assertDeny(roleHook(dir, mainBash(cwd, command), 'supervisor'));
+const roleAllow = (dir, command, cwd = dir) => assertAllow(roleHook(dir, mainBash(cwd, command), 'supervisor'));
+
+test('F1 role supervisor: git after a wrapper is read (timeout, nohup, xargs)', () => {
+  const dir = branchProject('main');
+  const wt = worktree(dir, 'work/w1');
+  for (const c of ['timeout 60 git push', `nohup git -C '${dir}' merge x`, 'echo x | xargs git push', 'xargs git', 'sudo git push']) {
+    assert.equal(roleDeny(dir, c, wt), NEUTRAL_TEXT, c);
+  }
+  roleAllow(dir, `timeout 60 git -C '${wt}' merge task/T1`, wt);
+});
+
+test('F2 role supervisor: pull, a variable cd, GIT_DIR, --git-dir, --work-tree and an earlier checkout make the branch unknown', () => {
+  const dir = branchProject('main');
+  const wt = worktree(dir, 'work/w1');
+  for (const c of [
+    'git pull',
+    'cd "$MAIN" && git merge task/T1',
+    `GIT_DIR='${dir}/.git' git merge task/T1`,
+    `export GIT_WORK_TREE='${dir}'; git merge task/T1`,
+    `git --git-dir='${dir}/.git' merge task/T1`,
+    `git --work-tree '${dir}' merge task/T1`,
+    'git checkout main && git merge task/T1',
+    'git switch main; git merge task/T1',
+  ]) {
+    assert.equal(roleDeny(dir, c, wt), NEUTRAL_TEXT, c);
+  }
+  roleAllow(dir, 'git merge task/T1', wt);
+  roleAllow(dir, `cd '${wt}' && git merge task/T1`, dir);
+});
+
+test('F3 role supervisor: aliases, config-env and each git subcommand off the role list are refused', () => {
+  const dir = branchProject('work/w1');
+  for (const c of [
+    'git -c alias.m=push m',
+    "git -c 'Alias.x=!git push' x",
+    'git --config-env=alias.x=X x',
+    'git config alias.p push',
+    'git config --global alias.p push',
+    'git config include.path ../x',
+    'git update-ref refs/heads/main HEAD',
+    'git fetch . work/w1:main',
+    'git rebase main',
+    'git cherry-pick abc',
+    'git reset --hard main',
+    'git stash',
+    'git stash pop',
+    'git branch -f main HEAD',
+    'git branch -D master',
+    'git branch -M work/w1 main',
+    'git checkout -B main',
+    'git switch -C main',
+    'git worktree add -B main ../x',
+    'git $SUB',
+    'git --exec-path=/x merge y',
+  ]) {
+    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+  }
+  for (const c of [
+    'git status', 'git log --oneline -3', 'git diff HEAD', 'git show HEAD', 'git add a.txt', 'git rev-parse HEAD',
+    'git ls-files', 'git cat-file -t HEAD', 'git stash list', 'git restore a.txt', 'git config user.name',
+    'git branch task/T1', 'git branch task/T2 main', 'git switch task/T1', 'git checkout -b task/T3',
+    'git worktree add -b task/T4 ../wt4 work/w1', 'git tag', 'git --no-pager log -1',
+  ]) {
+    roleAllow(dir, c);
+  }
+});
+
+test('F4: an open program word or script word that can be claude, the launcher or the agent is refused', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  // A brace program word ({claude,x}) is refused by R38 first (a brace can match cswap); the unit test covers it.
+  for (const c of ['$C --agent guilda:supervisor', 'cl?ude --agent guilda:supervisor', 'claude --agent guilda:super*', 'claude --agent "guilda:$R"']) {
+    assert.equal(assertDeny(roleHook(dir, mainBash(dir, c))), R36_REASON, c);
+  }
+  for (const c of ['node scripts/supervisor-l*.mjs . start', 'node $S . start', 'node scripts/$S . stop', '$L . start', 'node scripts/supervisor-{launch,x}.mjs . stop']) {
+    // For an agent, R32 can refuse the same open word first (a possible queue script); each refusal holds.
+    assert.match(assertDeny(roleHook(dir, agentBash(dir, c))), /^R3[26]: /, c);
+    assert.equal(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), R36_REASON, c);
+  }
+  // A literal word that cannot be the launcher passes; the main session runs its own variable program word.
+  assertAllow(roleHook(dir, agentBash(dir, 'node ${ROOT}/scripts/ste-check.mjs core/rules.md')));
+  assertAllow(roleHook(dir, mainBash(dir, '$EDITOR notes.txt')));
+});
+
+test('F5: an agent and the role start no claude, set no GUILDA_ROLE, and do not unset it', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const forms = ['claude -p hi', 'nohup claude -p hi &', 'timeout 9 claude', 'xargs claude', 'find . -exec claude {} ;', '$C -p hi',
+    'GUILDA_ROLE=x node a.mjs', 'export GUILDA_ROLE=x', 'unset GUILDA_ROLE', 'env -u GUILDA_ROLE node a.mjs', 'env -uGUILDA_ROLE node a.mjs',
+    'env --unset=GUILDA_ROLE node a.mjs'];
+  for (const c of forms) {
+    assert.equal(assertDeny(roleHook(dir, agentBash(dir, c))), R36_REASON, c);
+    assert.equal(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), R36_REASON, c);
+  }
+  // The main session with no role keeps them; a command that only names them passes for an agent.
+  assertAllow(roleHook(dir, mainBash(dir, 'claude -p hi')));
+  assertAllow(roleHook(dir, mainBash(dir, 'unset GUILDA_ROLE')));
+  assertAllow(roleHook(dir, agentBash(dir, 'grep -n GUILDA_ROLE scripts/lib/supervisor-guard.mjs')));
+  assertAllow(roleHook(dir, agentBash(dir, 'grep -rn claude docs')));
 });
 
 test('S51-9: a split name for the queue script is refused by R32', () => {

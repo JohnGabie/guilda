@@ -15,7 +15,7 @@ const LEVELS = {
   R10: 'gate', R11: 'gate', R12: 'gate', R13: 'judgment', R14: 'judgment', R15: 'gate', R16: 'gate', R17: 'gate',
   R18: 'law', R19: 'law', R20: 'law', R21: 'gate', R22: 'gate', R23: 'gate', R24: 'gate', R25: 'judgment',
   R26: 'gate', R27: 'judgment', R28: 'law', R30: 'law', R31: 'gate', R32: 'law',
-  R34: 'law', R35: 'gate', R36: 'gate', R37: 'law', R38: 'law', R39: 'law', R40: 'law', R41: 'law',
+  R34: 'law', R35: 'gate', R36: 'law', R37: 'law', R38: 'law', R39: 'law', R40: 'law', R41: 'law',
 };
 
 /** Map rule ID → full block text (heading + 3 lines). */
@@ -77,10 +77,17 @@ test('R35 has the level gate', () => {
   assert.equal(blocks(read('core/rules.md')).R35?.level, 'gate');
 });
 
-test('R36 has the level gate, and its Rule: line is the text of the design', () => {
+test('R36 has the level law, and its Rule: line is the text of 0.5.1 F5', () => {
   const r36 = blocks(read('core/rules.md')).R36;
-  assert.equal(r36?.level, 'gate');
-  assert.match(r36.text, /Rule: +Start the supervisor only on the user's request, and let no hook start it or ask for it\./);
+  assert.equal(r36?.level, 'law');
+  assert.match(r36.text, /^### R36 — Only the launcher starts the supervisor\n/);
+  assert.match(r36.text, /\nRule: +Start the supervisor only through the launcher script, and let no hook start it or ask for it\.\n/);
+  assert.match(r36.text, /\nWhy: +No hook checks the plan, but the launcher checks it and records each start and stop \(D15 G5, changed by the user on 2026-12-04\)\.\n/);
+  assert.match(r36.text, /\nCheck: law — PreToolUse refuses a Bash command that runs `claude` with the agent `guilda:supervisor`\. It also refuses a launcher `start` or `stop` from an agent or from the supervisor run\. From them, it also refuses each `claude` start and each change of `GUILDA_ROLE`\. The gate part: the hooks test fails when a hook command starts a Claude Code session, a `\/loop` or the launcher\. It also fails when a hook prints an offer to start the supervisor\.$/);
+});
+
+test('R40 Check line names the supervisor role and the tag', () => {
+  assert.match(blocks(read('core/rules.md')).R40.text, /Check: law — .* from each caller other than the Architect side\. It refuses them from the Architect side while the away file is set\. From the supervisor run of the launcher \(env role `supervisor`\), it also refuses a tag and each git subcommand that is not on its list\.$/);
 });
 
 test('R34 Check line names the key folder', () => {
@@ -125,7 +132,8 @@ test('glossary has the process terms in the fixed line format', () => {
     'verdict', 'process level', 'security zone', 'review unit', 'domain skill', 'triage', 'mutant', 'field report',
     'lab report', 'Lab group', 'block', 'agent ID', 'address', 'mailbox', 'binding table',
     'user channel', 'user record', 'queue journal', 'signal', 'audit log', 'block index',
-    'cost record', 'supervisor', 'claim', 'pace', 'usage source', 'Security Lead', 'Security Executor', 'council', 'Judge', 'away mode', 'held'];
+    'cost record', 'supervisor', 'claim', 'pace', 'usage source', 'Security Lead', 'Security Executor', 'council', 'Judge', 'away mode', 'held',
+    'launcher', 'supervisor wrapper'];
   const lines = read('core/glossary.md').split(/\r?\n/).filter((l) => l.startsWith('- **'));
   const re = /^- \*\*([^*]+)\*\*: .+?\. Forbidden: [^.,]+(?:, [^.,]+)*\.$/;
   for (const line of lines) assert.match(line, re);

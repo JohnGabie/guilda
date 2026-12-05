@@ -52,6 +52,8 @@ Source: guilda design, sections 6 and 7.
 - **Judge**: the council agent that opens the session, gives the floor and closes it, with no view on the merit. Forbidden: moderator, chair.
 - **away mode**: the state, held by code, in which the user is not present and the decisions of the user wait (D48). Forbidden: offline mode, idle mode.
 - **held**: the queue state of a task that waits, with no reason in the queue (D14, D48). Forbidden: frozen, parked.
+- **launcher**: the script that starts, stops and reports the supervisor of one project, and records each start and stop. Forbidden: starter, bootstrapper, daemon.
+- **supervisor wrapper**: the process that the launcher starts, which runs the supervisor runs one after another, sleeps between them, and starts a dead run again. Forbidden: daemon, watchdog.
 
 ## Approval of the terms
 

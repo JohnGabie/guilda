@@ -1,6 +1,6 @@
 # Security notes
 
-These notes state two limits of guilda 0.5.1. Neither limit is a secret boundary. Read them before you trust a check.
+These notes state three limits of guilda 0.5.1. Neither limit is a secret boundary. Read them before you trust a check.
 
 ## Bus pending
 
@@ -39,3 +39,7 @@ Safe form:
 1. Write the commands in a script file with the Write tool.
 2. Run the file with `node <script>`.
 3. Pass the session id as a literal, for example `--session s1`, not as `$SID`.
+
+## Supervisor role limits
+
+R36 and R40 read each shell command of the supervisor run as text. So they do not see an interpreter form (`node -e`, `python3 -c`), or a script file that the Write tool made and the run then runs.

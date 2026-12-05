@@ -34,13 +34,24 @@ export function tempProject({ config, rules, git } = {}) {
   return dir;
 }
 
-/** Run a hook script (path relative to the repository root) with JSON on stdin. */
-export function runHook(script, input, projectDir) {
+/**
+ * The env for a child process of a test: the env of the test run with no GUILDA_ROLE, then `extra`. A test that wants
+ * the supervisor role sets it in `extra`. So a test run inside a supervisor run (env role `supervisor`) gives the same
+ * results as a run in a plain shell.
+ */
+export function testEnv(extra = {}) {
+  const env = { ...process.env };
+  delete env.GUILDA_ROLE;
+  return { ...env, ...extra };
+}
+
+/** Run a hook script (path relative to the repository root) with JSON on stdin. `env` is added to testEnv(). */
+export function runHook(script, input, projectDir, env = {}) {
   const r = spawnSync(process.execPath, [path.join(REPO_ROOT, script)], {
     input: JSON.stringify(input),
     encoding: 'utf8',
     cwd: projectDir,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, CLAUDE_PLUGIN_ROOT: REPO_ROOT },
+    env: testEnv({ CLAUDE_PROJECT_DIR: projectDir, CLAUDE_PLUGIN_ROOT: REPO_ROOT, ...env }),
   });
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }

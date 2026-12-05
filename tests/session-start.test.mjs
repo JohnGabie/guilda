@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT } from './helpers.mjs';
+import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT, testEnv } from './helpers.mjs';
 import { loadConfig, SETUP_NOTICE } from '../scripts/lib/project.mjs';
 
 const PLUGIN_VERSION = JSON.parse(
@@ -253,7 +253,7 @@ function runHookWithRoot(dir, root) {
     input: JSON.stringify({ source: 'startup', cwd: dir }),
     encoding: 'utf8',
     cwd: dir,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: root },
+    env: testEnv({ CLAUDE_PROJECT_DIR: dir, CLAUDE_PLUGIN_ROOT: root }),
   });
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
@@ -294,7 +294,7 @@ test('context of 0.4.0: the R34 law line, the R35 heading with its Rule: line, a
   const lines = ctxOf('# Project rules\n').split('\n');
   assert.ok(lines.includes('### R34 — The bus changes only through the bus script (law — enforced by a hook)'));
   assert.ok(!lines.includes(RULE_BLOCKS.find((b) => b.id === 'R34').rule));
-  for (const [id, level] of [['R35', 'gate'], ['R36', 'gate']]) {
+  for (const [id, level] of [['R35', 'gate']]) {
     const b = RULE_BLOCKS.find((x) => x.id === id);
     assert.ok(b, id);
     const i = lines.indexOf(`### ${id} — ${b.title} (${level})`);
@@ -302,6 +302,46 @@ test('context of 0.4.0: the R34 law line, the R35 heading with its Rule: line, a
     assert.equal(lines[i + 1], b.rule);
   }
   assert.ok(!ctxOf('# Project rules\n').includes('R33'));
+});
+
+// 0.5.1 F5: R36 is a law, so the context has its one law line and not its Rule: line.
+test('context of 0.5.1: R36 is one law line', () => {
+  const lines = ctxOf('# Project rules\n').split('\n');
+  assert.ok(lines.includes('### R36 — Only the launcher starts the supervisor (law — enforced by a hook)'));
+  const r36 = RULE_BLOCKS.find((b) => b.id === 'R36');
+  assert.ok(r36);
+  assert.ok(!lines.includes(r36.rule));
+});
+
+// S51-22 (session start part): no hook command runs claude, /loop or the launcher, and the context and the
+// systemMessage of the session start have no offer to start the supervisor.
+const HOOK_RUNS = [/(?:^|[\s/"'`])claude(?:$|[\s"'`])/, /\/loop/, /supervisor-launch/];
+const OFFER = [/--agent[ =]guilda:supervisor/, /claude -p/, /\/loop/, /supervisor-launch/];
+test('S51-22: no hook command runs claude, /loop or the launcher', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'hooks', 'hooks.json'), 'utf8'));
+  const commands = Object.values(config.hooks).flat().flatMap((m) => m.hooks);
+  assert.ok(commands.length > 0);
+  for (const h of commands) {
+    const text = [h.command, ...(h.args ?? [])].join(' ');
+    for (const re of HOOK_RUNS) assert.doesNotMatch(text, re, text);
+    const script = (h.args ?? []).find((a) => a.endsWith('.mjs'));
+    if (script === undefined) continue;
+    const source = fs.readFileSync(path.join(REPO_ROOT, script.replace('${CLAUDE_PLUGIN_ROOT}/', '')), 'utf8');
+    assert.doesNotMatch(source, /supervisor-launch/, script);
+    assert.doesNotMatch(source, /['"`]\/loop/, script);
+    assert.doesNotMatch(source, /spawn(?:Sync)?\(\s*['"`]claude['"`]/, script);
+  }
+});
+
+test('S51-22: the session start prints no offer to start the supervisor', () => {
+  for (const source of ['startup', 'resume', 'clear', 'compact']) {
+    const r = run(tempProject({ config: MINIMAL_CONFIG, rules: '# Project rules\n' }), source);
+    assert.equal(r.code, 0);
+    if (r.stdout === '') continue;
+    const out = JSON.parse(r.stdout);
+    const text = `${out.hookSpecificOutput?.additionalContext ?? ''}\n${out.systemMessage ?? ''}`;
+    for (const re of OFFER) assert.doesNotMatch(text, re, source);
+  }
 });
 
 // The S47 fixture with session_id 's-1': the version notice, the extension notice and the session line show.

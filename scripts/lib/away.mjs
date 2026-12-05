@@ -9,6 +9,8 @@ import { spawnSync } from 'node:child_process';
 import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
 import { projectHash } from './project.mjs';
 import { liveClaim } from './queue-guard.mjs';
+// A cycle with supervisor-guard.mjs (it uses needsUserAction): each side calls the other only at run time.
+import { supervisorRole, roleAction } from './supervisor-guard.mjs';
 
 export const NEUTRAL = 'This waits. Go on with the rest.';
 export const SCHEMA_VERSION = 1;
@@ -25,6 +27,7 @@ const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
 const MAIN_BRANCHES = new Set(['main', 'master']);
 const BRANCH_MOVERS = new Set(['merge', 'rebase', 'cherry-pick']);
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--super-prefix', '--config-env']);
+const ENV_VALUE_OPTIONS = new Set(['-u', '--unset', '-C', '--chdir']);
 const MAX_DEPTH = 8;
 const GIT_TIMEOUT_MS = 5000;
 
@@ -256,9 +259,21 @@ export function readsAway(toolName, toolInput, cwd) {
 
 // ---- R40: actions that need the user ----
 
-function currentBranch(cwd) {
+/** The branch of the folder, or null when git cannot read it. */
+export function currentBranch(cwd) {
   const r = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd, encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
   return r.status === 0 ? r.stdout.trim() : null;
+}
+
+/** The words after each `env` word and its options and assignments (`env NAME= git push` runs git). */
+function skipEnv(words) {
+  let rest = words;
+  while (rest.length > 0 && path.basename(rest[0]) === 'env') {
+    let i = 1;
+    while (i < rest.length && (rest[i].startsWith('-') || /^[A-Za-z_]\w*=/.test(rest[i]))) i += ENV_VALUE_OPTIONS.has(rest[i]) ? 2 : 1;
+    rest = rest.slice(i);
+  }
+  return rest;
 }
 
 /** The first publish or user action in a command, as a short name, or null. */
@@ -285,20 +300,25 @@ export function needsUserAction(command, cwd0, depth = 0) {
       if (names[i] === 'report-send.mjs') return 'report-send';
       if (names[i] === 'council.mjs' && raw.slice(i + 1).includes('open')) return 'council open';
     }
-    const { rest } = stripPrefix(raw);
+    const rest = skipEnv(stripPrefix(raw).rest);
     const prog = rest[0] === undefined ? '' : path.basename(rest[0]).replace(/\.exe$/, '');
     if (prog === 'git') {
       let i = 1;
       let gitCwd = cwd;
       while (i < rest.length && rest[i].startsWith('-')) {
         const takes = GIT_VALUE_OPTIONS.has(rest[i]);
-        if (rest[i] === '-C' && rest[i + 1] !== undefined && !isVariable(rest[i + 1])) gitCwd = path.resolve(gitCwd, expand(rest[i + 1]));
+        // A -C folder from a variable cannot be read: its branch is unknown, and an unknown branch counts as main (X9).
+        if (rest[i] === '-C' && rest[i + 1] !== undefined) {
+          const dir = rest[i + 1];
+          const known = !isVariable(dir) && (gitCwd !== null || path.isAbsolute(expand(dir)));
+          gitCwd = known ? path.resolve(gitCwd ?? path.sep, expand(dir)) : null;
+        }
         i += takes ? 2 : 1;
       }
       const sub = rest[i];
       if (sub === 'push') return 'git push';
       if (BRANCH_MOVERS.has(sub)) {
-        const branch = currentBranch(gitCwd);
+        const branch = gitCwd === null ? null : currentBranch(gitCwd);
         if (branch === null || MAIN_BRANCHES.has(branch)) return `git ${sub}`;
       }
     } else if (prog === 'gh') {
@@ -320,9 +340,13 @@ export function needsUserAction(command, cwd0, depth = 0) {
 
 // ---- who calls ----
 
-/** The Architect side (5i, L4-1 NO-GO): no agent_id, and not the session of a live claim. */
-export function architectSide(projectDir, input) {
+/**
+ * The Architect side (5i, L4-1 NO-GO): no agent_id, not the session of a live claim, and not the supervisor run of the
+ * launcher (env role `supervisor`, 0.5.1 F5 A3).
+ */
+export function architectSide(projectDir, input, env = process.env) {
   if (!input || typeof input !== 'object') return false;
+  if (supervisorRole(env)) return false;
   if (input.agent_id !== undefined && input.agent_id !== null) return false;
   const held = liveClaim(projectDir);
   if (held.error) return false;
@@ -337,9 +361,10 @@ export function architectSide(projectDir, input) {
  *   in each state. The Architect side is refused while the user is away (or the state cannot be read).
  *   `reason` (for additionalContext) is set only on the Architect side;
  *   `action` names the refused action for the notice to the Architect.
+ * - R40 for the supervisor role (env role `supervisor`, 0.5.1 F5 A3): also a tag write (roleAction).
  * The refusal text is neutral and has no rule ID (U5-13); `rule` is for the violation record.
  */
-export function awayGuard(projectDir, input) {
+export function awayGuard(projectDir, input, env = process.env) {
   const refuse = (rule, extra = {}) => ({ refusal: NEUTRAL, rule, ...extra });
   if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.tool_name !== 'string') return refuse('R39');
   const tool = input.tool_name;
@@ -348,10 +373,10 @@ export function awayGuard(projectDir, input) {
   if (!ti || typeof ti !== 'object' || Array.isArray(ti)) return refuse('R39');
   if (tool === 'Bash' && typeof ti.command !== 'string') return refuse('R39');
   const cwd = typeof input.cwd === 'string' && input.cwd !== '' ? input.cwd : projectDir;
-  const architect = architectSide(projectDir, input);
+  const architect = architectSide(projectDir, input, env);
   if (!architect && readsAway(tool, ti, cwd)) return refuse('R39');
   if (tool !== 'Bash') return null;
-  const action = needsUserAction(ti.command, cwd);
+  const action = supervisorRole(env) ? roleAction(ti.command, cwd) : needsUserAction(ti.command, cwd);
   if (action === null) return null;
   // A caller that is not the Architect side is refused in each state, so the refusal is no sign of the absence.
   if (!architect) return refuse('R40', { action });

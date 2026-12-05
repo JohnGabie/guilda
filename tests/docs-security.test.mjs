@@ -21,6 +21,13 @@ test('S51-5: the Bus pending section says what pending shows', () => {
   assert.match(s, /R34/);
 });
 
+test('T4: the supervisor role limits name the interpreter forms and a script file of the Write tool', () => {
+  const s = section('Supervisor role limits');
+  assert.match(s, /R36 and R40/);
+  assert.match(s, /node -e/);
+  assert.match(s, /Write tool/);
+});
+
 test('S51-7: the R32 section lists the refused forms and the safe form', () => {
   const s = section('Commands that R32 refuses');
   assert.match(s, /variable as a program word/);
