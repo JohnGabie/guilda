@@ -292,23 +292,65 @@ test('role supervisor: merge on main, tag and push are refused with the neutral 
   assert.equal(awayGuard(dir, bash(dir, 'git tag v1'), ROLE).rule, 'R40');
 });
 
+// LV2: the exact refusal texts of the role, written out (not computed from the code under test).
+const LIT = {
+  syntax: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); no ; && | $( or redirection except 2>&1; use git -C <worktree>.',
+  shellWord: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); shell words (set, export, eval, source) are not allowed.',
+  assignment: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); no VAR=value word; pass the value as an argument.',
+  open: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); the program word must be literal, with no variable, glob or brace.',
+  program: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); this program is not on the list.',
+  find: 'R40: under the supervisor run, find may not run a program or write a file (no -exec, -delete, -fprint).',
+  claude: 'R40: under the supervisor run, claude runs only "claude plugin eval ..." with no permission, tool or plugin flag.',
+  node: 'R40: under the supervisor run, node runs only "node --test <files>" or a script of the plugin scripts folder. Use no flag that loads or runs other code.',
+  git: 'R40: under the supervisor run, this git call is not allowed. The role runs one read git call or one git call of the role rules per Bash call, with git -C <worktree>.',
+};
+
+test('LV2: literal refusal texts of the role, one per class; user items stay neutral', () => {
+  stateHome();
+  const dir = project({ git: true });
+  spawnSync('git', ['commit', '--allow-empty', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
+  spawnSync('git', ['checkout', '-B', 'main'], { cwd: dir, stdio: 'ignore' });
+  const cases = [
+    ['git status > /tmp/x', LIT.syntax],
+    ['eval ls', LIT.shellWord],
+    ['eval git push', NEUTRAL],
+    ['G=git', LIT.assignment],
+    ['g?t push', LIT.open],
+    ['python3 -c x', LIT.program],
+    ['find . -delete', LIT.find],
+    ['claude -p x', LIT.claude],
+    ['node -e 1', LIT.node],
+    ['git -C /tmp/other commit -m x', LIT.git],
+    ['git commit -m x', LIT.git],
+    ['git tag v1', LIT.git],
+    ['git merge task/T1', NEUTRAL],
+    ['git push origin work/w1', NEUTRAL],
+    [`git -C '${dir}' merge task/T1`, NEUTRAL],
+  ];
+  for (const [c, text] of cases) {
+    const g = awayGuard(dir, bash(dir, c), ROLE);
+    assert.equal(g?.refusal, text, c);
+    assert.equal(g.rule, 'R40', c);
+  }
+  assert.equal(LIT.node.split('. ').length, 2, 'the node reason has two sentences');
+});
+
 test('LV2: while away, a non-user class is neutral for the Architect side and has the role reason for the role', () => {
   stateHome();
   const dir = project({ git: true });
   setAway(dir);
   assert.equal(readAway(dir).away, true);
   const classes = [
-    ['git -C x status; echo ok', 'shell syntax'],
-    ['FOO=1 ls', 'assignment'],
-    ['curl x', 'program'],
-    ['find . -delete', 'find'],
-    ['claude -p hi', 'claude'],
-    ['node -e 1', 'node'],
+    ['git -C x status; echo ok', LIT.syntax],
+    ['FOO=1 ls', LIT.assignment],
+    ['curl x', LIT.program],
+    ['find . -delete', LIT.find],
+    ['claude -p hi', LIT.claude],
+    ['node -e 1', LIT.node],
   ];
-  for (const [c, cls] of classes) {
+  for (const [c, text] of classes) {
     assert.equal(needsUserAction(c, dir), null, c);
-    assert.equal(awayGuard(dir, bash(dir, c), ROLE).refusal, roleReason(cls), c);
-    assert.equal(roleReason(cls).startsWith('R40: '), true, c);
+    assert.equal(awayGuard(dir, bash(dir, c), ROLE).refusal, text, c);
     // the Architect side (no role) runs these commands: the away guard has no refusal for a non-user class
     assert.equal(awayGuard(dir, bash(dir, c), {}), null, c);
   }
