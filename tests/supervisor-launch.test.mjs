@@ -627,7 +627,8 @@ test('a stop during a held start.lock waits for the lock and then stops the run'
   const lock = path.join(supDir(fx), 'start.lock');
   fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, start: procStart(process.pid) }));
   const stopping = launch(fx, ['stop', '--session', ARCHITECT_SESSION]);
-  await sleep(1000);
+  // Longer than the end of an orphan run group in a start (up to 5 s is covered by the 10 s wait; 4 s is over 3 s).
+  await sleep(4000);
   assert.equal(ofType(fx, 'stop').length, 0, 'no stop record while the lock is held');
   // The lock is a file of this test project (a mkdtemp folder).
   fs.unlinkSync(lock);

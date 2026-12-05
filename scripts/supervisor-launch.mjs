@@ -43,8 +43,11 @@ const BY_USER = 'user';
 const BY_LAUNCHER = 'launcher';
 /** The time, in ms, that the wrapper gets to stop by the marker before the launcher sends SIGTERM. */
 const STOP_GRACE_MS = 5000;
-/** The most time, in ms, that `stop` waits while start.lock names a live start. */
-const STOP_LOCK_WAIT_MS = 3000;
+/**
+ * The most time, in ms, that `stop` waits while start.lock names a live start. It is longer than the end of an orphan
+ * run group in `start` (up to 5 s).
+ */
+const STOP_LOCK_WAIT_MS = 10000;
 /** The wait for the end of the wrapper after SIGTERM, in ms. */
 const STOP_WAIT_MS = 15000;
 const POLL_MS = 100;
