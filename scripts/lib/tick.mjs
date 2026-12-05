@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readState, readJournal, readClaim, lateMark, BUSY_STATES, MAX_ATTEMPTS } from './queue.mjs';
+import { readState, readJournal, readClaim, lateMark, BUSY_STATES, MAX_ATTEMPTS, QueueError } from './queue.mjs';
 import { readMailbox, pendingOf } from './bus.mjs';
 import { projectState } from './project.mjs';
 import { readUsage } from './usage.mjs';
@@ -21,6 +22,13 @@ export const WORKTREE_ROOT = '.guilda/worktrees';
 export const RECORD_TYPES = Object.freeze(['save-request', 'needs-user', 'sleep', 'read']);
 /** The idle causes of a task that does not move. */
 export const IDLE_CAUSES = Object.freeze(['waits-user', 'waits-reset', 'failed-check', 'no-ready', 'stuck']);
+
+/** The stall causes that give a retry while the attempt is under MAX_ATTEMPTS. */
+const RETRY_CAUSES = Object.freeze(['no-ack', 'lost']);
+/** The status words of the summary. */
+export const SUMMARY_STATUSES = Object.freeze(['done', 'stopped', 'restart-limit']);
+const SUMMARY_FILE = 'supervisor-summary.md';
+const TMP_BYTES = 6;
 
 const toMs = (v) => {
   const ms = typeof v === 'number' ? v : Date.parse(v);
@@ -200,7 +208,7 @@ export function nextStep(facts) {
     let cause = null;
     if (t.state === 'done') continue;
     const holds = !['review', 'ready'].includes(t.state);
-    if ((holds && asked(id, t)) || ((t.state === 'stalled' || t.state === 'failed') && t.attempt > 1 && t.cause !== 'no-ack')) cause = 'waits-user';
+    if ((holds && asked(id, t)) || ((t.state === 'stalled' || t.state === 'failed') && t.attempt > 1 && !RETRY_CAUSES.includes(t.cause))) cause = 'waits-user';
     else if (isLateRunning(t, now)) cause = 'stuck';
     else if (t.state === 'failed') cause = 'failed-check';
     else if (['ready', 'pending'].includes(t.state)) cause = pace.slots === 0 ? 'waits-reset' : 'no-ready';
@@ -250,7 +258,7 @@ export function nextStep(facts) {
   for (const [id, t] of holdAll ? [] : entries) {
     if (!['stalled', 'failed'].includes(t.state) || asked(id, t)) continue;
     if (t.state === 'stalled' && t.cause === 'no-heartbeat') continue;
-    const retry = t.cause === 'no-ack' ? t.attempt < MAX_ATTEMPTS : t.attempt === 1;
+    const retry = RETRY_CAUSES.includes(t.cause) ? t.attempt < MAX_ATTEMPTS : t.attempt === 1;
     if (retry) return done({ step: 'retry', task: id });
     return done({ step: 'needs-user', task: id, attempt: t.attempt, reason: t.cause ?? t.state });
   }
@@ -283,6 +291,7 @@ export function nextStep(facts) {
         ...planTaskOf(t, state.works),
         worktree: `${WORKTREE_ROOT}/${id}-${t.attempt}`,
         branch: `task/${id}-${t.attempt}`,
+        ...(t.work ? { base: `work/${t.work}` } : {}),
       });
     }
   }
@@ -290,9 +299,9 @@ export function nextStep(facts) {
   // 9. Each task is done.
   if (entries.every(([, t]) => t.state === 'done')) return done({ step: 'finish', why: 'done' });
 
-  // 10. No task can move.
+  // 10. No task can move and not each task is done: only the user can move the work.
   if (!entries.some(([, t]) => ['dispatched', 'running', 'review', 'ready'].includes(t.state))) {
-    return done({ step: 'finish', why: 'needs-user' });
+    return done({ step: 'wait-user', waits: entries.filter(([, t]) => t.state !== 'done').map(([id]) => id) });
   }
 
   // 11. Wait.
@@ -300,10 +309,11 @@ export function nextStep(facts) {
 }
 
 /** The text of the summary file (T4): tasks done, needs-user items, idle causes, the pace at the end. */
-export function renderSummary(facts) {
+export function renderSummary(facts, { status } = {}) {
   const { state, records, pace, now } = facts;
   const step = nextStep(facts);
-  const lines = ['# Supervisor summary', '', `Written at ${now}.`, '', '## Tasks done', ''];
+  const word = status ?? (Object.values(state.tasks).every((t) => t.state === 'done') ? 'done' : 'stopped');
+  const lines = ['# Supervisor summary', '', `Status: ${word}`, '', `Written at ${now}.`, '', '## Tasks done', ''];
   const done = Object.entries(state.tasks).filter(([, t]) => t.state === 'done');
   if (done.length === 0) lines.push('- none');
   for (const [id, t] of done) lines.push(`- ${id}${t.title ? ` — ${mdText(t.title)}` : ''}`);
@@ -318,4 +328,26 @@ export function renderSummary(facts) {
   lines.push('', '## Pace at the end', '');
   lines.push(`- slots: ${pace.slots}`, `- why: ${pace.why}`, `- resume at: ${pace.resumeAt ?? 'none'}`, '');
   return lines.join('\n');
+}
+
+/** Write .guilda/supervisor-summary.md (temp file, rename) and return its path. Throws QueueError(2) on an I/O error. */
+export function writeSummary(projectDir, { now, session, status } = {}) {
+  const root = path.resolve(projectDir);
+  const text = renderSummary(readFacts(root, { now, session }), { status });
+  const dir = path.join(root, '.guilda');
+  const file = path.join(dir, SUMMARY_FILE);
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(TMP_BYTES).toString('hex')}.tmp`;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(tmp, text, { flag: 'wx' });
+    fs.renameSync(tmp, file);
+  } catch {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      // The temp file was not written.
+    }
+    throw new QueueError(2, `io-error: ${file}`);
+  }
+  return file;
 }

@@ -18,6 +18,7 @@ import {
   ACK_TIMEOUT_MS,
   MAX_ATTEMPTS,
   readBindings,
+  runWriter,
 } from '../scripts/lib/queue.mjs';
 import { SETUP_NOTICE } from '../scripts/lib/project.mjs';
 
@@ -962,4 +963,79 @@ test('fold keeps the cause hold-all and release-all of a state event', () => {
   assert.deepEqual([held.state, held.cause], ['held', 'hold-all']);
   const back = fold([...base, { seq: 5, t, type: 'state', task: 'T1', from: 'held', to: 'pending', cause: 'release-all' }], opts).tasks.T1;
   assert.deepEqual([back.state, back.cause], ['pending', 'release-all']);
+});
+
+// ---- release of a task that waits for the user (0.5.1 F5) ----
+
+/** A project with T1 moved to `to` after one attempt; `asked` adds a needs-user record for attempt 1. */
+function releaseProject(to, { asked }) {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const seedEvents = [
+    { type: 'plan', slots: 2, work: 'w-00000001' },
+    { type: 'task', task: 'T1', work: 'w-00000001', title: 'first' },
+    { type: 'state', task: 'T1', from: 'pending', to: 'ready', cause: 'deps-done' },
+    { type: 'dispatch', task: 'T1', attempt: 1, address: 'T1-exe-ab12', role: 'exe', tool: 'claude', check: false, worktree: 'wt/T1' },
+    { type: 'state', task: 'T1', from: 'ready', to: 'dispatched', cause: 'dispatch' },
+    { type: 'state', task: 'T1', from: 'dispatched', to: 'running', cause: 'started' },
+  ];
+  if (asked) seedEvents.push({ type: 'needs-user', task: 'T1', attempt: 1, reason: 'why', by: 'sup' });
+  if (to === 'stalled' || to === 'failed') seedEvents.push({ type: 'state', task: 'T1', from: 'running', to, cause: 'failed' });
+  if (to === 'review') seedEvents.push({ type: 'state', task: 'T1', from: 'running', to: 'review', cause: 'done' });
+  runWriter(dir, { now: at(0) }, ({ emit }) => {
+    for (const e of seedEvents) emit({ t: at(0), ...e });
+  });
+  return dir;
+}
+
+test('release works on a held task (0.5.0 result)', () => {
+  const dir = project();
+  ok(q(dir, 0, 'init', 'simple.plan.md', '--slots', '2'));
+  ok(q(dir, 0, 'sync'));
+  ok(q(dir, 1, 'hold', 'T1'));
+  assert.match(ok(q(dir, 2, 'release', 'T1')), /^T1: held → pending\n/);
+  assert.equal(lastState(dir, 'T1').cause, 'release');
+});
+
+for (const to of ['stalled', 'failed']) {
+  test(`release works on a ${to} task that has a needs-user record`, () => {
+    const dir = releaseProject(to, { asked: true });
+    assert.equal(readState(dir).tasks.T1.state, to);
+    assert.match(ok(q(dir, 1, 'release', 'T1')), new RegExp(`^T1: ${to} → pending\\n`));
+    const d = events(dir).filter((e) => e.type === 'decision' && e.decision === 'release');
+    assert.equal(d.length, 1);
+    assert.deepEqual(d[0].tasks, ['T1']);
+    const s = lastState(dir, 'T1');
+    assert.deepEqual([s.from, s.to, s.cause], [to, 'pending', 'release']);
+    // The attempt count stays.
+    assert.equal(readState(dir).tasks.T1.attempt, 1);
+  });
+}
+
+test('release of a stalled task with no needs-user record exits 1', () => {
+  const dir = releaseProject('stalled', { asked: false });
+  const r = q(dir, 1, 'release', 'T1');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /T1: release not allowed in stalled/);
+  const f = releaseProject('failed', { asked: false });
+  assert.match(q(f, 1, 'release', 'T1').out, /T1: release not allowed in failed/);
+});
+
+test('release of a running, done or review task exits 1', () => {
+  for (const to of ['running', 'review']) {
+    const dir = releaseProject(to, { asked: true });
+    const r = q(dir, 1, 'release', 'T1');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, new RegExp(`T1: release not allowed in ${to}`));
+  }
+  const dir = project();
+  ok(q(dir, 0, 'init', 'simple.plan.md', '--slots', '2'));
+  ok(q(dir, 0, 'sync'));
+  dispatch(dir, 0, 'T1');
+  writeSignal(dir, { task: 'T1', attempt: 1 }, 'started', { at: at(0.5) });
+  writeSignal(dir, { task: 'T1', attempt: 1 }, 'done', { at: at(0.7), reason: 'finished', usage: null });
+  ok(q(dir, 1, 'sync'));
+  ok(q(dir, 1, 'approve', 'T1'));
+  const r = q(dir, 2, 'release', 'T1');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /T1: release not allowed in done/);
 });

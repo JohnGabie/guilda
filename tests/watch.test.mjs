@@ -265,3 +265,45 @@ test('watch rewrites a file older than 15 min', { timeout: TIMEOUT }, async () =
   const fresh = JSON.parse(fs.readFileSync(paceFile(dir), 'utf8'));
   assert.ok(Date.now() - Date.parse(fresh.writtenAt) < 60000);
 });
+
+/** T1 held (waits for the user), T2 done: the step is wait-user and no task is busy. */
+function waitUserProject() {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  seed(dir, [
+    { type: 'plan', slots: 2, work: 'w-00000001' },
+    { type: 'task', task: 'T1', work: 'w-00000001', title: 'first' },
+    { type: 'task', task: 'T2', work: 'w-00000001', title: 'second' },
+    { type: 'state', task: 'T1', from: 'pending', to: 'ready', cause: 'deps-done' },
+    { type: 'state', task: 'T2', from: 'pending', to: 'ready', cause: 'deps-done' },
+    { type: 'state', task: 'T2', from: 'ready', to: 'done', cause: 'approve' },
+    { type: 'state', task: 'T1', from: 'ready', to: 'held', cause: 'hold' },
+  ]);
+  claim(dir);
+  return dir;
+}
+
+test('watch is silent on wait-user', { timeout: TIMEOUT }, async () => {
+  const w = watch(waitUserProject());
+  await sleep(3500);
+  assert.equal(w.child.exitCode, null, `exited early: ${w.output()}`);
+  w.child.kill('SIGTERM');
+  const r = await w.exited;
+  assert.equal(r.code, 0);
+  assert.equal(r.out, '');
+});
+
+test('watch --while-busy prints idle', { timeout: TIMEOUT }, async () => {
+  const w = watch(waitUserProject(), ['--while-busy']);
+  const r = await w.exited;
+  assert.equal(r.code, 0);
+  assert.equal(r.out.trim(), 'idle');
+});
+
+test('watch --while-busy stays silent while a task runs', { timeout: TIMEOUT }, async () => {
+  const w = watch(runningProject(), ['--while-busy']);
+  await sleep(3500);
+  assert.equal(w.child.exitCode, null, `exited early: ${w.output()}`);
+  w.child.kill('SIGTERM');
+  const r = await w.exited;
+  assert.equal(r.out, '');
+});

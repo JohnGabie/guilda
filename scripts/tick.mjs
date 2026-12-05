@@ -3,22 +3,18 @@
 // Usage: node scripts/tick.mjs <projectDir> --session <id> [--now <ISO>]
 //          (--json | --record <type> [--task <id>] [--attempt <n>] [--until <ISO>] [--reason <text|floor|blocked>] [--ids <m-id,...>] | --summary)
 // Exit codes: 0 done, 1 refused or bad input, 2 I/O error.
-import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { runWriter, readClaim, validId, QueueError } from './lib/queue.mjs';
 import { MESSAGE_ID } from './lib/bus.mjs';
-import { readFacts, nextStep, renderSummary, worktreeInfo, isLateRunning, RECORD_TYPES } from './lib/tick.mjs';
+import { readFacts, nextStep, writeSummary, worktreeInfo, isLateRunning, RECORD_TYPES, SUMMARY_STATUSES } from './lib/tick.mjs';
 
 const USAGE =
-  'usage: node scripts/tick.mjs <projectDir> --session <id> [--now <ISO>] (--json | --record <save-request|stop|needs-user|sleep|read|hold-all|release-all> [--task <id>] [--attempt <n>] [--until <ISO>] [--reason <text>] [--ids <m-id,...>] | --summary)';
-const VALUE_FLAGS = ['--session', '--now', '--record', '--task', '--attempt', '--until', '--reason', '--ids'];
+  'usage: node scripts/tick.mjs <projectDir> --session <id> [--now <ISO>] (--json | --record <save-request|stop|lost|needs-user|sleep|read|hold-all|release-all> [--task <id>] [--attempt <n>] [--until <ISO>] [--reason <text>] [--ids <m-id,...>] | --summary [--status <done|stopped|restart-limit>])';
+const VALUE_FLAGS = ['--session', '--now', '--record', '--task', '--attempt', '--until', '--reason', '--ids', '--status'];
 const BOOL_FLAGS = ['--json', '--summary'];
 const ISO_ZONED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const LIMIT_REASONS = ['floor', 'blocked'];
-const SUMMARY_FILE = 'supervisor-summary.md';
 const MAX_REASON_CHARS = 500;
-const TMP_BYTES = 6;
 const SUPERVISOR_ROLE = 'sup';
 const HOLD_RECORDS = ['hold-all', 'release-all'];
 
@@ -47,7 +43,7 @@ function parseArgs(argv) {
 /** The checked fields of a record command. */
 function recordFields(flags, taskOf) {
   const type = flags.record;
-  if (![...RECORD_TYPES, 'stop', 'limit-stop', ...HOLD_RECORDS].includes(type)) throw refuse(`unknown record type ${type}`);
+  if (![...RECORD_TYPES, 'stop', 'lost', 'limit-stop', ...HOLD_RECORDS].includes(type)) throw refuse(`unknown record type ${type}`);
   if (HOLD_RECORDS.includes(type)) return { type };
   if (type === 'limit-stop') {
     if (flags.until === undefined) throw refuse('limit-stop needs --until');
@@ -111,6 +107,12 @@ function cmdRecord(root, flags, now, session) {
       return `needs-user ${f.task}`;
     }
     const t = f.task_state;
+    if (f.type === 'lost') {
+      if (!['dispatched', 'running'].includes(t.state)) throw refuse(`${f.task} has no busy attempt`);
+      emit({ type: 'decision', decision: 'lost', tasks: [f.task], attempt: f.attempt, by: SUPERVISOR_ROLE });
+      emit({ type: 'state', task: f.task, from: t.state, to: 'stalled', cause: 'lost' });
+      return `lost ${f.task}`;
+    }
     if (!isLateRunning(t, now) && t.state !== 'running') throw refuse(`${f.task} has no running attempt`);
     if (f.type === 'save-request') {
       emit({ type: 'save-request', task: f.task, attempt: f.attempt, address: t.address, by: SUPERVISOR_ROLE });
@@ -129,25 +131,9 @@ function cmdRecord(root, flags, now, session) {
   return run.result;
 }
 
-function cmdSummary(root, now, session) {
-  const facts = readFacts(root, { now, session });
-  const text = renderSummary(facts);
-  const dir = path.join(root, '.guilda');
-  const file = path.join(dir, SUMMARY_FILE);
-  const tmp = `${file}.${process.pid}.${crypto.randomBytes(TMP_BYTES).toString('hex')}.tmp`;
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(tmp, text, { flag: 'wx' });
-    fs.renameSync(tmp, file);
-  } catch {
-    try {
-      fs.unlinkSync(tmp);
-    } catch {
-      // The temp file was not written.
-    }
-    throw new QueueError(2, `io-error: ${file}`);
-  }
-  return file;
+function cmdSummary(root, now, session, status) {
+  if (status !== undefined && !SUMMARY_STATUSES.includes(status)) throw refuse('bad --status');
+  return writeSummary(root, { now, session, status });
 }
 
 function main() {
@@ -159,7 +145,7 @@ function main() {
   const claim = readClaim(root, { now });
   if (!claim || !claim.live || claim.session !== flags.session) throw refuse('no claim');
   if (mode === 'json') return JSON.stringify(nextStep(readFacts(root, { now, session: flags.session })));
-  if (mode === 'summary') return cmdSummary(root, now, flags.session);
+  if (mode === 'summary') return cmdSummary(root, now, flags.session, flags.status);
   return cmdRecord(root, flags, now, flags.session);
 }
 

@@ -75,10 +75,10 @@ test('the supervisor flow runs a plan of 2 tasks to finish done', () => {
   const file = path.join(dir, '.guilda', 'supervisor-summary.md');
   assert.equal(sum.out.trim(), file);
   const lines = fs.readFileSync(file, 'utf8').split('\n');
-  assert.match(lines[2], /^Written at \d{4}-\d{2}-\d{2}T/);
-  lines[2] = 'Written at NOW.';
+  assert.match(lines[4], /^Written at \d{4}-\d{2}-\d{2}T/);
+  lines[4] = 'Written at NOW.';
   assert.deepEqual(lines, [
-    '# Supervisor summary', '', 'Written at NOW.', '', '## Tasks done', '',
+    '# Supervisor summary', '', 'Status: done', '', 'Written at NOW.', '', '## Tasks done', '',
     '- T1 — A', '- T2 — B', '',
     '## Needs the user', '', '- none', '',
     '## Idle causes', '', '- none', '',
