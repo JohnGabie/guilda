@@ -54,7 +54,7 @@ It runs `supervisor-launch` only with `status`. But `node --test` runs a test fi
 
 The role allows one simple command at a time. The program allow list is: `node`, `git`, `ls`, `cat`, `pwd`, `echo`, `grep`, `head`, `tail`, `wc`, `diff`, `mkdir`, `find`, `claude plugin eval` and the plugin `task-brief` script.
 
-Write rules of a run: the worktree roots are writable. The `.git` and `.claude` folders of those roots, and the guilda state paths, are denied.
+Write rules of a run: Write and Edit only in the worktree roots (`.guilda/worktrees` and the sibling `<repo>.worktrees`), never in the project folder. The `.git` and `.claude` folders of those roots, and the guilda state paths, are denied.
 
 Known limits:
 

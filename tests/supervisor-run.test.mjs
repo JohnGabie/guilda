@@ -192,7 +192,7 @@ test('the argv has no --dangerously-skip-permissions', { timeout: TIMEOUT }, asy
     const tools = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
     assert.equal(tools.includes('Bash'), false, 'never a bare Bash');
     assert.ok(tools.includes(`Bash(node ${path.join(REPO_ROOT, 'scripts', 'queue.mjs')}:*)`));
-    assert.ok(tools.includes(`Write(/${fs.realpathSync(fx.dir)}/**)`));
+    assert.equal(tools.includes(`Write(/${fs.realpathSync(fx.dir)}/**)`), false, 'no allow rule on the project folder');
     assert.equal(tools.some((x) => x.startsWith('Bash(git switch')), false);
     assert.equal(call.cwd, fs.realpathSync(fx.dir));
   }
@@ -319,6 +319,27 @@ test('Write and Edit stay allowed in both worktrees folders and are denied in th
         assert.equal(deny.some((re) => re.test(p)), false, `${tool} not denied: ${p}`);
       }
       for (const p of closed) assert.ok(deny.some((re) => re.test(p)), `${tool} denied: ${p}`);
+    }
+  }
+});
+
+test('no Write or Edit allow rule matches a file of the project folder, and the worktree roots match with no deny', { timeout: TIMEOUT }, async (t) => {
+  const { fx, calls: c } = await s5118(t);
+  const root = fs.realpathSync(fx.dir);
+  const sibling = path.join(path.dirname(root), `${path.basename(root)}.worktrees`);
+  const shut = [path.join(root, 'a.txt'), path.join(root, 'src', 'x.js')];
+  const open = [path.join(root, '.guilda', 'worktrees', 'T1-1', 'a.txt'), path.join(sibling, 'work-w1', 'a.txt')];
+  for (const call of c) {
+    const allowed = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
+    const denied = call.argv.slice(call.argv.indexOf('--disallowedTools') + 1, call.argv.indexOf('--output-format'));
+    for (const tool of ['Write', 'Edit']) {
+      const allow = rulesOf(allowed, tool);
+      const deny = rulesOf(denied, tool);
+      for (const p of shut) assert.equal(allow.some((re) => re.test(p)), false, `${tool} no allow: ${p}`);
+      for (const p of open) {
+        assert.ok(allow.some((re) => re.test(p)), `${tool} allowed: ${p}`);
+        assert.equal(deny.some((re) => re.test(p)), false, `${tool} not denied: ${p}`);
+      }
     }
   }
 });

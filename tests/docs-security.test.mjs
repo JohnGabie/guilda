@@ -38,7 +38,8 @@ test('T5: the supervisor role limits list the scripts, the programs, the write r
   assert.match(s, /These are queue, tick, watch, bus, trace, status, ste-check and check-turn-budget/);
   assert.match(s, /`supervisor-launch` only with `status`/);
   assert.match(s, /`claude plugin eval`/);
-  assert.match(s, /worktree roots are writable/);
+  assert.match(s, /Write and Edit only in the worktree roots/);
+  assert.match(s, /never in the project folder/);
   assert.match(s, /SIGKILL/);
   assert.match(s, /mutant copies/);
 });

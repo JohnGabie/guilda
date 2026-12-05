@@ -21,7 +21,7 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - The supervisor role allow list. It allows one simple command at a time. It allows 14 programs and the plugin
   `task-brief` script. It allows `node` only as `--test` or as one of 8 named plugin scripts. It also allows
   `supervisor-launch status`.
-- The run write rules: the worktree roots are writable. Their `.git` and `.claude` folders and the guilda state
+- The run write rules: Write and Edit only in the worktree roots, never in the project folder. Their `.git` and `.claude` folders and the guilda state
   paths are denied.
 - The config key `supervisor.autoStart` (default `true`) turns the automatic start off.
 

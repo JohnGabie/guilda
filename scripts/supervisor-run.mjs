@@ -121,8 +121,8 @@ function allowedTools(projectRoot) {
     `Bash(bash ${path.join(PLUGIN_ROOT, 'skills', 'architect', 'scripts', 'task-brief')}:*)`,
     ...GIT_SUBCOMMANDS.map((s) => `Bash(git ${s}:*)`),
     'Bash(node --test:*)',
-    // A leading `/` before an absolute path makes an absolute path rule. The project rule covers `.guilda/worktrees`.
-    ...[projectRoot, worktrees].flatMap((d) => [`Write(/${d}/**)`, `Edit(/${d}/**)`]),
+    // A leading `/` before an absolute path makes an absolute path rule. Only the worktree roots: never the project folder.
+    ...[path.join(projectRoot, PROJECT_WORKTREES), worktrees].flatMap((d) => [`Write(/${d})`, `Edit(/${d})`, `Write(/${d}/**)`, `Edit(/${d}/**)`]),
     'Read',
     'Agent',
     'TaskStop',
