@@ -1,0 +1,492 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
+import { runWriter, readClaim, readJournal } from '../scripts/lib/queue.mjs';
+import { readMailbox } from '../scripts/lib/bus.mjs';
+import { readRecords, procStart, procGroup, alive, endGroup } from '../scripts/lib/supervisor-state.mjs';
+
+const WRAPPER = path.join(REPO_ROOT, 'scripts', 'supervisor-run.mjs');
+const STUB = path.join(REPO_ROOT, 'tests', 'fixtures', 'supervisor-run', 'claude-stub.mjs');
+const TIMEOUT = 60000;
+const TICK_MS = '500';
+const RUN_ID = 'r-20261205T100000Z-a1b2c3';
+const WORK = 'w-0000000b';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const nowIso = () => new Date().toISOString();
+
+/** The queue events that put each task of `tasks` ({ T1: 'done', ... }) in its state, attempt 1. */
+function taskEvents(tasks) {
+  const ev = [{ type: 'plan', slots: 2, work: WORK }];
+  Object.keys(tasks).forEach((id) => ev.push({ type: 'task', task: id, work: WORK, title: id }));
+  Object.entries(tasks).forEach(([id, to], i) => {
+    const address = `${id}-exe-00a${i}`;
+    const go = (from, next, cause) => ev.push({ type: 'state', task: id, from, to: next, cause });
+    go('pending', 'ready', 'deps-done');
+    if (to === 'ready') return;
+    ev.push({ type: 'dispatch', task: id, attempt: 1, address, role: 'exe', tool: 'claude', check: false, worktree: `wt/${id}` });
+    go('ready', 'dispatched', 'dispatch');
+    if (to === 'dispatched') return;
+    go('dispatched', 'running', 'started');
+    ev.push({ type: 'signal', task: id, attempt: 1, address, kind: 'heartbeat', at: nowIso() });
+    if (to === 'running') return;
+    go('running', 'review', 'done');
+    go('review', 'done', 'approve');
+  });
+  return ev;
+}
+
+/** PATH with the stub folder first, and with no folder that has a real `claude`. */
+function stubPath(bin) {
+  const rest = String(process.env.PATH ?? '')
+    .split(path.delimiter)
+    .filter((d) => d !== '' && !fs.existsSync(path.join(d, 'claude')));
+  return [bin, ...rest].join(path.delimiter);
+}
+
+const FLOOR_BUDGET = () => ({ advice: 'ok', fleet: { capacityUnits: 100, remainingUnits: 1 }, resets: [{ at: new Date(Date.now() + 3600000).toISOString() }], fetchedAt: nowIso() });
+const OK_BUDGET = () => ({ advice: 'ok', fleet: { capacityUnits: 100, remainingUnits: 80 }, resets: [], fetchedAt: nowIso() });
+
+/** A test project with a queue, run.json, a stub `claude` and a fake `cswap` on PATH. */
+function fixture({ tasks, plan, budget = null, git = false, role = 'supervisor' }) {
+  const config = budget ? { ...MINIMAL_CONFIG, usage: { source: 'cswap' } } : MINIMAL_CONFIG;
+  const dir = tempProject({ config, git });
+  const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda stub '));
+  const bin = path.join(stubDir, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexec '${process.execPath}' '${STUB}' "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'cswap'), `#!/bin/sh\necho "$*" >> '${path.join(stubDir, 'cswap.log')}'\ncat '${path.join(stubDir, 'budget.json')}'\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(stubDir, 'plan.json'), JSON.stringify(plan));
+  if (budget) fs.writeFileSync(path.join(stubDir, 'budget.json'), JSON.stringify(budget()));
+  const t = nowIso();
+  runWriter(dir, { now: t }, ({ emit }) => {
+    for (const e of taskEvents(tasks)) emit({ t, ...e });
+  });
+  const session = crypto.randomUUID();
+  fs.mkdirSync(path.join(dir, '.guilda', 'supervisor'), { recursive: true });
+  const run = { run: RUN_ID, session, project: fs.realpathSync(dir), wrapperPid: null, wrapperStart: null, claudePid: null, claudeStart: null, startedAt: t };
+  fs.writeFileSync(path.join(dir, '.guilda', 'supervisor', 'run.json'), JSON.stringify(run));
+  const env = { PATH: stubPath(bin), HOME: stubDir, STUB_DIR: stubDir, GUILDA_SUPERVISOR_TEST_TICK_MS: TICK_MS };
+  if (role) env.GUILDA_ROLE = role;
+  return { dir, stubDir, session, env };
+}
+
+/** Start the wrapper as a child of the test. The test stops only this child (SIGTERM), on cleanup. */
+function startWrapper(t, fx, runId = RUN_ID) {
+  const child = spawn(process.execPath, [WRAPPER, fx.dir, runId], { cwd: fx.stubDir, env: fx.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  let err = '';
+  child.stdout.on('data', (d) => (out += d));
+  child.stderr.on('data', (d) => (err += d));
+  const exited = new Promise((resolve) => child.on('close', (code, signal) => resolve({ code, signal, out, err })));
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGTERM');
+      await exited;
+    }
+  });
+  return { child, exited, output: () => `${out}${err}` };
+}
+
+const readJsonl = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const calls = (fx) => readJsonl(path.join(fx.stubDir, 'calls.jsonl'));
+const cmds = (fx) => readJsonl(path.join(fx.stubDir, 'cmds.jsonl'));
+const records = (fx) => readRecords(fx.dir);
+const ofType = (fx, type) => records(fx).filter((r) => r.type === type);
+const summaryFile = (fx) => path.join(fx.dir, '.guilda', 'supervisor-summary.md');
+const ready = (fx, n) => fs.existsSync(path.join(fx.stubDir, `ready-${n}`));
+
+async function waitFor(cond, what, ms = 20000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (cond()) return;
+    await sleep(50);
+  }
+  throw new Error(`timed out: ${what}`);
+}
+
+function stopMarker(fx, by = 'user') {
+  fs.writeFileSync(path.join(fx.dir, '.guilda', 'supervisor', 'stop'), JSON.stringify({ t: nowIso(), by }));
+}
+
+const claimCmd = ['queue', 'claim', '--session', '{session}'];
+
+// ---- S51-18 and the argv and env of each run ----
+
+let flow18 = null;
+/** S51-18: T1 done, T2 running. Run 1 claims and dies by SIGKILL. Run 2 claims, ticks, retries T2 and dispatches it. */
+function s5118(t) {
+  flow18 ??= (async () => {
+    const fx = fixture({
+      tasks: { T1: 'done', T2: 'running' },
+      plan: [
+        { cmds: [claimCmd], end: 'kill' },
+        {
+          cmds: [
+            claimCmd,
+            ['tick', '--session', '{session}', '--json'],
+            ['queue', 'retry', 'T2', '--session', '{session}'],
+            ['queue', 'dispatch', 'T2', '--role', 'exe', '--tool', 'claude', '--tier', 'journeyman', '--session', '{session}'],
+          ],
+          end: 'term',
+        },
+      ],
+    });
+    const w = startWrapper(t, fx);
+    await waitFor(() => ready(fx, 1), 'run 2 ready');
+    const restartsAtRun2 = ofType(fx, 'restart');
+    stopMarker(fx);
+    const r = await w.exited;
+    return { fx, r, calls: calls(fx), cmds: cmds(fx), restartsAtRun2, events: readJournal(fx.dir).events };
+  })();
+  return flow18;
+}
+
+test('S51-18', { timeout: TIMEOUT }, async (t) => {
+  const { fx, r, calls: c, cmds: k, restartsAtRun2, events } = await s5118(t);
+  for (const call of c) t.diagnostic(`run ${call.n + 1} argv ${JSON.stringify(call.argv)} env ${JSON.stringify(call.env)}`);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(c.length, 2);
+  assert.equal(restartsAtRun2.length, 1);
+  assert.equal(restartsAtRun2[0].why, 'died');
+  assert.ok(c[1].t - Date.parse(restartsAtRun2[0].t) < 5000, 'run 2 starts within 5 s');
+  const exit1 = ofType(fx, 'exit')[0];
+  assert.equal(exit1.signal, 'SIGKILL');
+  // Each command of the stub passes: the claim of run 2 is the claim of the same session.
+  for (const x of k) assert.equal(x.code, 0, `${x.cmd.join(' ')}: ${x.out}`);
+  const step = JSON.parse(k.find((x) => x.n === 1 && x.cmd[0] === 'tick').out);
+  assert.equal(step.step, 'retry');
+  assert.equal(step.task, 'T2');
+  assert.equal(events.filter((e) => e.type === 'dispatch' && e.task === 'T1').length, 1);
+  const lost = events.find((e) => e.type === 'state' && e.task === 'T2' && e.to === 'stalled' && e.cause === 'lost');
+  const retry = events.find((e) => e.type === 'decision' && e.decision === 'retry' && e.tasks?.includes('T2'));
+  const again = events.find((e) => e.type === 'dispatch' && e.task === 'T2' && e.attempt === 2);
+  assert.ok(lost && retry && again, 'lost, retry and the next dispatch of T2');
+  assert.ok(lost.seq < retry.seq && retry.seq < again.seq);
+});
+
+test('the first run has --session-id and run 2 has --resume with the same id', { timeout: TIMEOUT }, async (t) => {
+  const { fx, calls: c } = await s5118(t);
+  const after = (argv, flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : null);
+  assert.equal(after(c[0].argv, '--session-id'), fx.session);
+  assert.equal(c[0].argv.includes('--resume'), false);
+  assert.equal(after(c[1].argv, '--resume'), fx.session);
+  assert.equal(c[1].argv.includes('--session-id'), false);
+});
+
+test('the argv has no --dangerously-skip-permissions', { timeout: TIMEOUT }, async (t) => {
+  const { fx, calls: c } = await s5118(t);
+  for (const call of c) {
+    assert.equal(call.argv.some((a) => a.includes('dangerously')), false);
+    assert.equal(call.argv[0], '-p');
+    for (const [flag, value] of [['--agent', 'guilda:supervisor'], ['--permission-mode', 'default'], ['--output-format', 'stream-json']]) {
+      assert.equal(call.argv[call.argv.indexOf(flag) + 1], value, flag);
+    }
+    assert.ok(call.argv.includes('--verbose'));
+    const tools = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--output-format'));
+    assert.equal(tools.includes('Bash'), false, 'never a bare Bash');
+    assert.ok(tools.includes(`Bash(node ${path.join(REPO_ROOT, 'scripts', 'queue.mjs')}:*)`));
+    assert.ok(tools.includes(`Write(/${fs.realpathSync(fx.dir)}/**)`));
+    assert.equal(tools.some((x) => x.startsWith('Bash(git switch')), false);
+    assert.equal(call.cwd, fs.realpathSync(fx.dir));
+  }
+  assert.match(c[0].argv[1], /Wake cause: first/);
+  assert.match(c[1].argv[1], /Wake cause: restart/);
+  assert.match(c[0].argv[1], new RegExp(`Work ID: ${WORK}`));
+});
+
+test('the run env has GUILDA_ROLE=supervisor', { timeout: TIMEOUT }, async (t) => {
+  const { calls: c } = await s5118(t);
+  for (const call of c) assert.equal(call.env.GUILDA_ROLE, 'supervisor');
+});
+
+test('the run env has CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0', { timeout: TIMEOUT }, async (t) => {
+  const { calls: c } = await s5118(t);
+  for (const call of c) assert.equal(call.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS, '0');
+});
+
+test('the argv has --plugin-dir with the plugin root of the wrapper script', { timeout: TIMEOUT }, async (t) => {
+  const { calls: c } = await s5118(t);
+  for (const call of c) assert.equal(call.argv[call.argv.indexOf('--plugin-dir') + 1], REPO_ROOT);
+});
+
+// ---- S51-15, S51-19, S51-20, S51-23 ----
+
+test('S51-15', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({
+    tasks: { T1: 'ready' },
+    budget: FLOOR_BUDGET,
+    plan: [{ cmds: [claimCmd, ['tick', '--session', '{session}', '--record', 'sleep', '--until', { $in: 3000 }]], end: 'exit0' }, { end: 'term' }],
+  });
+  const w = startWrapper(t, fx);
+  await waitFor(() => ready(fx, 1), 'run 2 ready');
+  const pauses = ofType(fx, 'pause');
+  const sleepRec = readJournal(fx.dir).events.find((e) => e.type === 'sleep');
+  assert.equal(pauses.length, 1);
+  assert.equal(pauses[0].why, 'sleep');
+  assert.equal(pauses[0].until, sleepRec.until);
+  assert.ok(calls(fx)[1].t >= Date.parse(sleepRec.until), 'run 2 starts at the until or later');
+  assert.equal(ofType(fx, 'restart').length, 0);
+  assert.equal(fs.existsSync(summaryFile(fx)), false);
+  assert.equal(readMailbox(fx.dir, 'main').filter((l) => l.type === 'report').length, 0);
+  stopMarker(fx);
+  const r = await w.exited;
+  assert.equal(r.code, 0, r.out + r.err);
+});
+
+test('S51-19', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'ready' }, plan: [{ end: 'kill' }] });
+  const r = await startWrapper(t, fx).exited;
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(calls(fx).length, 6);
+  const restarts = ofType(fx, 'restart');
+  assert.equal(restarts.length, 5);
+  assert.ok(restarts.every((x) => x.why === 'died'));
+  const ends = ofType(fx, 'end');
+  assert.equal(ends.length, 1);
+  assert.equal(ends[0].why, 'restart-limit');
+  const notices = readMailbox(fx.dir, 'architect').filter((l) => l.type === 'notice');
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].from, 'supervisor');
+  assert.equal(notices[0].text, 'needs-user: restart limit, 5 restarts in 60 min');
+  assert.match(fs.readFileSync(summaryFile(fx), 'utf8'), /^Status: restart-limit$/m);
+});
+
+test('S51-20', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({
+    tasks: { T1: 'done', T2: 'done' },
+    plan: [{
+      cmds: [
+        claimCmd,
+        ['tick', '--session', '{session}', '--summary', '--status', 'done'],
+        ['bus', 'send', '--from', 'supervisor', '--to', 'main', '--type', 'report', '--text', 'Status: done'],
+        ['queue', 'unclaim', '--session', '{session}'],
+      ],
+      end: 'exit0',
+    }],
+  });
+  const r = await startWrapper(t, fx).exited;
+  assert.equal(r.code, 0, r.out + r.err);
+  for (const x of cmds(fx)) assert.equal(x.code, 0, `${x.cmd.join(' ')}: ${x.out}`);
+  assert.ok(fs.existsSync(summaryFile(fx)));
+  const reports = readMailbox(fx.dir, 'main').filter((l) => l.type === 'report' && l.from === 'supervisor');
+  assert.equal(reports.length, 1);
+  assert.match(reports[0].text, /Status: done/);
+  const ends = ofType(fx, 'end');
+  assert.equal(ends.length, 1);
+  assert.equal(ends[0].why, 'done');
+  await sleep(1500);
+  assert.equal(calls(fx).length, 1, 'no run 2');
+  assert.equal(readClaim(fx.dir).live, false);
+});
+
+test('S51-23', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({
+    tasks: { T1: 'done' },
+    budget: OK_BUDGET,
+    plan: [
+      {
+        events: [
+          { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: { $inSec: 3 } } },
+          { type: 'result', subtype: 'error', is_error: true, api_error_status: 429 },
+        ],
+        end: 1,
+      },
+      { end: 'exit0' },
+    ],
+  });
+  const r = await startWrapper(t, fx).exited;
+  assert.equal(r.code, 0, r.out + r.err);
+  const c = calls(fx);
+  assert.equal(c.length, 2);
+  const reset = new Date(c[0].events[0].rate_limit_info.resetsAt * 1000).toISOString();
+  const pauses = ofType(fx, 'pause');
+  assert.equal(pauses.length, 1);
+  assert.equal(pauses[0].why, 'limit');
+  assert.equal(pauses[0].until, reset);
+  assert.ok(c[1].t >= Date.parse(reset), 'run 2 starts at the reset time or later');
+  assert.match(c[1].argv[1], /Wake cause: limit-reset/);
+  assert.equal(ofType(fx, 'restart').length, 0);
+  const cswap = path.join(fx.stubDir, 'cswap.log');
+  const used = fs.existsSync(cswap) ? fs.readFileSync(cswap, 'utf8').split('\n').filter(Boolean) : [];
+  assert.ok(used.every((l) => l === 'budget --json'), used.join('\n'));
+});
+
+// ---- Other wrapper cases ----
+
+test('a run that exits 0 with a busy task is an early-exit restart, not a wait', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'running' }, plan: [{ cmds: [claimCmd], end: 'exit0' }, { end: 'term' }] });
+  const w = startWrapper(t, fx);
+  await waitFor(() => ready(fx, 1), 'run 2 ready');
+  const restarts = ofType(fx, 'restart');
+  assert.equal(restarts.length, 1);
+  assert.equal(restarts[0].why, 'early-exit');
+  assert.equal(ofType(fx, 'wait').length, 0);
+  assert.equal(ofType(fx, 'pause').length, 0);
+  stopMarker(fx);
+  assert.equal((await w.exited).code, 0);
+});
+
+test('a run that exits 0 with a dispatch step is an early-exit restart', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'ready' }, plan: [{ cmds: [claimCmd], end: 'exit0' }, { end: 'term' }] });
+  const w = startWrapper(t, fx);
+  await waitFor(() => ready(fx, 1), 'run 2 ready');
+  const restarts = ofType(fx, 'restart');
+  assert.equal(restarts.length, 1);
+  assert.equal(restarts[0].why, 'early-exit');
+  assert.equal(ofType(fx, 'wait').length, 0);
+  stopMarker(fx);
+  assert.equal((await w.exited).code, 0);
+});
+
+test('a run that exits 0 on a wait-user step waits in watch, and a watch line starts the next run', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'ready', T2: 'done' }, plan: [{ cmds: [claimCmd, ['queue', 'hold', 'T1', '--session', '{session}']], end: 'exit0' }, { end: 'term' }] });
+  const w = startWrapper(t, fx);
+  await waitFor(() => ofType(fx, 'wait').length === 1, 'the wait record');
+  assert.equal(ofType(fx, 'wait')[0].why, 'wait-user');
+  await sleep(1500);
+  assert.equal(calls(fx).length, 1, 'no run while the user item waits');
+  // The answer of the user: release, then a sync makes the pending task ready.
+  for (const args of [['release', 'T1'], ['sync']]) {
+    const q = spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'queue.mjs'), fx.dir, ...args, '--session', fx.session], { encoding: 'utf8' });
+    assert.equal(q.status, 0, q.stdout);
+  }
+  await waitFor(() => ready(fx, 1), 'run 2 ready');
+  assert.equal(ofType(fx, 'restart').length, 0);
+  assert.match(calls(fx)[1].argv[1], /Wake cause: dispatch T1/);
+  stopMarker(fx);
+  assert.equal((await w.exited).code, 0);
+});
+
+test('the exit record has transcriptBytes when the stub gives a transcript path, and has no such field when it does not', { timeout: TIMEOUT }, async (t) => {
+  const withPath = fixture({ tasks: { T1: 'done' }, plan: [{ transcript: 1234, end: 'exit0' }] });
+  const without = fixture({ tasks: { T1: 'done' }, plan: [{ end: 'exit0' }] });
+  const [a, b] = await Promise.all([startWrapper(t, withPath).exited, startWrapper(t, without).exited]);
+  assert.equal(a.code, 0, a.out + a.err);
+  assert.equal(b.code, 0, b.out + b.err);
+  const [ea] = ofType(withPath, 'exit');
+  const [eb] = ofType(without, 'exit');
+  assert.equal(ea.transcriptBytes, 1234);
+  assert.equal(ea.code, 0);
+  assert.equal(Object.hasOwn(eb, 'transcriptBytes'), false);
+  assert.equal(eb.code, 0);
+});
+
+test('the wrapper leaves the branch and the HEAD of the project folder as they were', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'done' }, plan: [{ end: 'exit0' }], git: true });
+  const git = (...a) => spawnSync('git', ['-c', 'commit.gpgsign=false', ...a], { cwd: fx.dir, encoding: 'utf8' });
+  fs.writeFileSync(path.join(fx.dir, 'README.md'), 'x\n');
+  assert.equal(git('add', 'README.md').status, 0);
+  assert.equal(git('commit', '-q', '-m', 'first').status, 0);
+  assert.equal(git('checkout', '-q', '-b', 'feature-x').status, 0);
+  const before = [git('rev-parse', '--abbrev-ref', 'HEAD').stdout, git('rev-parse', 'HEAD').stdout];
+  const r = await startWrapper(t, fx).exited;
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.deepEqual([git('rev-parse', '--abbrev-ref', 'HEAD').stdout, git('rev-parse', 'HEAD').stdout], before);
+});
+
+test('no GUILDA_ROLE: exit 1, no run', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'ready' }, plan: [{ end: 'exit0' }], role: null });
+  const r = await startWrapper(t, fx).exited;
+  assert.equal(r.code, 1);
+  assert.equal(r.out, 'refused: no supervisor role\n');
+  assert.equal(calls(fx).length, 0);
+});
+
+test('a run id that is not the run of run.json: exit 1, no run', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'ready' }, plan: [{ end: 'exit0' }] });
+  const r = await startWrapper(t, fx, 'r-20261205T100000Z-ffffff').exited;
+  assert.equal(r.code, 1);
+  assert.equal(r.out, 'refused: not the run of run.json\n');
+  assert.equal(calls(fx).length, 0);
+});
+
+test('the claim aliveAt moves while a run lives', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'done' }, plan: [{ cmds: [claimCmd], end: 'term' }] });
+  const w = startWrapper(t, fx);
+  await waitFor(() => ready(fx, 0), 'run 1 ready');
+  const seen = [];
+  for (let i = 0; i < 25; i++) {
+    const c = readClaim(fx.dir);
+    if (c) seen.push(c);
+    await sleep(100);
+  }
+  const times = seen.map((c) => Date.parse(c.aliveAt));
+  assert.ok(Math.max(...times) - Math.min(...times) >= 1000, `aliveAt did not move: ${seen.map((c) => c.aliveAt).join(' ')}`);
+  assert.equal(seen.at(-1).pid, w.child.pid);
+  stopMarker(fx);
+  assert.equal((await w.exited).code, 0);
+});
+
+test('a SIGKILL of the stub ends the sleep child of its group', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'done' }, plan: [{ sleepChild: true, end: 'kill' }, { end: 'exit0' }] });
+  const r = await startWrapper(t, fx).exited;
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(ofType(fx, 'restart')[0]?.why, 'died');
+  const pid = Number(fs.readFileSync(path.join(fx.stubDir, 'sleep-0.pid'), 'utf8'));
+  await waitFor(() => !alive(pid, null), 'the sleep child ends', 5000);
+});
+
+test('the stop marker ends the run group and writes Status: stopped', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({ tasks: { T1: 'ready' }, plan: [{ cmds: [claimCmd], sleepChild: true, end: 'term' }] });
+  const w = startWrapper(t, fx);
+  await waitFor(() => ready(fx, 0), 'run 1 ready');
+  const pid = Number(fs.readFileSync(path.join(fx.stubDir, 'sleep-0.pid'), 'utf8'));
+  stopMarker(fx, 'architect');
+  const r = await w.exited;
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.ok(fs.existsSync(path.join(fx.stubDir, 'term-0')), 'the stub got SIGTERM');
+  await waitFor(() => !alive(pid, null), 'the sleep child ends', 5000);
+  const lines = fs.readFileSync(summaryFile(fx), 'utf8').split('\n');
+  assert.equal(lines[2], 'Status: stopped');
+  const stops = ofType(fx, 'stop');
+  assert.equal(stops.length, 1);
+  assert.equal(stops[0].by, 'architect');
+  assert.deepEqual(ofType(fx, 'end').map((e) => e.why), ['stopped']);
+  assert.equal(fs.existsSync(path.join(fx.dir, '.guilda', 'supervisor', 'stop')), false);
+  assert.equal(readClaim(fx.dir).live, false);
+  assert.equal(calls(fx).length, 1);
+});
+
+// ---- The state library ----
+
+test('endGroup refuses pgid 0, 1 and the own group', async () => {
+  const sent = [];
+  const kill = (pid, signal) => {
+    sent.push([pid, signal]);
+  };
+  const own = procGroup(process.pid);
+  assert.ok(Number.isInteger(own));
+  for (const pgid of [0, 1, -1, own, process.pid, 1.5, null]) {
+    const r = await endGroup(pgid, null, { termMs: 0, kill });
+    assert.deepEqual(sent, [], `a signal call for pgid ${pgid}`);
+    assert.ok(typeof r.refused === 'string', `pgid ${pgid}`);
+    assert.deepEqual(r.sent, []);
+  }
+});
+
+test('endGroup sends nothing to a pid that is now another process', async () => {
+  const sent = [];
+  const child = spawn('sleep', ['5'], { detached: true, stdio: 'ignore' });
+  try {
+    const r = await endGroup(child.pid, 'another start', { termMs: 0, kill: (pid, signal) => sent.push([pid, signal]) });
+    assert.deepEqual(r.sent, []);
+    assert.deepEqual(sent, []);
+  } finally {
+    // The test started this group; it ends it.
+    await endGroup(child.pid, procStart(child.pid), { termMs: 1000 });
+  }
+});
+
+test('alive is false for a pid with another start time', () => {
+  const start = procStart(process.pid);
+  assert.equal(typeof start, 'string');
+  assert.equal(alive(process.pid, start), true);
+  assert.equal(alive(process.pid, `${start}0`), false);
+  assert.equal(alive(process.pid, null), true);
+  assert.equal(alive(0, null), false);
+});
