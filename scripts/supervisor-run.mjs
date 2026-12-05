@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { readState, readJournal, readClaim, touchClaim, BUSY_STATES } from './lib/queue.mjs';
+import { readState, readJournal, readClaim, touchClaim, BUSY_STATES, WORK_ID } from './lib/queue.mjs';
 import { readFacts, nextStep, writeSummary, SUPERVISOR } from './lib/tick.mjs';
 import { appendMessage, computeHops } from './lib/bus.mjs';
 import { readUsage } from './lib/usage.mjs';
@@ -65,6 +65,10 @@ const MS_PER_SECOND = 1000;
 /** The git subcommands of the allowed tool list (L51-2), with no `switch` (A6) and no `config`. */
 const GIT_SUBCOMMANDS = Object.freeze(['branch', 'rev-parse', 'worktree add', 'merge', 'status', 'log', 'add', 'commit', 'diff', 'show', '-C']);
 const QUEUE_SCRIPTS = Object.freeze(['queue', 'tick', 'watch', 'bus']);
+/** The folders of the project where a run never writes with Write or Edit. */
+const PROTECTED_DIRS = Object.freeze(['.claude', '.git', '.guilda']);
+/** The folders or files under the worktrees folder where a run never writes with Write or Edit. */
+const WORKTREE_PROTECTED = Object.freeze(['.git', '.claude']);
 const RESTART_LIMIT_TEXT = `needs-user: restart limit, ${RESTART_LIMIT} restarts in 60 min`;
 const CLAIM_LOST_TEXT = 'needs-user: the supervisor lost the claim of the queue and ended';
 const STARTED_AT_MS = Date.now();
@@ -93,6 +97,19 @@ function allowedTools(projectRoot) {
     'TaskStop',
     'SendMessage',
   ];
+}
+
+/**
+ * The deny rules of a run: no Write or Edit in the `.claude`, `.git` and `.guilda` folders of the project, and in the
+ * `.git` and `.claude` folders or files under the worktrees folder. A deny rule wins over an allow rule.
+ */
+function deniedTools(projectRoot) {
+  const worktrees = path.join(path.dirname(projectRoot), `${path.basename(projectRoot)}.worktrees`);
+  const targets = [
+    ...PROTECTED_DIRS.map((d) => `/${path.join(projectRoot, d)}/**`),
+    ...WORKTREE_PROTECTED.flatMap((d) => [`/${worktrees}/**/${d}`, `/${worktrees}/**/${d}/**`]),
+  ];
+  return ['Write', 'Edit'].flatMap((tool) => targets.map((p) => `${tool}(${p})`));
 }
 
 class Wrapper {
@@ -191,6 +208,8 @@ class Wrapper {
       'default',
       '--allowedTools',
       ...allowedTools(this.root),
+      '--disallowedTools',
+      ...deniedTools(this.root),
       '--output-format',
       'stream-json',
       '--verbose',
@@ -468,7 +487,9 @@ class Wrapper {
 /** The work ID of the last `plan` event of the journal, or null. */
 function lastWork(root) {
   try {
-    return readJournal(root).events.filter((e) => e.type === 'plan' && typeof e.work === 'string').at(-1)?.work ?? null;
+    const work = readJournal(root).events.filter((e) => e.type === 'plan' && typeof e.work === 'string').at(-1)?.work;
+    // Only a checked work ID goes into the prompt text.
+    return typeof work === 'string' && WORK_ID.test(work) ? work : null;
   } catch {
     return null;
   }
@@ -498,6 +519,11 @@ async function main() {
   }
   if (typeof run.session !== 'string' || !SESSION_UUID.test(run.session)) {
     line('refused: bad session in run.json');
+    return 1;
+  }
+  // The work ID goes into the prompt text: only the WORK_ID form.
+  if (run.work !== undefined && run.work !== null && !(typeof run.work === 'string' && WORK_ID.test(run.work))) {
+    line('refused: bad work in run.json');
     return 1;
   }
   const w = new Wrapper(root, run);

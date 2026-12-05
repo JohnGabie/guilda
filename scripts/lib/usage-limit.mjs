@@ -7,8 +7,13 @@ export const LIMIT_HTTP_STATUS = 429;
 export const ALLOWED_STATUSES = Object.freeze(['allowed', 'allowed_warning']);
 /** The wait, in ms, when no reset time is known (L51-4 b fallback). */
 export const FALLBACK_WAIT_MS = DEFAULT_WAIT_MIN * 60000;
+/** The longest pause, in ms: a reset time later than now + 8 days is not used (for example a resetsAt in ms). */
+export const MAX_PAUSE_MS = 8 * 24 * 60 * 60000;
 const MS_PER_SECOND = 1000;
 const DIGITS = /^[0-9]+$/;
+
+/** True when `ms` is after now and not after now + MAX_PAUSE_MS. */
+const inRange = (ms, nowMs) => Number.isFinite(ms) && ms > nowMs && ms <= nowMs + MAX_PAUSE_MS;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -34,7 +39,7 @@ function budgetMs(budget, nowMs) {
     if (!usage) return null;
     const resumeAt = paceOf(usage, { planSlots: 1, now: new Date(nowMs) }).resumeAt;
     const ms = resumeAt ? Date.parse(resumeAt) : NaN;
-    return Number.isFinite(ms) && ms > nowMs ? ms : null;
+    return inRange(ms, nowMs) ? ms : null;
   } catch {
     return null;
   }
@@ -43,7 +48,8 @@ function budgetMs(budget, nowMs) {
 /**
  * Read a usage limit from stream-json lines (text, or an array of lines or objects).
  * A limit is a `result` event with `api_error_status` 429, or a `rate_limit_event` whose `rate_limit_info.status` is
- * not `allowed`. `until` is the `resetsAt` (seconds or ISO) of the last limit event that has one and is after now;
+ * not `allowed`. `until` is the `resetsAt` (seconds or ISO) of the last limit event that has one, when it is after now
+ * and not after now + 8 days;
  * else the `resumeAt` of `paceOf(budget)`; else now + 30 min. Result: { limit: false } or { limit: true, until }.
  */
 export function readLimit(lines, { now, budget } = {}) {
@@ -72,7 +78,7 @@ export function readLimit(lines, { now, budget } = {}) {
       }
     }
     if (!limit) return { limit: false };
-    let until = reset !== null && reset > nowMs ? reset : budgetMs(budget, nowMs);
+    let until = reset !== null && inRange(reset, nowMs) ? reset : budgetMs(budget, nowMs);
     if (until === null) until = nowMs + FALLBACK_WAIT_MS;
     return { limit: true, until: new Date(until).toISOString() };
   } catch {

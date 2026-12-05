@@ -52,6 +52,19 @@ test('a reset time that is not after now uses the fallback', () => {
   assert.deepEqual(r, { limit: true, until: new Date(NOW + 30 * MIN).toISOString() });
 });
 
+test('a reset time after now + 8 days uses the budget, else now + 30 min', () => {
+  // A resetsAt in ms read as seconds is far in the future.
+  const far = [rateEvent({ status: 'rejected', resetsAt: NOW + 3600000 })];
+  const budget = { state: 'ok', budget: { advice: 'blocked', fleet: { nextUsableAt: '2026-12-05T13:00:00Z' } } };
+  assert.deepEqual(readLimit(far, { now: NOW, budget }), { limit: true, until: '2026-12-05T13:00:00.000Z' });
+  assert.deepEqual(readLimit(far, { now: NOW }), { limit: true, until: new Date(NOW + 30 * MIN).toISOString() });
+  const farBudget = { state: 'ok', budget: { advice: 'blocked', fleet: { nextUsableAt: '2027-12-05T13:00:00Z' } } };
+  assert.deepEqual(readLimit(far, { now: NOW, budget: farBudget }), { limit: true, until: new Date(NOW + 30 * MIN).toISOString() });
+  // Exactly 8 days is still used.
+  const edge = [rateEvent({ status: 'rejected', resetsAt: (NOW + 8 * 24 * 60 * MIN) / 1000 })];
+  assert.deepEqual(readLimit(edge, { now: NOW }), { limit: true, until: new Date(NOW + 8 * 24 * 60 * MIN).toISOString() });
+});
+
 test('bad JSON lines give limit false', () => {
   assert.deepEqual(readLimit(['{not json', '', 'null', '[1,2]', '{"type":"result","api_error_status":"429"'], { now: NOW }), { limit: false });
   assert.deepEqual(readLimit(null, { now: NOW }), { limit: false });
