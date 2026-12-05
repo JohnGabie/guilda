@@ -384,6 +384,21 @@ test('a limit pause ends the run group', { timeout: TIMEOUT }, async (t) => {
   assert.equal(calls(fx).length, 2);
 });
 
+test('a stop during a limit pause ends the wrapper with Status: stopped and no run 2', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({
+    tasks: { T1: 'ready' },
+    plan: [{ events: [{ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: { $inSec: 30 } } }], end: 1 }],
+  });
+  const w = startWrapper(t, fx);
+  await waitFor(() => ofType(fx, 'pause').length === 1, 'the pause record');
+  stopMarker(fx, 'architect');
+  const r = await w.exited;
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(calls(fx).length, 1);
+  assert.deepEqual(ofType(fx, 'end').map((e) => e.why), ['stopped']);
+  assert.equal(fs.readFileSync(summaryFile(fx), 'utf8').split('\n')[2], 'Status: stopped');
+});
+
 test('a --resume run with no conversation: the next run uses --session-id with the same id, one time', { timeout: TIMEOUT }, async (t) => {
   const noConversation = { stderr: 'No conversation found with session ID: {session}', end: 1 };
   const fx = fixture({ tasks: { T1: 'done' }, plan: [noConversation, noConversation, { end: 'exit0' }] });

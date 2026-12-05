@@ -446,7 +446,8 @@ class Wrapper {
       const limit = readLimit(run.lines, { now: Date.now(), budget: () => readUsage(projectState(this.root).config ?? {}) });
       if (limit.limit) {
         this.record({ type: 'pause', why: 'limit', until: limit.until });
-        if ((await this.waitUntil(Date.parse(limit.until), { touch: true })) === 'stop') return this.stop(run);
+        // The group was ended after the exit record. With no start time, the old pid may be another process now.
+        if ((await this.waitUntil(Date.parse(limit.until), { touch: true })) === 'stop') return this.stop(run.start === null ? null : run);
         cause = 'limit-reset';
         continue;
       }
