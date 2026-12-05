@@ -84,6 +84,10 @@ const PROTECTED_PATHS = Object.freeze([
     '.guilda/.claude/**',
     '.guilda/*.jsonl',
     '.guilda/*.md',
+    // Each top-level name of .guilda with a dot. Not `.guilda/*`: as a gitignore pattern it matches the worktrees
+    // folder itself, and so each file under it.
+    '.guilda/*.*',
+    '.guilda/.*',
     '.claude/**',
     '.git/**',
   ]),

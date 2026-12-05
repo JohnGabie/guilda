@@ -226,7 +226,7 @@ test('a start record with no exit record gives --resume', { timeout: TIMEOUT }, 
 
 /** The deny path of one IGNORED entry of .guilda/.gitignore: a folder entry covers its content. */
 const ignoredPath = (e) => (e.endsWith('/') ? `.guilda/${e}**` : `.guilda/${e}`);
-const PROTECTED = [...new Set([...IGNORED.map(ignoredPath), '.guilda/config.json', '.guilda/.gitignore', '.guilda/work/**', '.guilda/.claude/**', '.guilda/*.jsonl', '.guilda/*.md', '.claude/**', '.git/**'])];
+const PROTECTED = [...new Set([...IGNORED.map(ignoredPath), '.guilda/config.json', '.guilda/.gitignore', '.guilda/work/**', '.guilda/.claude/**', '.guilda/*.jsonl', '.guilda/*.md', '.guilda/*.*', '.guilda/.*', '.claude/**', '.git/**'])];
 
 test('each IGNORED entry of .guilda/.gitignore has a Write and an Edit deny entry, and so do config.json and .gitignore', { timeout: TIMEOUT }, async (t) => {
   const { fx, calls: c } = await s5118(t);
@@ -284,7 +284,8 @@ test('Write and Edit stay allowed in both worktrees folders and are denied in th
   const { fx, calls: c } = await s5118(t);
   const root = fs.realpathSync(fx.dir);
   const sibling = path.join(path.dirname(root), `${path.basename(root)}.worktrees`);
-  const open = [path.join(root, '.guilda', 'worktrees', 'T1-1', 'one.txt'), path.join(root, '.guilda', 'worktrees', 'T1-1', 'src', 'a.mjs'), path.join(sibling, 'task-T1', 'one.txt')];
+  // The worktrees folder itself too: a gitignore rule that matches a folder blocks each file under it.
+  const open = [path.join(root, '.guilda', 'worktrees'), path.join(root, '.guilda', 'worktrees', 'T1-1'), path.join(root, '.guilda', 'worktrees', 'T1-1', 'one.txt'), path.join(root, '.guilda', 'worktrees', 'T1-1', 'src', 'a.mjs'), path.join(sibling, 'task-T1', 'one.txt')];
   const closed = [
     path.join(root, '.guilda', 'queue', 'state.json'),
     path.join(root, '.guilda', 'bus', 'architect.jsonl'),
@@ -299,6 +300,8 @@ test('Write and Edit stay allowed in both worktrees folders and are denied in th
     path.join(root, '.guilda', 'pace-last.json'),
     path.join(root, '.guilda', '.gitignore'),
     path.join(root, '.guilda', 'costs', 'a.json'),
+    path.join(root, '.guilda', 'new-state.json'),
+    path.join(root, '.guilda', '.new-live'),
     path.join(root, '.claude', 'settings.json'),
     path.join(root, '.git', 'config'),
     path.join(root, '.guilda', 'worktrees', 'T1-1', '.git'),
