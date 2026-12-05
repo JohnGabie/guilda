@@ -37,6 +37,10 @@ const ROLE_ENV = 'GUILDA_ROLE';
 const ROLE = 'supervisor';
 const BY_ARCHITECT = 'architect';
 const BY_USER = 'user';
+/** The `by` of the stop record that the launcher writes before any signal. */
+const BY_LAUNCHER = 'launcher';
+/** The time, in ms, that the wrapper gets to stop by the marker before the launcher sends SIGTERM. */
+const STOP_GRACE_MS = 5000;
 /** The wait for the end of the wrapper after SIGTERM, in ms. */
 const STOP_WAIT_MS = 15000;
 const POLL_MS = 100;
@@ -311,14 +315,31 @@ async function start(root, { auto }) {
   }
 }
 
+/**
+ * Stop the live run: the stop marker and the launcher `stop` record first. The wrapper reads the marker and stops
+ * itself. Only when liveRun still gives the same run after the grace time does the launcher send SIGTERM to the
+ * wrapper, so a wrapper with no SIGTERM handler yet still leaves a stop record. After 15 s more: the forced stop.
+ */
 async function stop(root, { session }) {
   const live = liveRun(root);
   if (!live) return { code: EXIT.ok, text: 'not running' };
   const by = session === null ? BY_USER : BY_ARCHITECT;
-  const pid = live.wrapperPid;
-  const wrapperStart = procStart(pid);
   const P = openState(root);
   writeState(P, P.stop, `${JSON.stringify({ t: new Date().toISOString(), by })}\n`);
+  appendRecord(root, { run: live.run, type: 'stop', by: BY_LAUNCHER, why: 'stop', pid: live.wrapperPid });
+  const sameRun = () => {
+    const now = liveRun(root);
+    return now !== null && now.run === live.run ? now : null;
+  };
+  let cur = sameRun();
+  const graceEnd = Date.now() + STOP_GRACE_MS;
+  while (cur !== null && Date.now() < graceEnd) {
+    await sleep(POLL_MS);
+    cur = sameRun();
+  }
+  if (cur === null) return { code: EXIT.ok, text: `stopped ${live.run}` };
+  const pid = cur.wrapperPid;
+  const wrapperStart = procStart(pid);
   try {
     process.kill(pid, 'SIGTERM');
   } catch (err) {

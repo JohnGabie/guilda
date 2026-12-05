@@ -293,9 +293,11 @@ test('S51-21', { timeout: TIMEOUT }, async (t) => {
   const term = path.join(fx.stubDir, 'term-0');
   assert.ok(fs.existsSync(term), 'the stub got SIGTERM');
   assert.ok(Number(fs.readFileSync(term, 'utf8')) - t0 < 10000);
+  // The wrapper writes the stop record of the caller; the launcher writes its own record before any signal.
   const stops = ofType(fx, 'stop');
-  assert.equal(stops.length, 1);
-  assert.equal(stops[0].by, 'architect');
+  assert.equal(stops.filter((x) => x.by === 'architect').length, 1);
+  assert.equal(stops.filter((x) => x.by === 'launcher').length, 1);
+  assert.equal(stops.length, 2);
   assert.match(fs.readFileSync(summaryFile(fx), 'utf8'), /^Status: stopped$/m);
   assert.equal(readClaim(fx.dir).live, false);
   assert.equal(liveRun(fx.dir), null);
@@ -528,11 +530,27 @@ test('stop of a wrapper that lives on: the forced stop record, the summary and t
   assert.equal(r.out, `stopped ${OLD_RUN}\n`);
   assert.ok(Date.now() - t0 >= 15000, 'the launcher waits 15 s');
   assert.equal((await gone).signal, 'SIGKILL');
-  const stops = ofType(fx, 'stop');
-  assert.equal(stops.length, 1);
-  assert.equal(stops[0].why, 'forced');
-  assert.equal(stops[0].by, 'user');
-  assert.equal(stops[0].run, OLD_RUN);
+  const forced = ofType(fx, 'stop').filter((x) => x.by !== 'launcher');
+  assert.equal(forced.length, 1);
+  assert.equal(forced[0].why, 'forced');
+  assert.equal(forced[0].by, 'user');
+  assert.equal(forced[0].run, OLD_RUN);
+  assert.equal(ofType(fx, 'stop').filter((x) => x.by === 'launcher').length, 1);
   assert.match(fs.readFileSync(summaryFile(fx), 'utf8'), /^Status: stopped$/m);
   assert.equal(readClaim(fx.dir).live, false);
+});
+
+test('a stop right after start leaves a stop record when the wrapper has no SIGTERM handler yet', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture();
+  const { gone } = await fakeRun(t, fx, 'none');
+  const t0 = Date.now();
+  const r = await launch(fx, ['stop', '--session', ARCHITECT_SESSION]);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(r.out, `stopped ${OLD_RUN}\n`);
+  assert.equal((await gone).signal, 'SIGTERM');
+  assert.ok(Date.now() - t0 >= 5000, 'the SIGTERM comes after the grace time');
+  const stops = ofType(fx, 'stop');
+  assert.equal(stops.length, 1);
+  assert.equal(stops[0].by, 'launcher');
+  assert.equal(stops[0].run, OLD_RUN);
 });
