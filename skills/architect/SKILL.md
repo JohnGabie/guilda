@@ -251,6 +251,15 @@ Only you write the queue, through `queue.mjs` (R32). Each `queue.mjs` command ta
 Start of a build. Run `node <plugin root>/scripts/queue.mjs <project> init <plan file> --slots <n> [--part <N>] --session <id>`.
 The `<id>` is the ID of the context line `guilda session: <id>`.
 
+The supervisor. Only the launcher starts the supervisor. No hook starts the supervisor (R36). Follow these steps:
+1. After `queue.mjs init` of an approved plan, run `node <plugin root>/scripts/supervisor-launch.mjs <project> start --auto --session <id>`.
+2. At the start of each session in a project whose queue has work, run the same command. Exit 3 and exit 5 are normal.
+3. While a supervisor runs, start `node <plugin root>/scripts/inbox-wait.mjs <project>` with the Bash tool, `run_in_background: true` and the Bash `timeout` parameter 7200000.
+   When it ends, read `bus.mjs pending` of `architect` and `main`. Deliver each message and act on it.
+   Run `node <plugin root>/scripts/supervisor-launch.mjs <project> status`. Start the wait again while `status` prints `running`.
+4. Send the answer of the user to the supervisor with `node <plugin root>/scripts/bus.mjs <project> send --from architect --to supervisor --type reply --text "release <task>"`.
+5. To stop the supervisor, run `node <plugin root>/scripts/supervisor-launch.mjs <project> stop --session <id>`.
+
 Before each dispatch, run `trace.mjs <project> check` and `queue.mjs sync` (D14, D27).
 The commands are `node <plugin root>/scripts/trace.mjs <project> check` and `node <plugin root>/scripts/queue.mjs <project> sync --session <id>`.
 Read each `SUSPECT` change before the dispatch. The task can still match the block (R31).
