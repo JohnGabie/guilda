@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { REPO_ROOT } from './helpers.mjs';
+
+const doc = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'SECURITY.md'), 'utf8');
+const section = (heading) => {
+  const start = doc.indexOf(`\n## ${heading}\n`);
+  assert.notEqual(start, -1, `missing heading: ${heading}`);
+  const next = doc.indexOf('\n## ', start + 1);
+  return doc.slice(start, next === -1 ? undefined : next);
+};
+
+test('S51-5: the Bus pending section says what pending shows', () => {
+  const s = section('Bus pending');
+  assert.match(s, /pending` prints the pending messages of any address/);
+  assert.match(s, /hook does not check the caller of `pending`/);
+  assert.match(s, /reads the same messages/);
+  assert.match(s, /\.guilda\/bus\//);
+  assert.match(s, /R34/);
+});
+
+test('S51-7: the R32 section lists the refused forms and the safe form', () => {
+  const s = section('Commands that R32 refuses');
+  assert.match(s, /variable as a program word/);
+  assert.match(s, /for f in a b; do \$RUNNER/);
+  assert.match(s, /heredoc/);
+  assert.match(s, /cmp <\(/);
+  assert.match(s, /--session \$SID/);
+  assert.match(s, /Write tool/);
+  assert.match(s, /node <script>/);
+  assert.match(s, /literal/);
+});

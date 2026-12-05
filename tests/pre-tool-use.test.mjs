@@ -1337,3 +1337,16 @@ test('R38 runs in a folder with no .guilda', () => {
   assert.equal(assertDeny(bash(dir, 'cswap switch 1')), R38_REASON);
   assertAllow(bash(dir, 'cswap budget --json'));
 });
+
+test('S51-6: bus.mjs pending is not checked by the hook (documented in docs/SECURITY.md)', () => {
+  const dir = busProject();
+  const run = (command) => hookEnv(dir, sub(dir, 'Bash', { command }));
+  assertAllow(run('node scripts/bus.mjs . pending --address supervisor'));
+  assertAllow(run(`node scripts/bus.mjs . pending --address ${BOUND}`));
+});
+
+test('S51-9: a split name for the queue script is refused by R32', () => {
+  const dir = queueProject();
+  const cmd = 'P=que; P="${P}ue.mjs"; node $P /tmp/x claim --session s1';
+  assert.equal(assertDeny(queueCall(dir, cmd, { agent_type: 'guilda:executor', agent_id: 'a-7' })), AGENT_REASON);
+});

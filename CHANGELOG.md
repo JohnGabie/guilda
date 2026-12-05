@@ -8,6 +8,17 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `docs/SECURITY.md`: what `bus.mjs pending` shows and to whom (the R34 limit), and the commands that R32 refuses
+  with the safe form (a script file written with the Write tool and run with `node`).
+- `docs/CLEANUP.md`: commands for the user to list and remove the test temp parents, the live QA folders and the
+  reviewer copies. Agents never run them.
+
+### Changed
+
+- `npm test` keeps the temp folders of one run in one parent folder.
+
 ## [0.5.0] - 2026-11-23
 
 ### Added
