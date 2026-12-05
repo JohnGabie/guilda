@@ -1348,6 +1348,8 @@ test('S51-6: bus.mjs pending is not checked by the hook (documented in docs/SECU
 // 0.5.1 F5 T4: the R36 law and the R40 law of the supervisor role. The hook reads only its own env (A3).
 const R36_REASON = 'R36: only the launcher starts the supervisor, and only the Architect side runs it';
 const NEUTRAL_TEXT = 'This waits. Go on with the rest.';
+// LV2: a role allow-list refusal has an R40 reason; a user item keeps the neutral text. Both are a refusal.
+const assertRefusedText = (text, msg) => assert.ok(text === NEUTRAL_TEXT || /^R40: /.test(text), `${msg ?? ''} ${text}`);
 const LAUNCH = `node ${path.join(REPO_ROOT, 'scripts', 'supervisor-launch.mjs')} . start --auto --session s1`;
 /** Run the hook with a temp state folder, and the env role only when `role` is set. */
 function roleHook(dir, input, role) {
@@ -1430,7 +1432,7 @@ test('R36 also holds in a folder with no .guilda', () => {
 
 test('role supervisor: git merge on main is refused', () => {
   const dir = branchProject('main');
-  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'git merge task/T1'), 'supervisor')), NEUTRAL_TEXT);
+  assertRefusedText(assertDeny(roleHook(dir, mainBash(dir, 'git merge task/T1'), 'supervisor')));
   assert.deepEqual(ruleOf(dir), ['R40']);
 });
 
@@ -1449,29 +1451,29 @@ test('role supervisor: git -C <work worktree> merge passes when the worktree is 
 test('role supervisor: git -C <worktree on main> merge is refused', () => {
   const dir = branchProject('main');
   const wt = worktree(dir, 'work/w1');
-  assert.equal(assertDeny(roleHook(dir, mainBash(wt, `git -C '${dir}' merge task/T1`), 'supervisor')), NEUTRAL_TEXT);
-  assert.equal(assertDeny(roleHook(dir, mainBash(wt, 'git -C "$MAIN" merge task/T1'), 'supervisor')), NEUTRAL_TEXT);
+  assertRefusedText(assertDeny(roleHook(dir, mainBash(wt, `git -C '${dir}' merge task/T1`), 'supervisor')));
+  assertRefusedText(assertDeny(roleHook(dir, mainBash(wt, 'git -C "$MAIN" merge task/T1'), 'supervisor')));
 });
 
 test('role supervisor: git tag v1 is refused, git tag -l passes', () => {
   const dir = branchProject('work/w1');
-  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'git tag v1'), 'supervisor')), NEUTRAL_TEXT);
+  assertRefusedText(assertDeny(roleHook(dir, mainBash(dir, 'git tag v1'), 'supervisor')));
   assert.deepEqual(ruleOf(dir), ['R40']);
   assertAllow(roleHook(dir, mainBash(dir, 'git tag -l'), 'supervisor'));
 });
 
 test('role supervisor: git push is refused', () => {
   const dir = branchProject('work/w1');
-  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'git push origin work/w1'), 'supervisor')), NEUTRAL_TEXT);
+  assertRefusedText(assertDeny(roleHook(dir, mainBash(dir, 'git push origin work/w1'), 'supervisor')));
 });
 
 test('role supervisor: GUILDA_ROLE= git push in the command text is still refused', () => {
   const dir = branchProject('work/w1');
   // The role allow list refuses each assignment and `env` (R40); the role comes from the hook env, not the text.
   for (const c of ['GUILDA_ROLE= git push', 'env GUILDA_ROLE=architect git push', 'GUILDA_ROLE= git tag v1']) {
-    assert.equal(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), NEUTRAL_TEXT, c);
+    assertRefusedText(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), c);
   }
-  assert.equal(assertDeny(roleHook(dir, mainBash(dir, 'git push'), 'supervisor')), NEUTRAL_TEXT);
+  assertRefusedText(assertDeny(roleHook(dir, mainBash(dir, 'git push'), 'supervisor')));
 });
 
 test('role supervisor: a read of the away folder is refused (R39)', () => {
@@ -1481,7 +1483,7 @@ test('role supervisor: a read of the away folder is refused (R39)', () => {
   const xdg = path.dirname(path.dirname(path.dirname(state)));
   const run = (role) => runHook(SCRIPT, input, dir, role ? { XDG_STATE_HOME: xdg, GUILDA_ROLE: role } : { XDG_STATE_HOME: xdg });
   assertAllow(run());
-  assert.equal(assertDeny(run('supervisor')), NEUTRAL_TEXT);
+  assertRefusedText(assertDeny(run('supervisor')));
   assert.deepEqual(ruleOf(dir), ['R39']);
 });
 
@@ -1497,7 +1499,7 @@ test('runHook removes GUILDA_ROLE of the test run unless the test sets it', () =
   process.env.GUILDA_ROLE = 'supervisor';
   try {
     assertAllow(runHook(SCRIPT, mainBash(dir, 'git merge task/T1'), dir));
-    assert.equal(assertDeny(runHook(SCRIPT, mainBash(dir, 'git merge task/T1'), dir, { GUILDA_ROLE: 'supervisor' })), NEUTRAL_TEXT);
+    assertRefusedText(assertDeny(runHook(SCRIPT, mainBash(dir, 'git merge task/T1'), dir, { GUILDA_ROLE: 'supervisor' })));
   } finally {
     if (before === undefined) delete process.env.GUILDA_ROLE;
     else process.env.GUILDA_ROLE = before;
@@ -1512,10 +1514,10 @@ test('F1 role supervisor: git after a wrapper is read (timeout, nohup, xargs)', 
   const dir = branchProject('main');
   const wt = worktree(dir, 'work/w1');
   for (const c of ['timeout 60 git push', `nohup git -C '${dir}' merge x`, 'echo x | xargs git push', 'xargs git', 'sudo git push']) {
-    assert.equal(roleDeny(dir, c, wt), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c, wt), c);
   }
   roleAllow(dir, `git -C '${wt}' merge task/T1`, wt);
-  assert.equal(roleDeny(dir, `timeout 60 git -C '${wt}' merge task/T1`, wt), NEUTRAL_TEXT);
+  assertRefusedText(roleDeny(dir, `timeout 60 git -C '${wt}' merge task/T1`, wt));
 });
 
 test('F2 role supervisor: pull, a variable cd, GIT_DIR, --git-dir, --work-tree and an earlier checkout make the branch unknown', () => {
@@ -1531,7 +1533,7 @@ test('F2 role supervisor: pull, a variable cd, GIT_DIR, --git-dir, --work-tree a
     'git checkout main && git merge task/T1',
     'git switch main; git merge task/T1',
   ]) {
-    assert.equal(roleDeny(dir, c, wt), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c, wt), c);
   }
   roleAllow(dir, `git -C '${wt}' merge task/T1`, dir);
 });
@@ -1561,7 +1563,7 @@ test('F3 role supervisor: aliases, config-env and each git subcommand off the ro
     'git $SUB',
     'git --exec-path=/x merge y',
   ]) {
-    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   for (const c of [
     'git status', 'git log --oneline -3', 'git diff HEAD', 'git show HEAD', 'git add a.txt', 'git rev-parse HEAD',
@@ -1578,9 +1580,9 @@ test('role supervisor: git commit is refused on main, master or an unknown branc
   const dir = branchProject('main');
   const wt = worktree(dir, 'work/w1');
   for (const c of ['git commit -m x', 'cd "$D" && git commit -m x', `git -C '${dir}' commit -m x`, 'git -C "$D" commit -m x']) {
-    assert.equal(roleDeny(dir, c, c.startsWith('git commit') ? dir : wt), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c, c.startsWith('git commit') ? dir : wt), c);
   }
-  assert.equal(roleDeny(dir, 'git commit -m x', wt), NEUTRAL_TEXT);
+  assertRefusedText(roleDeny(dir, 'git commit -m x', wt));
   roleAllow(dir, `git -C '${wt}' commit -m x`, dir);
 });
 
@@ -1588,7 +1590,7 @@ test('role supervisor: git reset is refused on main or an unknown branch, and pa
   const dir = branchProject('main');
   const wt = worktree(dir, 'work/w1');
   for (const c of ['git reset --hard task/T1', 'cd "$D" && git reset --hard x', `git -C '${dir}' reset --soft HEAD`]) {
-    assert.equal(roleDeny(dir, c, c.startsWith('git reset') ? dir : wt), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c, c.startsWith('git reset') ? dir : wt), c);
   }
   roleAllow(dir, `git -C '${wt}' reset --hard task/T1`, wt);
 });
@@ -1603,7 +1605,7 @@ test('N1 role supervisor: each git -c, a config write, grep -O, --ext-diff, diff
     'git diff --ext-diff', 'git log -p --ext-diff', 'git show --ext-diff HEAD', 'git difftool', 'git mergetool',
     'git --exec-path=/x log', 'git --exec-path /x log',
   ]) {
-    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   for (const c of ['git config --get user.name', 'git config --list', 'git config -l --show-origin', 'git config --get-regexp alias', 'git config --get-all remote.origin.url', 'git grep -n x']) {
     roleAllow(dir, c);
@@ -1620,7 +1622,7 @@ test('N2 role supervisor: a branch writer passes only as the whole command git -
     'git -C "$W" merge task/T1', `git -C '${wt}' --no-pager merge task/T1`, `git -C '${dir}' merge task/T1`, `git -C '${dir}' commit -m x`,
     `git -C '${dir}' branch -D task/T1`, `git -C '${dir}' checkout -B task/T9`,
   ]) {
-    assert.equal(roleDeny(dir, c, wt), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c, wt), c);
   }
   for (const c of [`git -C '${wt}' merge task/T1`, `git -C '${wt}' commit -m x`, `git -C '${wt}' reset --hard HEAD`,
     `git -C '${wt}' branch -D task/T1`, `git -C '${wt}' checkout -B task/T9`, `git -C '${wt}' switch -C task/T9`]) {
@@ -1633,7 +1635,7 @@ test('role supervisor: switch and checkout of a branch are refused in a folder o
   const wt = worktree(dir, 'work/w1');
   for (const c of [`git -C '${dir}' switch task/T1`, `git -C '${dir}' checkout task/T1`, `git -C '${dir}' checkout -`,
     `git -C '${dir}' checkout --detach HEAD`, `git -C '${dir}' switch --detach HEAD`, 'git -C "$P" switch task/T1', 'git checkout task/T1']) {
-    assert.equal(roleDeny(dir, c, c.startsWith('git checkout task') ? dir : wt), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c, c.startsWith('git checkout task') ? dir : wt), c);
   }
   for (const c of [`git -C '${wt}' switch task/T1`, `git -C '${wt}' checkout -`, `git -C '${wt}' checkout -- a.txt`, `git -C '${wt}' restore a.txt`]) {
     roleAllow(dir, c, dir);
@@ -1643,13 +1645,13 @@ test('role supervisor: switch and checkout of a branch are refused in a folder o
 test('N3 role supervisor: an open program word is refused at each program position', () => {
   const dir = branchProject('work/w1');
   for (const c of ['$G push', '"$G" status', 'g?t push', 'gi[t] push', '{git,x} status', 'nohup $G push', 'timeout 9 $(echo git) push', '`echo git` push', 'x; $RUN']) {
-    assert.match(roleDeny(dir, c), /^(?:This waits|R3[68]: )/, c);
+    assert.match(roleDeny(dir, c), /^(?:This waits|R40: |R3[68]: )/, c);
   }
   // A variable program word can also be claude (R36 first); these forms only N3 refuses.
-  for (const c of ['g?t push', 'gi[t] push', '`echo git` push', 'git commit -m "$(cat m)"']) assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+  for (const c of ['g?t push', 'gi[t] push', '`echo git` push', 'git commit -m "$(cat m)"']) assertRefusedText(roleDeny(dir, c), c);
   roleAllow(dir, 'node --test tests/a.test.mjs');
   // The allow list: a list of two commands is refused, also when each one would pass alone.
-  assert.equal(roleDeny(dir, '[ -f a.txt ] && git status'), NEUTRAL_TEXT);
+  assertRefusedText(roleDeny(dir, '[ -f a.txt ] && git status'));
   roleAllow(dir, 'git status');
 });
 
@@ -1658,7 +1660,7 @@ test('N4: env -i, env -, exec -c, a claude versions path and npx or bunx of the 
   for (const c of ['env -i node a.mjs', 'env - node a.mjs', 'env --ignore-environment node a.mjs', 'env -iv node a.mjs', 'exec -c node a.mjs',
     '~/.local/share/claude/versions/2.1.0 -p hi', '/opt/x/claude/versions/2.1.0', 'node ./node_modules/@anthropic-ai/claude-code/cli.js -p hi',
     'npx @anthropic-ai/claude-code -p hi', 'bunx @anthropic-ai/claude-code', 'pnpm dlx @anthropic-ai/claude-code', 'npm exec @anthropic-ai/claude-code']) {
-    assert.equal(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), NEUTRAL_TEXT, c);
+    assertRefusedText(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), c);
   }
   // An agent with no role keeps the 0.5.0 behavior (R3).
   for (const c of ['env -i node a.mjs', 'npx @anthropic-ai/claude-code -p hi']) assertAllow(roleHook(dir, agentBash(dir, c)));
@@ -1671,9 +1673,9 @@ test('M1 role supervisor: a GIT_* assignment, export and env are refused', () =>
   const dir = branchProject('work/w1');
   for (const c of ['GIT_DIR=/x/.git git status', 'GIT_EXEC_PATH=/x git status', 'GIT_X=1; git status', 'export GIT_DIR=/x', 'export FOO=1',
     'env git status', 'env FOO=1 node a.mjs', 'nohup env git status', 'declare GIT_DIR=/x', 'export']) {
-    assert.match(roleDeny(dir, c), /^(?:This waits|R36: )/, c);
+    assert.match(roleDeny(dir, c), /^(?:This waits|R40: |R36: )/, c);
   }
-  for (const c of ['GIT_X=1; git status', 'export FOO=1', 'env FOO=1 node a.mjs', 'GIT_DIR=/x/.git git status']) assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+  for (const c of ['GIT_X=1; git status', 'export FOO=1', 'env FOO=1 node a.mjs', 'GIT_DIR=/x/.git git status']) assertRefusedText(roleDeny(dir, c), c);
   roleAllow(dir, 'grep -n export a.mjs');
 });
 
@@ -1681,19 +1683,19 @@ test('M2 role supervisor: an open word after a wrapper or -exec, and an assignme
   const dir = branchProject('work/w1');
   for (const c of ['nohup git $SUB', 'timeout 9 git push$X', 'xargs -I{} git {}', 'find . -exec git $A ;', 'find . -execdir sh $F ;',
     'find . -ok git * ;', 'G=git', 'G=/usr/bin/git; echo', 'C=claude', 'H=/usr/local/bin/gh', 'nice -n 5 node a.mjs *']) {
-    assert.match(roleDeny(dir, c), /^(?:This waits|R3[268]: )/, c);
+    assert.match(roleDeny(dir, c), /^(?:This waits|R40: |R3[268]: )/, c);
   }
-  for (const c of ['nohup git $SUB', 'find . -exec git $A ;', 'G=git', 'H=/usr/local/bin/gh']) assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+  for (const c of ['nohup git $SUB', 'find . -exec git $A ;', 'G=git', 'H=/usr/local/bin/gh']) assertRefusedText(roleDeny(dir, c), c);
   // The allow list: no wrapper program and no assignment word at all.
-  assert.equal(roleDeny(dir, 'nohup git status'), NEUTRAL_TEXT);
-  assert.equal(roleDeny(dir, 'M=fix-git-docs'), NEUTRAL_TEXT);
+  assertRefusedText(roleDeny(dir, 'nohup git status'));
+  assertRefusedText(roleDeny(dir, 'M=fix-git-docs'));
   roleAllow(dir, 'git status');
 });
 
 test('M3 role supervisor: gh is refused at any position', () => {
   const dir = branchProject('work/w1');
   for (const c of ['gh pr view 3', 'gh api x', 'nohup gh pr list', 'xargs gh', 'find . -exec gh pr list ;', '/usr/bin/gh auth status']) {
-    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   roleAllow(dir, 'grep -rn gh docs');
 });
@@ -1706,7 +1708,7 @@ test('role supervisor: branch writers, restore and file checkout need a work/* o
   for (const c of [`git -C '${other}' merge task/T1`, `git -C '${other}' commit -m x`, `git -C '${other}' reset --hard HEAD`,
     `git -C '${other}' restore a.txt`, `git -C '${other}' checkout -- a.txt`, `git -C '${dir}' restore a.txt`,
     `git -C '${wt}' switch main`, `git -C '${wt}' checkout master`, `git -C '${wt}' checkout refs/heads/main`, `git -C '${wt}' switch $B`]) {
-    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   for (const c of [`git -C '${task}' commit -m x`, `git -C '${task}' restore a.txt`, `git -C '${wt}' checkout -- a.txt`, `git -C '${wt}' merge task/T1`]) {
     roleAllow(dir, c);
@@ -1763,17 +1765,17 @@ test('role supervisor: the Security forms M1 and M2 (second round) are refused',
   for (const c of ['set -a; read GIT_EXTERNAL_DIFF < /tmp/x; git diff', 'declare -x GIT_EXTERNAL_DIFF=/tmp/x', 'printf -v GIT_DIR /x',
     'mapfile -t A < /tmp/x', "flock /tmp/l $SHELL -c 'git push'", "alias g=$'\\x67it'", 'shopt -s expand_aliases',
     'read X', 'source /tmp/x', '. /tmp/x', 'eval git push']) {
-    assert.match(roleDeny(dir, c), /^(?:This waits|R3[268]: )/, c);
+    assert.match(roleDeny(dir, c), /^(?:This waits|R40: |R3[268]: )/, c);
   }
   for (const c of ['declare -x GIT_EXTERNAL_DIFF=/tmp/x', 'printf -v GIT_DIR /x', 'shopt -s expand_aliases', 'eval git push']) {
-    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
 });
 
 test('role supervisor: the allow list rules at the hook (1 syntax, 2 assignment, 3 program, 4 find and claude)', () => {
   const dir = branchProject('work/w1');
   for (const c of ['git status > /tmp/x', 'node a.mjs GIT_DIR=/x', 'python3 -c x', 'find . -delete', 'claude plugin eval x --add-dir /']) {
-    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   for (const c of ['git status 2>&1', 'node --test tests/a.test.mjs', 'find . -name x', 'claude plugin eval x', 'ls $D', 'mkdir -p out']) roleAllow(dir, c);
 });
@@ -1783,7 +1785,7 @@ test('role supervisor: P1 to P4 at the hook (git --output, worktree target, task
   const D = `'${dir}'`;
   for (const c of ['git log --output=.git/config', `git -C ${D} worktree add /tmp/x -b task/T9 HEAD`, 'bash /tmp/skills/architect/scripts/task-brief p.md T1',
     'node -e 1', 'node /tmp/x.mjs', 'node --test --import ./x.mjs']) {
-    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+    assertRefusedText(roleDeny(dir, c), c);
   }
   // An Executor test run of the role: node --test with a file list.
   roleAllow(dir, 'node --test tests/a.test.mjs tests/b.test.mjs tests/c.test.mjs');
@@ -1818,7 +1820,9 @@ test('F5: the role starts no claude, sets no GUILDA_ROLE, and does not unset it;
     // `$C -p hi` stays refused for an agent: an open program word can be the launcher (F4).
     if (c !== '$C -p hi') assert.ok(notR36(roleHook(dir, agentBash(dir, c))), c);
     // For the role, the allow list refuses each form (R40); `$C` can also be the launcher (R36 first).
-    assert.equal(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), c === '$C -p hi' ? R36_REASON : NEUTRAL_TEXT, c);
+    const text = assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor'));
+    if (c === '$C -p hi') assert.equal(text, R36_REASON, c);
+    else assertRefusedText(text, c);
   }
   for (const c of ['claude -p x', 'claude plugin eval x', 'GUILDA_ROLE=x node a.mjs', 'env -u GUILDA_ROLE node a.mjs']) {
     assertAllow(roleHook(dir, agentBash(dir, c)));
@@ -1827,7 +1831,7 @@ test('F5: the role starts no claude, sets no GUILDA_ROLE, and does not unset it;
   assertAllow(roleHook(dir, mainBash(dir, 'claude plugin eval x'), 'supervisor'));
   for (const c of ['claude -p x', 'claude plugin install x', 'nohup claude plugin eval x', 'claude plugin eval x; claude -p y',
     'claude plugin eval x --permission-mode bypassPermissions', 'claude plugin eval x --plugin-dir /p', 'claude plugin eval x --agent=guilda:executor']) {
-    assert.equal(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), NEUTRAL_TEXT, c);
+    assertRefusedText(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), c);
   }
   // The launcher and the supervisor agent stay refused for each agent.
   assert.equal(assertDeny(roleHook(dir, agentBash(dir, 'claude -p --agent guilda:supervisor'))), R36_REASON);

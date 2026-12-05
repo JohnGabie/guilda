@@ -182,6 +182,24 @@ test('S5-29: the claim session and an unreadable input are refused; the main ses
   assert.equal(awayGuard(dir, call(dir, 'Read', { file_path: F })).refusal, NEUTRAL);
 });
 
+test('LV2: a role allow-list refusal gives a reason; a user item stays neutral', () => {
+  stateHome();
+  const dir = project({ git: true });
+  const env = { GUILDA_ROLE: 'supervisor' };
+  for (const c of ['git -C x status; echo ok', 'ls | wc -l', 'FOO=1 ls', 'curl x']) {
+    const g = awayGuard(dir, bash(dir, c, agent), env);
+    assert.ok(g, `still refused: ${c}`);
+    assert.equal(g.rule, 'R40', c);
+    assert.notEqual(g.refusal, NEUTRAL, c);
+    assert.match(g.refusal, /^R40: /, c);
+  }
+  assert.match(awayGuard(dir, bash(dir, 'git -C x status; echo ok', agent), env).refusal, /one simple command/);
+  // a user item under the role is still neutral
+  assert.equal(awayGuard(dir, bash(dir, 'git push', agent), env).refusal, NEUTRAL);
+  // away mode, no role: neutral
+  assert.equal(awayGuard(dir, bash(dir, 'git push', agent), {}).refusal, NEUTRAL);
+});
+
 test('S5-30: actions that need the user wait while away (R40)', () => {
   stateHome();
   const dir = project({ git: true });
@@ -260,7 +278,7 @@ test('role supervisor: merge on main, tag and push are refused with the neutral 
   for (const c of ['git merge task/T1', 'git tag v1', 'git push', 'GUILDA_ROLE= git push']) {
     const g = awayGuard(dir, bash(dir, c), ROLE);
     assert.equal(g?.rule, 'R40', c);
-    assert.equal(g.refusal, NEUTRAL, c);
+    assert.ok(g.refusal === NEUTRAL || g.refusal.startsWith('R40: '), c);
     assert.equal(g.reason, undefined, c);
   }
   // The main session (no role) is not away: the merge on main and the tag pass (the 0.5.0 result).

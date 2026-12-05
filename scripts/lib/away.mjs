@@ -10,7 +10,7 @@ import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
 import { projectHash } from './project.mjs';
 import { liveClaim } from './queue-guard.mjs';
 // A cycle with supervisor-guard.mjs (it uses needsUserAction): each side calls the other only at run time.
-import { supervisorRole, roleAction } from './supervisor-guard.mjs';
+import { supervisorRole, roleAction, roleReason } from './supervisor-guard.mjs';
 
 export const NEUTRAL = 'This waits. Go on with the rest.';
 export const SCHEMA_VERSION = 1;
@@ -379,6 +379,10 @@ export function awayGuard(projectDir, input, env = process.env) {
   const action = supervisorRole(env) ? roleAction(ti.command, cwd, projectDir) : needsUserAction(ti.command, cwd);
   if (action === null) return null;
   // A caller that is not the Architect side is refused in each state, so the refusal is no sign of the absence.
+  // A refusal by the role allow list (not a user item) gets a reason the agent can act on; user items stay neutral.
+  if (!architect && supervisorRole(env) && needsUserAction(ti.command, cwd) === null) {
+    return { refusal: roleReason(action), rule: 'R40', action };
+  }
   if (!architect) return refuse('R40', { action });
   if (!readAway(projectDir).away) return null;
   return refuse('R40', { action, reason: `R40: the user is away, and ${action} needs the user. Put the decision in held and go on.` });

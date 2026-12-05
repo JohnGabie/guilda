@@ -58,6 +58,7 @@ Count the rejections of the review unit: the task at `full`, the integration at 
 - The change meets each item of the definition of done for its size (R23).
 - Each plan task and each brief has a `Uses:` line. Run `node <plugin root>/scripts/trace.mjs <project> check`. Read each suspect change; reject only a content mismatch (R31).
   - A `SUSPECT` line is not a defect. Read the block at the read commit and now. If the task still matches the block, approve, and write in `Evidence:` that you read the change. A `NO-USES`, `UNKNOWN` or `AMBIGUOUS` line is a rejection (R31). A missing `Uses:` line is a small rejection.
+  - R31 applies only when the project has a block index. The index is the file `.guilda/trace/index.json`, with blocks that `trace.mjs check` lists. With no index, write "R31: no block index, not applied" in `Evidence:`. Do not reject for a missing `Uses:` line.
   - A `LEGACY` task is not rejected for R31. It comes from a plan of before the 0.3.0 install.
   - Read a cited block with `node <plugin root>/scripts/trace.mjs <project> show <key>`; never read the whole spec for one ID (D27).
   - `<plugin root>` is `${CLAUDE_PLUGIN_ROOT}`, the folder of the guilda plugin.
