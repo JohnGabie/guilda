@@ -219,3 +219,12 @@ test('tick.mjs --json --session X reads the session', () => {
   assert.equal(queueScriptCall('node scripts/watch.mjs . --summary --session s7').session, 's7');
   assert.equal(queueScriptCall('node scripts/queue.mjs . sync --json --session s7').session, 's7');
 });
+
+test('S51-8: a variable program word stays a queue call with no session (locks the R32 law)', () => {
+  assert.deepEqual(queueScriptCall('for f in a b; do $RUNNER $f; done'), { session: null, sessions: [null] });
+});
+
+test('S51-9: a split name stays a queue call', () => {
+  assert.notEqual(queueScriptCall('a=que; node ${a}ue.mjs . claim --session s1'), null);
+  assert.notEqual(queueScriptCall('P=que; P="${P}ue.mjs"; node $P /tmp/x claim --session s1'), null);
+});
