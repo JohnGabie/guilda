@@ -256,6 +256,12 @@ test('reviewer and architect hold the definition-of-done table (R23)', () => {
   }
 });
 
+test('reviewer applies R31 only with a block index (LV2)', () => {
+  const body = parse(agentFile('reviewer')).body;
+  assert.match(body, /R31: no block index, not applied/);
+  assert.match(body, /\.guilda\/trace\/index\.json/);
+});
+
 test('knowledge files cite sources and keep out project application', () => {
   for (const rel of KNOWLEDGE) {
     const text = read(rel);

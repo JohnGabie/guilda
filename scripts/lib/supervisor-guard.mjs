@@ -480,3 +480,23 @@ export function roleAction(command, cwd, projectDir = cwd) {
   }
   return needsUserAction(command, cwd);
 }
+
+const ROLE_ONE = 'R40: under the supervisor run, run one simple command per Bash call';
+const ROLE_PROGRAMS_TEXT = 'a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find)';
+const ROLE_REASONS = {
+  'shell syntax': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; no ; && | $( or redirection except 2>&1; use git -C <worktree>.`,
+  'shell word': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; shell words (set, export, eval, source) are not allowed.`,
+  assignment: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; no VAR=value word; pass the value as an argument.`,
+  'open program word': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; the program word must be literal, with no variable, glob or brace.`,
+  program: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; this program is not on the list.`,
+  find: 'R40: under the supervisor run, find may not run a program or write a file (no -exec, -delete, -fprint).',
+  claude: 'R40: under the supervisor run, claude runs only "claude plugin eval ..." with no permission, tool or plugin flag.',
+  node: 'R40: under the supervisor run, node runs only "node --test <files>" or a script of the plugin scripts folder. Use no flag that loads or runs other code.',
+};
+const ROLE_GIT_REASON =
+  'R40: under the supervisor run, this git call is not allowed. The role runs one read git call or one git call of the role rules per Bash call, with git -C <worktree>.';
+
+/** The deny reason for a refusal class of roleAction (R40): short, names the rule and what to do. */
+export function roleReason(action) {
+  return ROLE_REASONS[action] ?? ROLE_GIT_REASON;
+}

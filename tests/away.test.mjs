@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { REPO_ROOT, tempProject, MINIMAL_CONFIG, testEnv } from './helpers.mjs';
-import { awayPath, readAway, awayGuard, setAway, clearAway, architectSide } from '../scripts/lib/away.mjs';
+import { awayPath, readAway, awayGuard, setAway, clearAway, architectSide, needsUserAction } from '../scripts/lib/away.mjs';
+import { roleReason } from '../scripts/lib/supervisor-guard.mjs';
 
 const AWAY = path.join(REPO_ROOT, 'scripts', 'away.mjs');
 const NEUTRAL = 'This waits. Go on with the rest.';
@@ -182,6 +183,24 @@ test('S5-29: the claim session and an unreadable input are refused; the main ses
   assert.equal(awayGuard(dir, call(dir, 'Read', { file_path: F })).refusal, NEUTRAL);
 });
 
+test('LV2: a role allow-list refusal gives a reason; a user item stays neutral', () => {
+  stateHome();
+  const dir = project({ git: true });
+  const env = { GUILDA_ROLE: 'supervisor' };
+  for (const c of ['git -C x status; echo ok', 'ls | wc -l', 'FOO=1 ls', 'curl x']) {
+    const g = awayGuard(dir, bash(dir, c, agent), env);
+    assert.ok(g, `still refused: ${c}`);
+    assert.equal(g.rule, 'R40', c);
+    assert.notEqual(g.refusal, NEUTRAL, c);
+    assert.match(g.refusal, /^R40: /, c);
+  }
+  assert.match(awayGuard(dir, bash(dir, 'git -C x status; echo ok', agent), env).refusal, /one simple command/);
+  // a user item under the role is still neutral
+  assert.equal(awayGuard(dir, bash(dir, 'git push', agent), env).refusal, NEUTRAL);
+  // away mode, no role: neutral
+  assert.equal(awayGuard(dir, bash(dir, 'git push', agent), {}).refusal, NEUTRAL);
+});
+
 test('S5-30: actions that need the user wait while away (R40)', () => {
   stateHome();
   const dir = project({ git: true });
@@ -257,10 +276,11 @@ test('role supervisor: merge on main, tag and push are refused with the neutral 
   const dir = project({ git: true });
   spawnSync('git', ['commit', '--allow-empty', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
   spawnSync('git', ['checkout', '-B', 'main'], { cwd: dir, stdio: 'ignore' });
-  for (const c of ['git merge task/T1', 'git tag v1', 'git push', 'GUILDA_ROLE= git push']) {
+  const pins = [['git merge task/T1', NEUTRAL], ['git tag v1', roleReason('git tag')], ['git push', NEUTRAL], ['GUILDA_ROLE= git push', NEUTRAL]];
+  for (const [c, text] of pins) {
     const g = awayGuard(dir, bash(dir, c), ROLE);
     assert.equal(g?.rule, 'R40', c);
-    assert.equal(g.refusal, NEUTRAL, c);
+    assert.equal(g.refusal, text, c);
     assert.equal(g.reason, undefined, c);
   }
   // The main session (no role) is not away: the merge on main and the tag pass (the 0.5.0 result).
@@ -270,6 +290,75 @@ test('role supervisor: merge on main, tag and push are refused with the neutral 
   for (const c of [`git -C '${dir}' merge task/T1`, 'git tag -l', 'git tag']) assert.equal(awayGuard(dir, bash(dir, c), ROLE), null, c);
   assert.equal(awayGuard(dir, bash(dir, 'git merge task/T1'), ROLE).rule, 'R40');
   assert.equal(awayGuard(dir, bash(dir, 'git tag v1'), ROLE).rule, 'R40');
+});
+
+// LV2: the exact refusal texts of the role, written out (not computed from the code under test).
+const LIT = {
+  syntax: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); no ; && | $( or redirection except 2>&1; use git -C <worktree>.',
+  shellWord: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); shell words (set, export, eval, source) are not allowed.',
+  assignment: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); no VAR=value word; pass the value as an argument.',
+  open: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); the program word must be literal, with no variable, glob or brace.',
+  program: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); this program is not on the list.',
+  find: 'R40: under the supervisor run, find may not run a program or write a file (no -exec, -delete, -fprint).',
+  claude: 'R40: under the supervisor run, claude runs only "claude plugin eval ..." with no permission, tool or plugin flag.',
+  node: 'R40: under the supervisor run, node runs only "node --test <files>" or a script of the plugin scripts folder. Use no flag that loads or runs other code.',
+  git: 'R40: under the supervisor run, this git call is not allowed. The role runs one read git call or one git call of the role rules per Bash call, with git -C <worktree>.',
+};
+
+test('LV2: literal refusal texts of the role, one per class; user items stay neutral', () => {
+  stateHome();
+  const dir = project({ git: true });
+  spawnSync('git', ['commit', '--allow-empty', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
+  spawnSync('git', ['checkout', '-B', 'main'], { cwd: dir, stdio: 'ignore' });
+  const cases = [
+    ['git status > /tmp/x', LIT.syntax],
+    ['eval ls', LIT.shellWord],
+    ['eval git push', NEUTRAL],
+    ['G=git', LIT.assignment],
+    ['g?t push', LIT.open],
+    ['python3 -c x', LIT.program],
+    ['find . -delete', LIT.find],
+    ['claude -p x', LIT.claude],
+    ['node -e 1', LIT.node],
+    ['git -C /tmp/other commit -m x', LIT.git],
+    ['git commit -m x', LIT.git],
+    ['git tag v1', LIT.git],
+    ['git merge task/T1', NEUTRAL],
+    ['git push origin work/w1', NEUTRAL],
+    [`git -C '${dir}' merge task/T1`, NEUTRAL],
+  ];
+  for (const [c, text] of cases) {
+    const g = awayGuard(dir, bash(dir, c), ROLE);
+    assert.equal(g?.refusal, text, c);
+    assert.equal(g.rule, 'R40', c);
+  }
+  assert.equal(LIT.node.split('. ').length, 2, 'the node reason has two sentences');
+});
+
+test('LV2: while away, a non-user class is neutral for the Architect side and has the role reason for the role', () => {
+  stateHome();
+  const dir = project({ git: true });
+  setAway(dir);
+  assert.equal(readAway(dir).away, true);
+  const classes = [
+    ['git -C x status; echo ok', LIT.syntax],
+    ['FOO=1 ls', LIT.assignment],
+    ['curl x', LIT.program],
+    ['find . -delete', LIT.find],
+    ['claude -p hi', LIT.claude],
+    ['node -e 1', LIT.node],
+  ];
+  for (const [c, text] of classes) {
+    assert.equal(needsUserAction(c, dir), null, c);
+    assert.equal(awayGuard(dir, bash(dir, c), ROLE).refusal, text, c);
+    // the Architect side (no role) runs these commands: the away guard has no refusal for a non-user class
+    assert.equal(awayGuard(dir, bash(dir, c), {}), null, c);
+  }
+  // a user item: neutral for the role, and the away reason for the Architect side
+  assert.equal(awayGuard(dir, bash(dir, 'git push'), ROLE).refusal, NEUTRAL);
+  const arch = awayGuard(dir, bash(dir, 'git push'), {});
+  assert.equal(arch.refusal, NEUTRAL);
+  assert.match(arch.reason, /^R40: the user is away/);
 });
 
 test('role supervisor: a read of the away folder is refused (R39)', () => {
