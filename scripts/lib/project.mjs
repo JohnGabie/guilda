@@ -121,6 +121,9 @@ export function checkStrict(c) {
   if (c.usage !== undefined && isObject(c.usage) && c.usage.source !== undefined && !USAGE_SOURCES.includes(c.usage.source)) {
     return 'usage.source must be cswap or off';
   }
+  if (c.supervisor !== undefined && (!isObject(c.supervisor) || (c.supervisor.autoStart !== undefined && typeof c.supervisor.autoStart !== 'boolean'))) {
+    return 'supervisor.autoStart must be a boolean';
+  }
   if (c.schemaVersion !== undefined && !(Number.isInteger(c.schemaVersion) && c.schemaVersion > 0)) {
     return 'schemaVersion must be a positive integer';
   }

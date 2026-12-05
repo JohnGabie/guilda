@@ -11,5 +11,6 @@
   "security": { "enabled": false, "riskAreas": [] },
   "checks": [{ "name": "<test>", "command": "<a command that you ran in this project>" }],
   "scan": { "ignore": [] },
-  "usage": { "source": "off" }
+  "usage": { "source": "off" },
+  "supervisor": { "autoStart": true }
 }

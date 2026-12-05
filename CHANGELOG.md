@@ -14,9 +14,17 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
   with the safe form (a script file written with the Write tool and run with `node`).
 - `docs/CLEANUP.md`: commands for the user to list and remove the test temp parents, the live QA folders and the
   reviewer copies. Agents never run them.
+- `scripts/supervisor-launch.mjs`: the launcher, with `start [--auto]`, `stop` and `status`. The supervisor wrapper
+  lives only while work exists. `scripts/inbox-wait.mjs` waits for a message with no tokens.
+- R40, the law of the supervisor role. It waits for the items of the user. It ends only when no work is left.
+- The config key `supervisor.autoStart` (default `true`) turns the automatic start off.
 
 ### Changed
 
+- R36: the launcher starts the supervisor. The user changed D15 G5, D38 and D18.
+  The version stays 0.5.1 by a decision of the user, as an exception to the version rule: R36 changes meaning.
+  The floor of the budget is a pause, not a stop. The supervisor works in its own worktree
+  `../<repo>.worktrees/work-<work id>`.
 - `npm test` keeps the temp folders of one run in one parent folder.
 
 ## [0.5.0] - 2026-11-23

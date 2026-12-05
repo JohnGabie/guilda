@@ -135,6 +135,11 @@ test('the template has usage.source off', () => {
   assert.deepEqual(parsed.usage, { source: 'off' });
 });
 
+test('the template has supervisor.autoStart true', () => {
+  const parsed = JSON.parse(readRef('config-template.json'));
+  assert.deepEqual(parsed.supervisor, { autoStart: true });
+});
+
 test('init writes no AGENTS.md line', () => {
   assert.doesNotMatch(initText(), /AGENTS\.md/);
 });

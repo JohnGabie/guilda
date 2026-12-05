@@ -64,21 +64,26 @@ Run `node scripts/status.mjs <project>` to see the state, or add `--agent <name>
 
 ## The supervisor
 
-The supervisor is a session that runs the queue of a build at the pace of your budget. Only you start it (R36).
+The supervisor is a session that runs the queue of a build at the pace of your budget. It starts by itself.
 
-1. In the project folder, run `claude --agent guilda:supervisor`.
-2. In that session, run `/loop 30m` with the prompt `node <plugin root>/scripts/tick.mjs . --json --session <id>`.
-   The `<plugin root>` is the folder of the guilda plugin.
-   The `<id>` is in the line `guilda session: <id>` of the session start.
+The Architect starts it with `node <plugin root>/scripts/supervisor-launch.mjs <project> start --auto` when a plan
+has work. The `<plugin root>` is the folder of the guilda plugin.
+The Architect also starts it at the next session after a restart of the machine. Nothing starts at boot. The supervisor wrapper lives only while work exists.
+
+The config key `supervisor.autoStart` has the default `true`. Set it to `false` to turn the automatic start off.
+You can also run the launcher yourself with `start`, `stop` and `status`.
 
 The supervisor claims the queue and dispatches each task of the plan. It saves the work of an agent
 before it stops that agent. It sends each message for you to the Architect. It never merges into `main`, tags or pushes.
 
-The supervisor works on its own branch, `work/<work id>`, and never touches `main`. If the project folder is on
-another branch, the supervisor uses that branch. You merge the branch of the supervisor yourself.
+The automatic start does not switch your checkout. The supervisor works in its own worktree,
+`../<repo>.worktrees/work-<work id>`, on the branch `work/<work id>`. You merge `work/<work id>` by hand.
+The `.guilda/` state stays in the project folder.
 
-The supervisor stops at the 5% floor of the budget. It also stops when only items for you are left.
-The summary of the run is in `.guilda/supervisor-summary.md`.
+The floor is a pause. The supervisor goes on after the reset.
+When only items for you are left, it waits.
+It ends only when no work is left.
+Then it writes `.guilda/supervisor-summary.md`. It also sends one message to the main session.
 
 ## Security, council and away mode
 

@@ -274,6 +274,15 @@ test('usage source', () => {
   assert.ok(d.notices.includes(BAD_SOURCE_NOTICE));
 });
 
+test('checkStrict refuses supervisor.autoStart "no"', () => {
+  assert.equal(
+    checkStrict({ ...structuredClone(MINIMAL_CONFIG), supervisor: { autoStart: 'no' } }),
+    'supervisor.autoStart must be a boolean',
+  );
+  assert.equal(checkStrict({ ...structuredClone(MINIMAL_CONFIG), supervisor: { autoStart: false } }), null);
+  assert.equal(checkStrict({ ...structuredClone(MINIMAL_CONFIG), supervisor: { autoStart: true } }), null);
+});
+
 test('checkStrict refuses usage.source 7', () => {
   assert.equal(checkStrict({ ...structuredClone(MINIMAL_CONFIG), usage: { source: 7 } }), 'usage.source must be cswap or off');
   assert.equal(checkStrict({ ...structuredClone(MINIMAL_CONFIG), usage: { source: 'cswap' } }), null);
