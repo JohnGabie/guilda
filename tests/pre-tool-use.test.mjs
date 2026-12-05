@@ -1429,7 +1429,8 @@ test('role supervisor: git merge on main is refused', () => {
 
 test('role supervisor: git merge on work/w1 passes', () => {
   const dir = branchProject('work/w1');
-  assertAllow(roleHook(dir, mainBash(dir, 'git merge task/T1'), 'supervisor'));
+  // N2: a merge of the role passes only as `git -C <literal path> merge ...`, the whole command.
+  assertAllow(roleHook(dir, mainBash(dir, `git -C '${dir}' merge task/T1`), 'supervisor'));
 });
 
 test('role supervisor: git -C <work worktree> merge passes when the worktree is on work/w1', () => {
@@ -1506,7 +1507,8 @@ test('F1 role supervisor: git after a wrapper is read (timeout, nohup, xargs)', 
   for (const c of ['timeout 60 git push', `nohup git -C '${dir}' merge x`, 'echo x | xargs git push', 'xargs git', 'sudo git push']) {
     assert.equal(roleDeny(dir, c, wt), NEUTRAL_TEXT, c);
   }
-  roleAllow(dir, `timeout 60 git -C '${wt}' merge task/T1`, wt);
+  roleAllow(dir, `git -C '${wt}' merge task/T1`, wt);
+  assert.equal(roleDeny(dir, `timeout 60 git -C '${wt}' merge task/T1`, wt), NEUTRAL_TEXT);
 });
 
 test('F2 role supervisor: pull, a variable cd, GIT_DIR, --git-dir, --work-tree and an earlier checkout make the branch unknown', () => {
@@ -1524,8 +1526,7 @@ test('F2 role supervisor: pull, a variable cd, GIT_DIR, --git-dir, --work-tree a
   ]) {
     assert.equal(roleDeny(dir, c, wt), NEUTRAL_TEXT, c);
   }
-  roleAllow(dir, 'git merge task/T1', wt);
-  roleAllow(dir, `cd '${wt}' && git merge task/T1`, dir);
+  roleAllow(dir, `git -C '${wt}' merge task/T1`, dir);
 });
 
 test('F3 role supervisor: aliases, config-env and each git subcommand off the role list are refused', () => {
@@ -1557,10 +1558,10 @@ test('F3 role supervisor: aliases, config-env and each git subcommand off the ro
   }
   for (const c of [
     'git status', 'git log --oneline -3', 'git diff HEAD', 'git show HEAD', 'git add a.txt', 'git rev-parse HEAD',
-    'git ls-files', 'git cat-file -t HEAD', 'git stash list', 'git restore a.txt', 'git config user.name',
+    'git ls-files', 'git cat-file -t HEAD', 'git stash list', 'git restore a.txt', 'git config --get user.name',
     'git branch task/T1', 'git branch task/T2 main', 'git switch task/T1', 'git checkout -b task/T3',
     'git worktree add -b task/T4 ../wt4 work/w1', 'git tag', 'git --no-pager log -1',
-    'git rm a.txt', 'git mv a.txt b.txt', 'git grep -n x', 'git reset --soft HEAD', 'git rev-list --count HEAD', 'git merge-base HEAD main',
+    'git rm a.txt', 'git mv a.txt b.txt', 'git grep -n x', `git -C '${dir}' reset --soft HEAD`, 'git rev-list --count HEAD', 'git merge-base HEAD main',
   ]) {
     roleAllow(dir, c);
   }
@@ -1572,7 +1573,7 @@ test('role supervisor: git commit is refused on main, master or an unknown branc
   for (const c of ['git commit -m x', 'cd "$D" && git commit -m x', `git -C '${dir}' commit -m x`, 'git -C "$D" commit -m x']) {
     assert.equal(roleDeny(dir, c, c.startsWith('git commit') ? dir : wt), NEUTRAL_TEXT, c);
   }
-  roleAllow(dir, 'git commit -m x', wt);
+  assert.equal(roleDeny(dir, 'git commit -m x', wt), NEUTRAL_TEXT);
   roleAllow(dir, `git -C '${wt}' commit -m x`, dir);
 });
 
@@ -1582,7 +1583,83 @@ test('role supervisor: git reset is refused on main or an unknown branch, and pa
   for (const c of ['git reset --hard task/T1', 'cd "$D" && git reset --hard x', `git -C '${dir}' reset --soft HEAD`]) {
     assert.equal(roleDeny(dir, c, c.startsWith('git reset') ? dir : wt), NEUTRAL_TEXT, c);
   }
-  roleAllow(dir, 'git reset --hard task/T1', wt);
+  roleAllow(dir, `git -C '${wt}' reset --hard task/T1`, wt);
+});
+
+// The Security re-review of T4 (N1 to N4) and the switch rule of the T1 review.
+test('N1 role supervisor: each git -c, a config write, grep -O, --ext-diff, difftool, mergetool and --exec-path are refused', () => {
+  const dir = branchProject('work/w1');
+  for (const c of [
+    'git -c core.pager=x log', 'git -c diff.external=x diff', 'git -ccore.editor=x commit', 'git --config-env=core.pager=P log',
+    'git config core.pager x', 'git config --add core.pager x', 'git config --unset user.name', 'git config --get user.name --add x y',
+    'git config user.name', 'git config --list --file=$F', 'git grep -O x', 'git grep -Ox x', 'git grep --open-files-in-pager=vi x',
+    'git diff --ext-diff', 'git log -p --ext-diff', 'git show --ext-diff HEAD', 'git difftool', 'git mergetool',
+    'git --exec-path=/x log', 'git --exec-path /x log',
+  ]) {
+    assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+  }
+  for (const c of ['git config --get user.name', 'git config --list', 'git config -l --show-origin', 'git config --get-regexp alias', 'git config --get-all remote.origin.url', 'git grep -n x']) {
+    roleAllow(dir, c);
+  }
+});
+
+test('N2 role supervisor: a branch writer passes only as the whole command git -C <literal path>, off main', () => {
+  const dir = branchProject('main');
+  const wt = worktree(dir, 'work/w1');
+  for (const c of [
+    'git merge task/T1', 'git commit -m x', 'git reset --hard HEAD', 'git branch -D task/T1', 'git checkout -B task/T9', 'git switch -C task/T9',
+    `cd '${wt}' && git -C '${wt}' merge task/T1`, `git -C '${wt}' merge task/T1; true`, `(git -C '${wt}' merge task/T1)`,
+    `git -C '${wt}' merge task/T1 | cat`, `bash -c "git -C '${wt}' merge task/T1"`, `X=1 git -C '${wt}' merge task/T1`,
+    'git -C "$W" merge task/T1', `git -C '${wt}' --no-pager merge task/T1`, `git -C '${dir}' merge task/T1`, `git -C '${dir}' commit -m x`,
+    `git -C '${dir}' branch -D task/T1`, `git -C '${dir}' checkout -B task/T9`,
+  ]) {
+    assert.equal(roleDeny(dir, c, wt), NEUTRAL_TEXT, c);
+  }
+  for (const c of [`git -C '${wt}' merge task/T1`, `git -C '${wt}' commit -m x`, `git -C '${wt}' reset --hard HEAD`,
+    `git -C '${wt}' branch -D task/T1`, `git -C '${wt}' checkout -B task/T9`, `git -C '${wt}' switch -C task/T9`]) {
+    roleAllow(dir, c, dir);
+  }
+});
+
+test('role supervisor: switch and checkout of a branch are refused in a folder on main or unknown; file checkout passes', () => {
+  const dir = branchProject('main');
+  const wt = worktree(dir, 'work/w1');
+  for (const c of [`git -C '${dir}' switch task/T1`, `git -C '${dir}' checkout task/T1`, `git -C '${dir}' checkout -`,
+    `git -C '${dir}' checkout --detach HEAD`, `git -C '${dir}' switch --detach HEAD`, 'git -C "$P" switch task/T1', 'git checkout task/T1']) {
+    assert.equal(roleDeny(dir, c, c.startsWith('git checkout task') ? dir : wt), NEUTRAL_TEXT, c);
+  }
+  for (const c of [`git -C '${wt}' switch task/T1`, `git -C '${wt}' checkout -`, `git -C '${wt}' checkout -- a.txt`, `git -C '${wt}' restore a.txt`]) {
+    roleAllow(dir, c, dir);
+  }
+});
+
+test('N3 role supervisor: an open program word is refused at each program position', () => {
+  const dir = branchProject('work/w1');
+  for (const c of ['$G push', '"$G" status', 'g?t push', 'gi[t] push', '{git,x} status', 'nohup $G push', 'timeout 9 $(echo git) push', '`echo git` push', 'x; $RUN']) {
+    assert.match(roleDeny(dir, c), /^(?:This waits|R3[68]: )/, c);
+  }
+  // A variable program word can also be claude (R36 first); these forms only N3 refuses.
+  for (const c of ['g?t push', 'gi[t] push', '`echo git` push', 'git commit -m "$(cat m)"']) assert.equal(roleDeny(dir, c), NEUTRAL_TEXT, c);
+  roleAllow(dir, 'node --test tests/a.test.mjs');
+  roleAllow(dir, '[ -f a.txt ] && git status');
+});
+
+test('N4: env -i, env -, exec -c, a claude versions path and npx or bunx of the claude package are refused for an agent and the role', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const c of ['env -i node a.mjs', 'env - node a.mjs', 'env --ignore-environment node a.mjs', 'env -iv node a.mjs', 'exec -c node a.mjs',
+    '~/.local/share/claude/versions/2.1.0 -p hi', '/opt/x/claude/versions/2.1.0', 'node ./node_modules/@anthropic-ai/claude-code/cli.js -p hi',
+    'npx @anthropic-ai/claude-code -p hi', 'bunx @anthropic-ai/claude-code', 'pnpm dlx @anthropic-ai/claude-code', 'npm exec @anthropic-ai/claude-code']) {
+    assert.equal(assertDeny(roleHook(dir, agentBash(dir, c))), R36_REASON, c);
+    assert.equal(assertDeny(roleHook(dir, mainBash(dir, c), 'supervisor')), R36_REASON, c);
+  }
+  assertAllow(roleHook(dir, agentBash(dir, 'env FOO=1 node a.mjs')));
+  assertAllow(roleHook(dir, agentBash(dir, 'npx prettier --check a.mjs')));
+});
+
+test('the launcher refusal of an agent does not need a .guilda folder', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda bare '));
+  assert.equal(assertDeny(roleHook(dir, agentBash(dir, 'node scripts/supervisor-launch.mjs . stop'))), R36_REASON);
+  assert.match(assertDeny(roleHook(dir, agentBash(dir, 'node $S . start'))), /^R3[26]: /);
 });
 
 test('F4: an open program word or script word that can be claude, the launcher or the agent is refused', () => {

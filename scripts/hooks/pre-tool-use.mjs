@@ -11,7 +11,7 @@ import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, live
 import { busPaths, MAIN, COUNCIL_NAME, readLines, readMailbox, appendMessage } from '../lib/bus.mjs';
 import { redteamGuard } from '../lib/redteam-guard.mjs';
 import { awayGuard, architectSide } from '../lib/away.mjs';
-import { supervisorRole, startsSupervisor, startsClaude, setsRole, launcherCall } from '../lib/supervisor-guard.mjs';
+import { supervisorRole, startsSupervisor, startsClaude, setsRole, resetsEnv, launcherCall } from '../lib/supervisor-guard.mjs';
 import { resumeGuard } from '../lib/resume.mjs';
 import { councilState, JUDGE, USER } from '../council.mjs';
 import { readBindings, validId, queuePaths } from '../lib/queue.mjs';
@@ -915,22 +915,28 @@ async function main(input) {
   // comes from the env of this hook process, never from the command text. An error inside the check denies the call.
   if (input.tool_name === 'Bash' && typeof toolInput.command === 'string') {
     let action = null;
+    let asQueueCall = false;
     try {
       const command = toolInput.command;
       if (startsSupervisor(command)) action = R36.start;
       else if (hasAgentId(input) || supervisorRole()) {
-        // An agent and the supervisor run start no claude, set no role, and call no launcher start or stop (F5).
+        // An agent and the supervisor run start no claude, set or reset no role env, and call no launcher start or stop.
         if (startsClaude(command)) action = R36.claude;
-        else if (setsRole(command)) action = R36.role;
+        else if (setsRole(command) || resetsEnv(command)) action = R36.role;
         else if (launcherCall(command).some((c) => c.sub !== LAUNCHER_READ)) {
-          // An open script word that R32 also reads as a queue script call of an agent gets the R32 refusal below:
-          // R32 refuses each queue script call of an agent in a project, so the call is refused either way.
-          const r32Refuses = hasAgentId(input) && projectState(projectDir).state !== 'none' && queueScriptCall(command) !== null;
-          if (!r32Refuses) action = R36.launcher;
+          action = R36.launcher;
+          // The refusal is made here, in each folder. An open word that R32 also reads as a queue script call of an
+          // agent gets the R32 text of an agent: the two laws refuse the same call.
+          asQueueCall = hasAgentId(input) && queueScriptCall(command) !== null;
         }
       }
     } catch {
       action = R36.error;
+    }
+    if (asQueueCall) {
+      record('R32', R32.agent.action);
+      deny(R32.agent.reason);
+      return 0;
     }
     if (action !== null) {
       record('R36', action);

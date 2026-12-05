@@ -43,3 +43,5 @@ Safe form:
 ## Supervisor role limits
 
 R36 and R40 read each shell command of the supervisor run as text. So they do not see an interpreter form (`node -e`, `python3 -c`), or a script file that the Write tool made and the run then runs.
+They also do not see a `claude` binary that has another name.
+They do not see an env reset by `systemd-run`, `sudo` or `pkexec`, which can drop `GUILDA_ROLE` for the child.

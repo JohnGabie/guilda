@@ -266,7 +266,9 @@ test('role supervisor: merge on main, tag and push are refused with the neutral 
   // The main session (no role) is not away: the merge on main and the tag pass (the 0.5.0 result).
   for (const c of ['git merge task/T1', 'git tag v1']) assert.equal(awayGuard(dir, bash(dir, c), {}), null, c);
   spawnSync('git', ['checkout', '-b', 'work/w1'], { cwd: dir, stdio: 'ignore' });
-  for (const c of ['git merge task/T1', 'git tag -l', 'git tag']) assert.equal(awayGuard(dir, bash(dir, c), ROLE), null, c);
+  // N2: the merge of the role passes only as `git -C <literal path> merge ...`.
+  for (const c of [`git -C '${dir}' merge task/T1`, 'git tag -l', 'git tag']) assert.equal(awayGuard(dir, bash(dir, c), ROLE), null, c);
+  assert.equal(awayGuard(dir, bash(dir, 'git merge task/T1'), ROLE).rule, 'R40');
   assert.equal(awayGuard(dir, bash(dir, 'git tag v1'), ROLE).rule, 'R40');
 });
 

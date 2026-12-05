@@ -26,6 +26,8 @@ test('T4: the supervisor role limits name the interpreter forms and a script fil
   assert.match(s, /R36 and R40/);
   assert.match(s, /node -e/);
   assert.match(s, /Write tool/);
+  assert.match(s, /`claude` binary that has another name/);
+  assert.match(s, /`systemd-run`, `sudo` or `pkexec`/);
 });
 
 test('S51-7: the R32 section lists the refused forms and the safe form', () => {

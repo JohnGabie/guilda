@@ -108,7 +108,8 @@ test('roleAction: else the action of needsUserAction', () => {
   const work = repo('work/w1');
   const main = repo('main');
   assert.equal(roleAction('git push', work), 'git push');
-  assert.equal(roleAction('git merge task/T1', work), null);
+  assert.equal(roleAction(`git -C '${work}' merge task/T1`, work), null);
+  assert.equal(roleAction('git merge task/T1', work), 'git merge');
   assert.equal(roleAction('git merge task/T1', main), 'git merge');
   assert.equal(roleAction(`git -C '${work}' merge task/T1`, main), null);
   assert.equal(roleAction(`git -C '${main}' merge task/T1`, work), 'git merge');
