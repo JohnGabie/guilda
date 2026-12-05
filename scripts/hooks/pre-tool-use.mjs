@@ -11,7 +11,7 @@ import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, live
 import { busPaths, MAIN, COUNCIL_NAME, readLines, readMailbox, appendMessage } from '../lib/bus.mjs';
 import { redteamGuard } from '../lib/redteam-guard.mjs';
 import { awayGuard, architectSide } from '../lib/away.mjs';
-import { supervisorRole, startsSupervisor, startsClaude, setsRole, resetsEnv, launcherCall } from '../lib/supervisor-guard.mjs';
+import { supervisorRole, startsSupervisor, launcherCall } from '../lib/supervisor-guard.mjs';
 import { resumeGuard } from '../lib/resume.mjs';
 import { councilState, JUDGE, USER } from '../council.mjs';
 import { readBindings, validId, queuePaths } from '../lib/queue.mjs';
@@ -113,8 +113,6 @@ const SUPERVISOR = 'supervisor';
 const R36 = {
   start: 'supervisor start refused',
   launcher: 'launcher call refused',
-  claude: 'claude start refused',
-  role: 'role env change refused',
   error: 'hook error: cannot check the supervisor start',
   reason: 'R36: only the launcher starts the supervisor, and only the Architect side runs it',
 };
@@ -919,10 +917,8 @@ async function main(input) {
     try {
       const command = toolInput.command;
       const role = supervisorRole();
+      // Each other command of the supervisor run passes only on the allow list of command shapes (R40, awayGuard).
       if (startsSupervisor(command)) action = R36.start;
-      // The supervisor run starts no claude except `claude plugin eval`, and sets or resets no role env.
-      else if (role && startsClaude(command)) action = R36.claude;
-      else if (role && (setsRole(command) || resetsEnv(command))) action = R36.role;
       else if (hasAgentId(input) || role) {
         // An agent and the supervisor run call no launcher start or stop.
         if (launcherCall(command).some((c) => c.sub !== LAUNCHER_READ)) {

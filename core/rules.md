@@ -171,7 +171,7 @@ Check: gate — The Reviewer runs `verify` on the record that each new `@decided
 ### R36 — Only the launcher starts the supervisor
 Rule:  Start the supervisor only through the launcher script, and let no hook start it or ask for it.
 Why:   No hook checks the plan, but the launcher checks it and records each start and stop (D15 G5, changed by the user on 2026-12-04).
-Check: law — PreToolUse refuses a Bash command that runs `claude` with the agent `guilda:supervisor`. It also refuses a launcher `start` or `stop` from an agent or from the supervisor run. From the supervisor run, it also refuses each change of `GUILDA_ROLE` and each `claude` start except `claude plugin eval`. The gate part: the hooks test fails when a hook command starts a Claude Code session, a `/loop` or the launcher. It also fails when a hook prints an offer to start the supervisor.
+Check: law — PreToolUse refuses a Bash command that runs `claude` with the agent `guilda:supervisor`. It also refuses a launcher `start` or `stop` from an agent or from the supervisor run. The gate part: the hooks test fails when a hook command starts a Claude Code session, a `/loop` or the launcher. It also fails when a hook prints an offer to start the supervisor.
 
 ### R37 — Red team limits are laws
 Rule:  Run red team work only on this project's code, in a local test environment, after the user approves the task.
@@ -191,7 +191,7 @@ Check: law — PreToolUse refuses a read of the away folder, and a run of the aw
 ### R40 — Actions that need the user wait
 Rule:  Refuse each action that needs the user with a neutral reason: from agents always, from the Architect side while away.
 Why:   A decision of the user cannot come from an agent, and a reason that names the absence leaks it (D48, R12).
-Check: law — PreToolUse refuses a council open, a publish command and a merge to the main branch from each caller other than the Architect side. It refuses them from the Architect side while the away file is set. From the supervisor run of the launcher (env role `supervisor`), it also refuses a tag and each git subcommand that is not on its list.
+Check: law — PreToolUse refuses a council open, a publish command and a merge to the main branch from each caller other than the Architect side. It refuses them from the Architect side while the away file is set. From the supervisor run of the launcher (env role `supervisor`), it refuses each Bash command that is not one simple command on its allow list.
 
 ### R41 — A resume runs only in its own project
 Rule:  Resume stopped work only in the project folder whose project ID and path the trigger record names.

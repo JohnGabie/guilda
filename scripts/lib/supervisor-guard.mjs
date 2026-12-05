@@ -1,13 +1,11 @@
 // The R36 law and the role part of the R40 law (0.5.1 F5, A3).
 // R36: no Bash command starts `claude` with the agent guilda:supervisor; only the launcher starts the supervisor. An
-// agent and the supervisor run start no `claude` at all, set no GUILDA_ROLE, and call no launcher `start` or `stop`.
+// agent and the supervisor run call no launcher `start` or `stop`.
 // The launcher sets the env role `supervisor` for its run. The hook reads the role from its own env, never from the
 // command text, so a command that sets GUILDA_ROLE changes nothing (the model cannot change the env of the hook).
-// R40 for the role: git runs only the subcommands of ROLE_GIT (deny by default), and a merge only off main and master.
-// Each check reads the text and refuses when it is unsure (an open word: a glob, a brace or a variable).
-// Stated limit (docs/SECURITY.md, "Supervisor role limits"): an interpreter (node -e, python3 -c) and a script file
-// that the Write tool made can run any program, so this text check does not see them.
-import os from 'node:os';
+// R40 for the role: an allow list of command shapes (roleShape), then the git rules of ROLE_GIT (deny by default).
+// Stated limit (docs/SECURITY.md, "Supervisor role limits"): `node` runs any script, and a script file that the Write
+// tool made can run any program, so this text check does not see what a script does.
 import path from 'node:path';
 import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
 import { needsUserAction, currentBranch } from './away.mjs';
@@ -43,17 +41,21 @@ const CONFIG_READ = new Set(['--get', '--get-all', '--list', '-l', '--get-regexp
 const CONFIG_READ_MODS = /^(?:--show-origin|--show-scope|--global|--local|--system|--worktree|--file(?:=.*)?|-f|--null|-z|--name-only|--includes|--no-includes|--type(?:=.*)?|--bool|--int|--default(?:=.*)?)$/;
 // `git branch` flags that only read; each other flag writes (N2).
 const BRANCH_WRITE = /^(?:--force|--move|--delete|--copy|--set-upstream-to(?:=.*)?|--unset-upstream|--edit-description|--track(?:=.*)?|--no-track|-[A-Za-z]*[fMDmdCcut][A-Za-z]*)$/;
-// M1, M2: a GIT_* assignment, and an assignment whose value is or ends in a program of the role checks.
-const GIT_ASSIGN = /^GIT_\w*=/;
-const PROGRAM_VALUE = /^[A-Za-z_]\w*=(?:.*\/)?(?:git|claude|gh)(?:\.exe)?$/;
-const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir']);
+// The role allow list (R40): the programs of the supervisor run and its agents, each as the literal first word.
+const ROLE_PROGRAMS = new Set(['node', 'git', 'ls', 'cat', 'pwd', 'echo', 'grep', 'head', 'tail', 'wc', 'diff', 'mkdir', 'find', 'claude']);
+// The one `bash` form that agents/supervisor.md teaches: `bash <plugin root>/skills/architect/scripts/task-brief ...`.
+const TASK_BRIEF = /(?:^|\/)skills\/architect\/scripts\/task-brief$/;
+// Rule 1 of the shapes: expansions that make a program or a text at run time, and the shell syntax outside quotes.
+const SHAPE_EXPANSIONS = /\$\(|`|\$'|<\(|>\(/;
+const SHAPE_SYNTAX = /[;&|()<>\n\r]/;
+// Rule 2 of the shapes: an assignment word, and the shell words that change the shell itself.
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
+const SHELL_WORDS = new Set(['alias', 'shopt', 'set', 'declare', 'export', 'read', 'eval', 'source', '.']);
+// Rule 4: a `find` that runs a program or writes a file, and the `claude plugin eval` flags that change the run.
+const FIND_WRITES = /^-(?:exec|execdir|ok|okdir|delete|fprint.*|fls)$/;
+const CLAUDE_EVAL_FLAGS = /^--(?:permission-mode|dangerously-skip-permissions|allowedTools|allowed-tools|disallowedTools|disallowed-tools|settings|setting-sources|plugin-dir|mcp-config|strict-mcp-config|add-dir|agent)(?:=|$)/;
 // The branches of the role (N2 notes): a branch writer, a restore and a file checkout need one of them.
 const ROLE_BRANCH = /^(?:work|task)\//;
-// A command substitution (N3), and the shell syntax that makes more than one command or a subshell (N2).
-const SUBSTITUTION = /\$\(|`/;
-const SHELL_SYNTAX = /[;&|()`<>\n]/;
-// Program words that are shell syntax, not a program (N3).
-const SYNTAX_WORDS = new Set(['[', '[[', ']]', '{', '}', '!']);
 // A claude binary under its versions folder, or the claude package (N4).
 const CLAUDE_PATH = /(?:^|\/)claude\/versions\/|@anthropic-ai\/claude-code/;
 const PACKAGE_RUNNERS = new Set(['npx', 'bunx', 'pnpx']);
@@ -63,7 +65,6 @@ const STASH_READS = new Set(['list', 'show']);
 const GIT_PLAIN_OPTIONS = new Set(['--no-pager', '-P', '-p', '--paginate', '--no-optional-locks', '--literal-pathspecs', '--glob-pathspecs', '--noglob-pathspecs', '--icase-pathspecs', '--no-replace-objects']);
 // Git options and env names that move the repository or the work tree: the branch is then unknown (F2).
 const GIT_PLACE_OPTIONS = new Set(['--git-dir', '--work-tree']);
-const GIT_PLACE_ENV = /GIT_(?:DIR|WORK_TREE|COMMON_DIR|NAMESPACE|INDEX_FILE)\b/;
 const MAIN_NAME = /^(?:refs\/heads\/)?(?:main|master)$/;
 // `git branch` flags that force, move or delete a branch; and the flags of checkout, switch and worktree that reset one.
 const BRANCH_FORCE = /^(?:--force|--move|--delete|--copy|-[A-Za-z]*[fMDmdCc][A-Za-z]*)$/;
@@ -183,36 +184,6 @@ function claudeAt(rest) {
   return progs.find((i) => canBe(rest[i], CLAUDE)) ?? -1;
 }
 
-/**
- * True when a shell command resets the env of a program (N4): `env -i`, `env -`, `env --ignore-environment`, or
- * `exec -c`. A reset env drops GUILDA_ROLE for the child. Refused for an agent and for the supervisor role.
- */
-export function resetsEnv(command) {
-  return simpleCommands(command).some((rest) => rest.some((w, i) => {
-    const name = base(w);
-    if (name !== 'env' && name !== 'exec') return false;
-    for (let j = i + 1; j < rest.length && rest[j].startsWith('-'); j += 1) {
-      const f = rest[j];
-      if (name === 'env' && (f === '-' || f === '--ignore-environment' || /^-[A-Za-z0-9]*i/.test(f))) return true;
-      if (name === 'exec' && /^-[a-z]*c/.test(f)) return true;
-    }
-    return name === 'env' && rest[i + 1] === '-';
-  }));
-}
-
-/** The text with the content of each quoted string taken out (a single-quoted text is literal for the shell). */
-const unquoted = (text) => text.replace(/'[^']*'/g, "''").replace(/"(?:[^"\\]|\\.)*"/g, (m) => (/[`$]\(|`/.test(m) ? m : '""'));
-
-/**
- * True when a simple command of a shell text has an open program word: a variable, a glob or a brace, or when the
- * text has a command substitution (`$(...)` or a backtick), which can make any program word (N3).
- */
-function openProgram(command) {
-  if (SUBSTITUTION.test(unquoted(command))) return true;
-  return simpleCommands(command).some((rest) =>
-    programPositions(rest).some((i) => rest[i] !== undefined && !SYNTAX_WORDS.has(rest[i]) && OPEN_CHARS.test(rest[i])));
-}
-
 /** True when the words after `claude` select the supervisor agent, or an agent that an open word gives (F4). */
 function selectsSupervisor(args) {
   for (let i = 0; i < args.length; i += 1) {
@@ -234,28 +205,6 @@ export function startsSupervisor(command) {
     const at = claudeAt(rest);
     return at >= 0 && selectsSupervisor(rest.slice(at + 1));
   });
-}
-
-/** True when a simple command is exactly `claude plugin eval ...`: the literal program word, then `plugin eval`. */
-const pluginEval = (rest) => rest[0] === CLAUDE && rest[1] === 'plugin' && rest[2] === 'eval';
-
-/**
- * True when a shell command starts `claude` in any form other than `claude plugin eval ...` (F5, R3). Refused for
- * the supervisor role only. A child `claude plugin eval` keeps GUILDA_ROLE, because the role cannot reset its env.
- */
-export function startsClaude(command) {
-  return simpleCommands(command).some((rest) => claudeAt(rest) >= 0 && !pluginEval(rest));
-}
-
-/**
- * True when a shell command sets, exports or removes GUILDA_ROLE (F5): an assignment, `export`, `unset`, `env -u`,
- * `--unset`. Refused for an agent and for the supervisor role. A command that only names it (grep) passes.
- */
-export function setsRole(command) {
-  const t = command.replace(/['"\\]/g, '');
-  return /GUILDA_ROLE\s*\+?=/.test(t)
-    || /(?:^|[\s;&|(`])(?:export|unset|declare|typeset|readonly|local)\b[^;&|\n]*GUILDA_ROLE/.test(t)
-    || /(?:^|\s)(?:-u|--unset)(?:\s*|=)GUILDA_ROLE/.test(t);
 }
 
 /**
@@ -304,58 +253,6 @@ function resetsMain(args) {
     if (a.startsWith('--force-create=') && isMainName(a.slice('--force-create='.length))) return true;
   }
   return false;
-}
-
-/**
- * The git action of a command that the supervisor role must not run (F1, F2, F3), or null. Git is found at any word
- * position. The branch of a merge is unknown, and counts as main, after a variable `cd`, with GIT_DIR or a
- * `--git-dir`/`--work-tree` option, or after a `git checkout` or `git switch` earlier in the same command.
- */
-function roleGitAction(command, cwd0) {
-  const state = { cwd: cwd0, moved: false, placed: GIT_PLACE_ENV.test(command), only: onlyGitC(command, cwd0) };
-  const visit = (text, depth) => {
-    if (depth > MAX_DEPTH) return 'git';
-    for (const words of splitCommands(text)) {
-      const { rest } = stripPrefix(words);
-      const inner = innerText(rest);
-      if (inner !== null) {
-        const hit = visit(inner, depth + 1);
-        if (hit) return hit;
-      }
-      if (rest.length === 0) continue;
-      const name = base(rest[0]);
-      if (name === 'cd' || name === 'pushd') {
-        const target = rest.slice(1).find((w) => !w.startsWith('-'));
-        if (target === undefined) state.cwd = os.homedir();
-        else if (isVariable(target) || state.cwd === null) state.cwd = path.isAbsolute(target) && !isVariable(target) ? target : null;
-        else state.cwd = path.resolve(state.cwd, target.replace(/^~(?=\/|$)/, os.homedir()));
-        continue;
-      }
-      if (name === 'popd') {
-        state.cwd = null;
-        continue;
-      }
-      const at = rest.findIndex((w) => /^git(?:\.exe)?$/.test(base(w)));
-      if (at < 0 || (at > 0 && NAMING_ONLY.has(name))) continue;
-      const hit = gitCall(rest, at, state);
-      if (hit) return hit;
-    }
-    return null;
-  };
-  return visit(command, 0);
-}
-
-/**
- * The folder of the one allowed form of a branch writer (N2), or null: the whole command is one simple command
- * `git -C <literal path> <subcommand> ...`, with no prefix, no cd, no list, no pipe, no subshell and no `bash -c`.
- */
-function onlyGitC(command, cwd0) {
-  if (GIT_PLACE_ENV.test(command) || SHELL_SYNTAX.test(unquoted(command))) return null;
-  const all = splitCommands(command);
-  if (all.length !== 1) return null;
-  const w = all[0];
-  if (w.length < 4 || !/^git(?:\.exe)?$/.test(base(w[0])) || w[1] !== '-C' || OPEN_CHARS.test(w[2]) || w[3].startsWith('-')) return null;
-  return path.resolve(cwd0, w[2].replace(/^~(?=\/|$)/, os.homedir()));
 }
 
 /** True when the args of a subcommand make it a branch writer (N2). */
@@ -411,9 +308,9 @@ function gitCall(rest, at, state) {
   if (sub === 'branch' && branchMovesMain(args)) return 'git branch';
   if ((sub === 'checkout' || sub === 'switch' || sub === 'worktree') && resetsMain(args)) return `git ${sub}`;
   if (writesBranch(sub, args)) {
-    // N2: only `git -C <literal path> <subcommand> ...` as the whole command, on a folder on a work/* or task/* branch.
-    if (placed || state.moved || state.only === null || at !== 0 || i !== 3) return `git ${sub}`;
-    return onRoleBranch(state.only) ? null : `git ${sub}`;
+    // N2: only `git -C <literal path> <subcommand> ...`, on a folder on a work/* or task/* branch.
+    if (placed || rest[at + 1] !== '-C' || i !== at + 3 || gitCwd === null || OPEN_CHARS.test(rest[at + 2])) return `git ${sub}`;
+    return onRoleBranch(gitCwd) ? null : `git ${sub}`;
   }
   const filesOnly = sub === 'restore' || (sub === 'checkout' && args.includes('--'));
   if (filesOnly) {
@@ -429,7 +326,6 @@ function gitCall(rest, at, state) {
     const branch = currentBranch(gitCwd);
     // A detached HEAD (`HEAD`) has no known branch: it counts as unknown.
     if (branch === null || branch === 'HEAD' || MAIN_NAME.test(branch)) return `git ${sub}`;
-    state.moved = true;
   }
   return null;
 }
@@ -440,46 +336,49 @@ function onRoleBranch(dir) {
   return branch !== null && ROLE_BRANCH.test(branch);
 }
 
-/** The raw words of each simple command of a shell text (with its prefix), and of each inner text (depth 8). */
-function rawCommands(command, depth = 0, out = []) {
-  if (depth > MAX_DEPTH) return out;
-  for (const words of splitCommands(command)) {
-    out.push(words);
-    const inner = innerText(stripPrefix(words).rest);
-    if (inner !== null) rawCommands(inner, depth + 1, out);
-  }
-  return out;
-}
+/** True when the words are the one `bash` form that the supervisor text teaches: the task-brief script of the plugin. */
+const taskBrief = (words) => words[0] === 'bash' && words[1] !== undefined && !OPEN_CHARS.test(words[1]) && TASK_BRIEF.test(words[1]);
 
 /**
- * The shell action that the role must not run (M1, M2, M3), or null: a GIT_* assignment, an `export` or `env` word,
- * an open word after a wrapper or after `find -exec`, an assignment whose value is or ends in git, claude or gh, and
- * a `gh` word. A command that only names a word (echo, grep, git) is not read for `export`, `env` and `gh`.
+ * The shape refusal of a command of the supervisor role (the allow list, R40), or the words of its one simple command.
+ * 1. One simple command: no list, pipe, background, newline, subshell, group, substitution, `$'...'`, process
+ *    substitution, here-string, heredoc, and no redirection except `2>&1`.
+ * 2. No assignment word, and no shell word (alias, set, export, read, eval, source, ...) as the program.
+ * 5. The program word is literal: no variable, glob or brace.
+ * 3. The program word is on ROLE_PROGRAMS (or the task-brief form of `bash`).
+ * An open word stays possible as an argument.
  */
-function roleShellAction(command) {
-  for (const words of rawCommands(command)) {
-    if (words.some((w) => GIT_ASSIGN.test(w))) return 'git env';
-    if (words.some((w) => PROGRAM_VALUE.test(w))) return 'program assignment';
-    const { rest } = stripPrefix(words);
-    if (rest.length === 0) continue;
-    const naming = NAMING_ONLY.has(base(rest[0]));
-    if (!naming && rest.some((w) => base(w) === 'export' || base(w) === 'env')) return 'env';
-    if (!naming && rest.some((w) => base(w) === 'gh')) return 'gh';
-    const from = rest.findIndex((w) => WRAPPERS.has(base(w)) || FIND_EXEC.has(w));
-    if (from >= 0 && rest.slice(from + 1).some((w) => OPEN_CHARS.test(w))) return 'open word after a wrapper';
-  }
-  return null;
+function roleShape(command) {
+  if (SHAPE_EXPANSIONS.test(command)) return { refused: 'shell syntax' };
+  const bare = command.replace(/'[^']*'/g, ' ').replace(/"(?:[^"\\]|\\.)*"/g, ' ').replace(/(^|\s)2>&1(?=\s|$)/g, '$1');
+  if (SHAPE_SYNTAX.test(bare)) return { refused: 'shell syntax' };
+  const all = splitCommands(command);
+  if (all.length !== 1) return { refused: 'shell syntax' };
+  const words = all[0].filter((w) => w !== '2>&1');
+  if (words.length === 0 || words.some((w) => w === '{' || w === '}')) return { refused: 'shell syntax' };
+  if (SHELL_WORDS.has(words[0])) return { refused: 'shell word' };
+  if (words.some((w) => ASSIGNMENT.test(w))) return { refused: 'assignment' };
+  if (OPEN_CHARS.test(words[0])) return { refused: 'open program word' };
+  if (!ROLE_PROGRAMS.has(words[0]) && !taskBrief(words)) return { refused: 'program' };
+  return { words };
 }
 
+/** True when the words are `claude plugin eval ...` with no flag that changes the permissions, tools or plugins. */
+const pluginEvalOnly = (words) => words[1] === 'plugin' && words[2] === 'eval' && !words.some((w) => CLAUDE_EVAL_FLAGS.test(w));
+
 /**
- * The action of a command that the supervisor role must not run (R40, A3): a git action of roleGitAction (a tag
- * write, a push, a merge on main or master, a subcommand off the role list, an alias), else the action of
- * needsUserAction (a publish, a council open), or null.
+ * The action of a command that the supervisor role must not run (R40, A3), or null. The command must have one of the
+ * shapes of roleShape. Then (4): `git` follows the role git rules, `find` runs no program and writes no file, and
+ * `claude` runs only `claude plugin eval ...`. Else the action of needsUserAction (a council open, a report send).
  */
 export function roleAction(command, cwd) {
-  // N3: an open program word (a variable, a glob, a brace or a command substitution) can run any program.
-  if (openProgram(command)) return 'open program word';
-  const shell = roleShellAction(command);
-  if (shell) return shell;
-  return roleGitAction(command, cwd) ?? needsUserAction(command, cwd);
+  const shape = roleShape(command);
+  if (shape.refused) return shape.refused;
+  const { words } = shape;
+  if (words[0] === 'git') return gitCall(words, 0, { cwd, placed: false });
+  if (words[0] === 'find' && words.some((w) => FIND_WRITES.test(w))) return 'find';
+  if (words[0] === 'claude' && !pluginEvalOnly(words)) return 'claude';
+  // `node` runs any script (a stated limit), but a script of the claude package is a claude start (N4).
+  if (words[0] === 'node' && words.some((w) => CLAUDE_PATH.test(w))) return 'claude';
+  return needsUserAction(command, cwd);
 }

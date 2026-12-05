@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tempProject } from './helpers.mjs';
-import { supervisorRole, startsSupervisor, startsClaude, setsRole, launcherCall, roleAction } from '../scripts/lib/supervisor-guard.mjs';
+import { supervisorRole, startsSupervisor, launcherCall, roleAction } from '../scripts/lib/supervisor-guard.mjs';
 
 test('supervisorRole is true only for GUILDA_ROLE=supervisor', () => {
   assert.equal(supervisorRole({ GUILDA_ROLE: 'supervisor' }), true);
@@ -83,23 +83,69 @@ test('F4: launcherCall reads an open script word or program word as a launcher c
   }
 });
 
-test('F5: startsClaude and setsRole', () => {
-  for (const c of ['claude', 'claude -p hi', 'nohup claude &', 'timeout 9 claude', 'xargs claude', '$C hi', 'cl?ude', 'env -S "claude -p x"']) {
-    assert.equal(startsClaude(c), true, c);
+// The role allow list of command shapes (R40). Each rule has its own action word, so a test sees which rule refuses.
+test('roleAction rule 1: one simple command, no substitution, no redirection except 2>&1', () => {
+  const dir = repo('work/w1');
+  for (const c of ['git status; git push', 'git status && ls', 'git status || ls', 'ls | cat', 'ls &', 'ls\nls', '(ls)', '{ ls; }',
+    'echo $(ls)', 'echo `ls`', "echo $'\\x67it'", 'diff <(ls) x', 'cat > x', 'ls 2>/tmp/x', 'cat <<< x', 'cat <<E\nx\nE', 'ls >(cat)',
+    'set -a; read GIT_EXTERNAL_DIFF', "flock /tmp/l $SHELL -c 'git push'; ls"]) {
+    assert.equal(roleAction(c, dir), 'shell syntax', JSON.stringify(c));
   }
-  for (const c of ['grep -rn claude docs', 'git commit -m claude', 'ls .claude', 'node a.mjs', 'claude plugin eval x']) assert.equal(startsClaude(c), false, c);
-  for (const c of ['nohup claude plugin eval x', 'claude plugin install x']) assert.equal(startsClaude(c), true, c);
-  for (const c of ['GUILDA_ROLE= x', 'GUILDA_ROLE=supervisor node a', 'export GUILDA_ROLE', 'unset GUILDA_ROLE', 'env -u GUILDA_ROLE x', 'env -uGUILDA_ROLE x', 'env --unset=GUILDA_ROLE x', 'env --unset GUILDA_ROLE x']) {
-    assert.equal(setsRole(c), true, c);
+  assert.equal(roleAction('git status 2>&1', dir), null);
+  assert.equal(roleAction('git commit -m "a; b | c > d"', dir), 'git commit');
+  assert.equal(roleAction("echo 'a; b'", dir), null);
+});
+
+test('roleAction rule 2: no assignment word, and no shell word as the program', () => {
+  const dir = repo('work/w1');
+  for (const c of ['X=1 git status', 'GIT_DIR=/x git status', 'GUILDA_ROLE= git push', 'node a.mjs GIT_DIR=/x', 'A+=1']) {
+    assert.equal(roleAction(c, dir), 'assignment', c);
   }
-  for (const c of ['grep GUILDA_ROLE a.mjs', 'echo $GUILDA_ROLE']) assert.equal(setsRole(c), false, c);
+  for (const c of ['alias g=git', 'shopt -s expand_aliases', 'set -a', 'declare -x X', 'export X', 'read X', 'eval ls', 'source f', '. f']) {
+    assert.equal(roleAction(c, dir), 'shell word', c);
+  }
+});
+
+test('roleAction rule 5: the program word is literal', () => {
+  const dir = repo('work/w1');
+  for (const c of ['$G status', '"$G" status', 'g?t push', 'gi[t] push', '{git,x} status', '${G} push']) assert.equal(roleAction(c, dir), 'open program word', c);
+  assert.equal(roleAction('ls $D', dir), null);
+  assert.equal(roleAction('grep -rn x *.md', dir), null);
+});
+
+test('roleAction rule 3: only the programs of the list (and the task-brief form of bash)', () => {
+  const dir = repo('work/w1');
+  for (const c of ['python3 -c x', 'printf -v X git', 'mapfile X', 'flock /tmp/l sh -c x', 'nohup git status', 'timeout 9 git push',
+    'env git status', 'sudo git push', 'xargs git', 'gh pr view 3', '/usr/bin/git status', './git status', 'bash -c ls', 'bash x.sh',
+    'sh f', 'npx x', 'rm -rf x', 'cp a b', 'unset GUILDA_ROLE']) {
+    assert.equal(roleAction(c, dir), 'program', c);
+  }
+  for (const c of ['node a.mjs', 'ls', 'cat a', 'pwd', 'echo hi', 'grep -n x a', 'head a', 'tail a', 'wc -l a', 'diff a b', 'mkdir -p a/b',
+    'find . -name x', 'bash /p/skills/architect/scripts/task-brief plan.md T1 --part 2']) {
+    assert.equal(roleAction(c, dir), null, c);
+  }
+});
+
+test('roleAction rule 4: find runs no program and writes no file; claude runs only plugin eval with no run flag', () => {
+  const dir = repo('work/w1');
+  for (const c of ['find . -exec ls {} +', 'find . -execdir ls {} +', 'find . -ok ls', 'find . -okdir ls', 'find . -delete', 'find . -fprint /tmp/x', 'find . -fprintf /tmp/x %p', 'find . -fls /tmp/x']) {
+    assert.equal(roleAction(c, dir), 'find', c);
+  }
+  assert.equal(roleAction('claude plugin eval x', dir), null);
+  for (const c of ['claude -p x', 'claude plugin install x', 'claude plugin eval x --permission-mode bypassPermissions', 'claude plugin eval x --dangerously-skip-permissions',
+    'claude plugin eval x --allowedTools Bash', 'claude plugin eval x --allowed-tools=Bash', 'claude plugin eval x --disallowedTools Read', 'claude plugin eval x --settings s.json',
+    'claude plugin eval x --setting-sources user', 'claude plugin eval x --plugin-dir /p', 'claude plugin eval x --mcp-config m.json', 'claude plugin eval x --strict-mcp-config',
+    'claude plugin eval x --add-dir /', 'claude plugin eval x --agent guilda:executor']) {
+    assert.equal(roleAction(c, dir), 'claude', c);
+  }
 });
 
 test('roleAction: git tag is an action except a list or a verify', () => {
   const dir = repo('work/w1');
-  for (const c of ['git tag v1', 'git tag -a v1 -m x', 'git tag -d v1', 'git -C . tag v1', 'sh -c "git tag v1"', 'git tag -n']) {
+  for (const c of ['git tag v1', 'git tag -a v1 -m x', 'git tag -d v1', 'git -C . tag v1', 'git tag -n']) {
     assert.equal(roleAction(c, dir), 'git tag', c);
   }
+  assert.equal(roleAction('sh -c "git tag v1"', dir), 'program');
   for (const c of ['git tag', 'git tag -l', "git tag -l 'v*'", 'git tag --list', 'git tag -v v1', 'git tag --verify v1', 'git status']) {
     assert.equal(roleAction(c, dir), null, c);
   }
