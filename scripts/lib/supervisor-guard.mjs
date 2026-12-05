@@ -16,6 +16,8 @@ import { needsUserAction, currentBranch } from './away.mjs';
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TASK_BRIEF_PATH = path.join(PLUGIN_ROOT, 'skills', 'architect', 'scripts', 'task-brief');
 const PLUGIN_SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
+/** The scripts of this plugin that the supervisor role may run with node, by name without `.mjs`. */
+export const ROLE_SCRIPTS = Object.freeze(['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check']);
 
 export const ROLE_ENV = 'GUILDA_ROLE';
 export const SUPERVISOR_ROLE = 'supervisor';
@@ -389,7 +391,7 @@ const taskBrief = (words, cwd) => {
 
 /**
  * The refused action of a `node` call of the role (P4), or null: only `node --test <args>`, or
- * `node <plugin root>/scripts/<name>.mjs <args>`, and no flag that loads or runs other code.
+ * `node <plugin root>/scripts/<name>.mjs <args>` with `<name>` on ROLE_SCRIPTS, and no flag that loads or runs other code.
  */
 function nodeCall(words, cwd) {
   if (words.some((w) => NODE_CODE_FLAGS.test(w))) return 'node';
@@ -406,6 +408,7 @@ function nodeCall(words, cwd) {
   // Both sides after realpath: a plugin root under a symlink passes; a path that does not exist stays refused.
   const script = realWord(words[1], cwd);
   if (script === null || path.dirname(script) !== realOrNull(PLUGIN_SCRIPTS) || !script.endsWith('.mjs')) return 'node';
+  if (!ROLE_SCRIPTS.includes(path.basename(script, '.mjs'))) return 'node';
   return null;
 }
 

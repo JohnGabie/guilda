@@ -8,6 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { REPO_ROOT, tempProject, MINIMAL_CONFIG } from './helpers.mjs';
 import { runWriter, readClaim, readJournal } from '../scripts/lib/queue.mjs';
 import { readMailbox } from '../scripts/lib/bus.mjs';
+import { IGNORED } from '../scripts/lib/violations.mjs';
 import { readRecords, appendRecord, procStart, procGroup, alive, endGroup, liveRun } from '../scripts/lib/supervisor-state.mjs';
 
 const WRAPPER = path.join(REPO_ROOT, 'scripts', 'supervisor-run.mjs');
@@ -189,7 +190,7 @@ test('the argv has no --dangerously-skip-permissions', { timeout: TIMEOUT }, asy
     assert.ok(call.argv.includes('--verbose'));
     const tools = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
     assert.equal(tools.includes('Bash'), false, 'never a bare Bash');
-    assert.ok(tools.includes(`Bash(node ${path.join(REPO_ROOT, 'scripts')}/*)`));
+    assert.ok(tools.includes(`Bash(node ${path.join(REPO_ROOT, 'scripts', 'queue.mjs')}:*)`));
     assert.ok(tools.includes(`Write(/${fs.realpathSync(fx.dir)}/**)`));
     assert.equal(tools.some((x) => x.startsWith('Bash(git switch')), false);
     assert.equal(call.cwd, fs.realpathSync(fx.dir));
@@ -222,7 +223,23 @@ test('a start record with no exit record gives --resume', { timeout: TIMEOUT }, 
   assert.ok(Date.parse(own[0].t) <= cb.t);
 });
 
-const PROTECTED = ['.guilda/config.json', '.guilda/queue/**', '.guilda/bus/**', '.guilda/supervisor/**', '.guilda/security/**', '.guilda/resume/**', '.guilda/trace/**', '.guilda/eval-cache/**', '.guilda/work/**', '.guilda/transcripts/**', '.guilda/.claude/**', '.guilda/pace-last.json', '.guilda/*.jsonl', '.guilda/*.md', '.claude/**', '.git/**'];
+/** The deny path of one IGNORED entry of .guilda/.gitignore: a folder entry covers its content. */
+const ignoredPath = (e) => (e.endsWith('/') ? `.guilda/${e}**` : `.guilda/${e}`);
+const PROTECTED = [...new Set([...IGNORED.map(ignoredPath), '.guilda/config.json', '.guilda/.gitignore', '.guilda/work/**', '.guilda/.claude/**', '.guilda/*.jsonl', '.guilda/*.md', '.claude/**', '.git/**'])];
+
+test('each IGNORED entry of .guilda/.gitignore has a Write and an Edit deny entry, and so do config.json and .gitignore', { timeout: TIMEOUT }, async (t) => {
+  const { fx, calls: c } = await s5118(t);
+  const root = fs.realpathSync(fx.dir);
+  assert.ok(IGNORED.length > 0);
+  for (const call of c) {
+    const denied = call.argv.slice(call.argv.indexOf('--disallowedTools') + 1, call.argv.indexOf('--output-format'));
+    for (const tool of ['Write', 'Edit']) {
+      for (const p of [...IGNORED.map(ignoredPath), '.guilda/config.json', '.guilda/.gitignore']) {
+        assert.ok(denied.includes(`${tool}(/${root}/${p})`), `${tool} deny ${p}`);
+      }
+    }
+  }
+});
 
 test('the argv denies Write and Edit in the protected paths of the project and in .git and .claude of both worktrees folders', { timeout: TIMEOUT }, async (t) => {
   const { fx, calls: c } = await s5118(t);
@@ -279,6 +296,8 @@ test('Write and Edit stay allowed in both worktrees folders and are denied in th
     path.join(root, '.guilda', 'transcripts', 'a.jsonl'),
     path.join(root, '.guilda', '.claude', 'settings.json'),
     path.join(root, '.guilda', 'pace-last.json'),
+    path.join(root, '.guilda', '.gitignore'),
+    path.join(root, '.guilda', 'costs', 'a.json'),
     path.join(root, '.claude', 'settings.json'),
     path.join(root, '.git', 'config'),
     path.join(root, '.guilda', 'worktrees', 'T1-1', '.git'),
@@ -300,13 +319,14 @@ test('Write and Edit stay allowed in both worktrees folders and are denied in th
   }
 });
 
-test('the allowed list has one rule for the plugin scripts and no rule for one script', { timeout: TIMEOUT }, async (t) => {
+test('the allowed list has one node rule for each of the seven named scripts and no rule for the whole scripts folder', { timeout: TIMEOUT }, async (t) => {
   const { calls: c } = await s5118(t);
   const scripts = path.join(REPO_ROOT, 'scripts');
+  const want = ['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check'].map((n) => `Bash(node ${path.join(scripts, `${n}.mjs`)}:*)`);
   for (const call of c) {
     const allowed = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
     const node = allowed.filter((r) => r.startsWith('Bash(node '));
-    assert.deepEqual([...node].sort(), [`Bash(node ${scripts}/*)`, 'Bash(node --test:*)'].sort());
+    assert.deepEqual([...node].sort(), [...want, 'Bash(node --test:*)'].sort());
   }
 });
 

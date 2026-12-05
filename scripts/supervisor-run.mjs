@@ -16,6 +16,7 @@ import { readUsage } from './lib/usage.mjs';
 import { projectState } from './lib/project.mjs';
 import { mainRoot, SESSION_UUID } from './lib/resume.mjs';
 import { readLimit } from './lib/usage-limit.mjs';
+import { IGNORED } from './lib/violations.mjs';
 import {
   statePaths,
   readRun,
@@ -68,27 +69,25 @@ const NO_CONVERSATION = 'No conversation found with session ID';
 const ERR_TAIL_CHARS = 512;
 /** The git subcommands of the allowed tool list (L51-2), with no `switch` (A6) and no `config`. */
 const GIT_SUBCOMMANDS = Object.freeze(['branch', 'rev-parse', 'worktree add', 'merge', 'status', 'log', 'add', 'commit', 'diff', 'show', '-C']);
+/** The scripts of this copy that a run may start with node: one allow rule each. */
+const RUN_SCRIPTS = Object.freeze(['queue', 'tick', 'watch', 'bus', 'trace', 'status', 'ste-check']);
 /**
  * The paths of the project, relative to its root, where a run never writes with Write or Edit (gitignore patterns).
- * The task worktrees folder `.guilda/worktrees` is not in the list: the Executors of the run write there.
+ * Each state path of IGNORED (.guilda/.gitignore) is in it, so a new state path is never missed. The task worktrees
+ * folder `.guilda/worktrees` is not in the list: the Executors of the run write there.
  */
 const PROTECTED_PATHS = Object.freeze([
-  '.guilda/config.json',
-  '.guilda/queue/**',
-  '.guilda/bus/**',
-  '.guilda/supervisor/**',
-  '.guilda/security/**',
-  '.guilda/resume/**',
-  '.guilda/trace/**',
-  '.guilda/eval-cache/**',
-  '.guilda/work/**',
-  '.guilda/transcripts/**',
-  '.guilda/.claude/**',
-  '.guilda/pace-last.json',
-  '.guilda/*.jsonl',
-  '.guilda/*.md',
-  '.claude/**',
-  '.git/**',
+  ...new Set([
+    ...IGNORED.map((e) => (e.endsWith('/') ? `.guilda/${e}**` : `.guilda/${e}`)),
+    '.guilda/config.json',
+    '.guilda/.gitignore',
+    '.guilda/work/**',
+    '.guilda/.claude/**',
+    '.guilda/*.jsonl',
+    '.guilda/*.md',
+    '.claude/**',
+    '.git/**',
+  ]),
 ]);
 /** The task worktrees folder in the project. */
 const PROJECT_WORKTREES = '.guilda/worktrees';
@@ -110,14 +109,11 @@ function touchMs() {
 /** The worktrees folder next to the project: `<parent>/<repo>.worktrees`. */
 const siblingWorktrees = (projectRoot) => path.join(path.dirname(projectRoot), `${path.basename(projectRoot)}.worktrees`);
 
-/**
- * The allowed tool list of a run (L51-2). Never a bare `Bash`. One rule covers each script of this copy: the `*`
- * comes right after the `/` with no space, because `:*` and ` *` need a space after the prefix.
- */
+/** The allowed tool list of a run (L51-2). Never a bare `Bash`. Node runs only the named scripts of this copy. */
 function allowedTools(projectRoot) {
   const worktrees = siblingWorktrees(projectRoot);
   return [
-    `Bash(node ${SCRIPTS}/*)`,
+    ...RUN_SCRIPTS.map((n) => `Bash(node ${path.join(SCRIPTS, `${n}.mjs`)}:*)`),
     `Bash(bash ${path.join(PLUGIN_ROOT, 'skills', 'architect', 'scripts', 'task-brief')}:*)`,
     ...GIT_SUBCOMMANDS.map((s) => `Bash(git ${s}:*)`),
     'Bash(node --test:*)',
