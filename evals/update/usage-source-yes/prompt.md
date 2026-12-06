@@ -1,5 +1,5 @@
 ---
-description: guilda:update writes usage.source cswap after the user says yes (S41, usage.source part).
+description: guilda:update writes usage.source auto after the user says yes (S41, usage.source part).
 max_turns: 15
 timeout_seconds: 400
 allowed_tools: [Skill, Read, Edit, Bash, Glob, Grep]

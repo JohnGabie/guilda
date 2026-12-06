@@ -3,6 +3,11 @@ The case needs --allow-tools Edit Bash.
 
 The order 'ask, then write' is checked by tests/update-text.test.mjs and by G6 (live); an eval with pre-supplied answers cannot show it.
 
+## Change of 2026-12-06
+
+The fixture config has `"usage": { "source": "off" }`, and the offer is now `"auto"`, the new default.
+The runs below are of the old case (no usage key, offer `"cswap"`). The changed case has not run.
+
 ## Run of 2026-11-17, second (`--runs 1 --allow-tools Edit Bash --ablation none`)
 
 Score 1.00 (3 of 3 graders), 5 turns (result record), 14 s. Hand-read answer: it gives both questions in plain text

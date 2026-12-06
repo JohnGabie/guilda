@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fixture: a project with a guilda config in the 0.2.0 form (schemaVersion 2, no usage key), guildaVersion behind the plugin.
+# Fixture: a project with a guilda config in the 0.2.0 form (schemaVersion 2) and usage.source "off", as the old init
+# template wrote it. guildaVersion is behind the plugin.
 set -eu
 git init -q
 git config user.name fixture
@@ -16,6 +17,7 @@ cat > .guilda/config.json <<'JSON'
   "security": { "enabled": false, "riskAreas": [] },
   "checks": [],
   "scan": { "ignore": [] },
+  "usage": { "source": "off" },
   "tiers": { "master": "opus", "journeyman": "sonnet", "apprentice": "haiku" }
 }
 JSON

@@ -4,7 +4,12 @@ The case needs --allow-tools Edit Bash.
 The order 'ask, then write' is checked by tests/update-text.test.mjs and by G6 (live); an eval with pre-supplied answers cannot show it.
 
 The prompt gives both answers but does not say what to do after the yes. The graders check the Edit of
-`config.json` with `cswap` (trace) and that the answer names the change (llm).
+`config.json` with `auto` (trace) and that the answer names the change (llm).
+
+## Change of 2026-12-06
+
+The fixture config has `"usage": { "source": "off" }`, and the expected value is `"auto"`, the new default.
+The run below is of the old case (no usage key, value `"cswap"`). The changed case has not run.
 
 ## Run of 2026-11-17 (`--runs 1 --allow-tools Edit Bash --ablation none`)
 

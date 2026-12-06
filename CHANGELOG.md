@@ -40,7 +40,7 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
   supervisor reads the budget with `cswap budget --json` when `cswap` is installed, and sets the number of agents.
   With no `cswap`, the budget control is off. `"off"` still turns it off. The user changed U5-1 ("off by default").
   The init template writes `auto`, and `queue.mjs` prints the `record_task` lines with `auto` when `cswap` is
-  installed.
+  installed. `guilda:update` offers `auto` for a config with `off`, because the old template wrote `off`.
 
 ## [0.5.0] - 2026-11-23
 
