@@ -130,7 +130,7 @@ test('record lines only with cswap', () => {
   // a second sync folds nothing new: no second record
   assert.ok(!on.q(4, 'sync').stdout.includes('record_task'));
 
-  // No usage command on PATH (helpers.mjs removes it): auto and a missing key print no record line, as off.
+  // The usage command reads as not installed (helpers.mjs sets NO_CSWAP_ENV): auto and a missing key print no record line, as off.
   for (const source of [undefined, 'auto', 'off']) {
     const off = endedProject(source);
     assert.ok(!off.q(3, 'sync').stdout.includes('record_task'), `source ${source}`);

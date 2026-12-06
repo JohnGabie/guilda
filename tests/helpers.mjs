@@ -3,18 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { NO_CSWAP_ENV } from '../scripts/lib/usage.mjs';
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The PATH folders that hold no `cswap` file. */
-const withoutUsageBin = (value) =>
-  String(value ?? '').split(path.delimiter).filter((d) => d && !fs.existsSync(path.join(d, 'cswap')));
-
 // The usage source is `auto` by default, so a run with a config that has no usage key reads the budget when the usage
-// command is on PATH. No test may run the real command, and a result must not depend on the machine: each test file
-// that imports this module runs with no PATH folder that holds it, as on a machine where it is not installed. A test
-// that wants the budget puts a stub folder (stubUsageBin) in front of PATH.
-process.env.PATH = withoutUsageBin(process.env.PATH).join(path.delimiter);
+// command is on PATH. No test may run the real command, and a result must not depend on the machine. So each test file
+// that imports this module, and each child that inherits its env, runs with NO_CSWAP_ENV=1: source `auto` reads the
+// usage command as not installed. PATH does not change. A test that wants the budget uses usageEnv([stub folder]).
+process.env[NO_CSWAP_ENV] = '1';
 
 export const MINIMAL_CONFIG = {
   guildaVersion: '0.1.0',
@@ -50,18 +47,20 @@ export function tempProject({ config, rules, git } = {}) {
  * results as a run in a plain shell.
  */
 export function testEnv(extra = {}) {
-  const env = { ...process.env };
+  const env = { ...process.env, [NO_CSWAP_ENV]: '1' };
   delete env.GUILDA_ROLE;
   return { ...env, ...extra };
 }
 
 /**
- * The env for a child process that may read the usage budget: testEnv() with no PATH folder that holds a `cswap` file,
- * and the `first` folders in front. So no test runs the real usage command, and the result does not depend on the
- * machine. A test that wants the budget puts a stub folder (stubUsageBin) in `first`.
+ * The env for a child process that may read the usage budget: testEnv() with the `first` folders in front of PATH.
+ * With no `first` folder, NO_CSWAP_ENV stays set: the usage command reads as not installed. With a stub folder
+ * (stubUsageBin) in `first`, NO_CSWAP_ENV is removed, so source `auto` finds and runs the stub, never the real command.
  */
 export function usageEnv(first = []) {
-  return testEnv({ PATH: [...first, ...withoutUsageBin(process.env.PATH)].join(path.delimiter) });
+  const env = testEnv({ PATH: [...first, process.env.PATH ?? ''].join(path.delimiter) });
+  if (first.length > 0) delete env[NO_CSWAP_ENV];
+  return env;
 }
 
 /**

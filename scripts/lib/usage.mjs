@@ -68,6 +68,16 @@ const NO_CSWAP = Object.freeze({ state: 'off', reason: 'no cswap' });
 const notFound = (err) => err?.code === 'ENOENT';
 
 /**
+ * The env flag that hides the installed cswap command from source `auto`: with the value '1', `auto` reads cswap as
+ * not installed and runs nothing. The tests set it (tests/helpers.mjs), so no test runs the real command and no result
+ * depends on the machine. It is a read-only off switch, so it is safe to honor anywhere. It holds for each `run` of
+ * readUsage, because a caller seam (watch.mjs) can run the installed command. It does not change source `cswap`, the
+ * choice of the user.
+ */
+export const NO_CSWAP_ENV = 'GUILDA_TEST_NO_CSWAP';
+const cswapHidden = (env = process.env) => env[NO_CSWAP_ENV] === '1';
+
+/**
  * True when an executable regular file `name` is in a folder of PATH. Runs nothing. Never throws.
  */
 export function onPath(name, env = process.env) {
@@ -85,19 +95,20 @@ export function onPath(name, env = process.env) {
 }
 
 /**
- * True when guilda uses the cswap budget: source `cswap`, or source `auto` (or missing) with cswap on PATH.
- * Runs nothing. Never throws.
+ * True when guilda uses the cswap budget: source `cswap`, or source `auto` (or missing) with cswap on PATH and
+ * NO_CSWAP_ENV not set. Runs nothing. Never throws.
  */
 export function usageOn(config, env = process.env) {
   const source = sourceOf(config);
-  return source === 'cswap' || (source === 'auto' && onPath('cswap', env));
+  return source === 'cswap' || (source === 'auto' && !cswapHidden(env) && onPath('cswap', env));
 }
 
 /**
  * Read the cswap budget.
  * { state: 'off', notice? | reason? } | { state: 'error', reason } | { state: 'ok', budget, notices? }. Never throws.
  * Source `cswap` always runs the command. Source `auto` (the default, also a missing key) runs it too, but a missing
- * command gives { state: 'off', reason: 'no cswap' } with no notice. Source `off` or another value runs nothing.
+ * command, or NO_CSWAP_ENV=1, gives { state: 'off', reason: 'no cswap' } with no notice.
+ * Source `off` or another value runs nothing.
  * A non-zero exit code gives 'off' with a notice (spec 5d). The only command is `cswap budget --json` (R38).
  * `run(file, args, opts) -> { status, stdout }` is the test seam; it may throw.
  */
@@ -105,6 +116,7 @@ export function readUsage(config, { run = defaultRun } = {}) {
   const source = sourceOf(config);
   if (source !== 'cswap' && source !== 'auto') return { state: 'off' };
   const auto = source === 'auto';
+  if (auto && cswapHidden()) return { ...NO_CSWAP };
   try {
     const res = run('cswap', ['budget', '--json'], { timeout: USAGE_TIMEOUT_MS });
     if (auto && notFound(res?.error)) return { ...NO_CSWAP };

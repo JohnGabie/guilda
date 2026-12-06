@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readUsage, usageOn } from '../scripts/lib/usage.mjs';
+import { readUsage, usageOn, NO_CSWAP_ENV } from '../scripts/lib/usage.mjs';
 import { paceOf } from '../scripts/lib/pace.mjs';
 import { usageEnv, stubUsageBin, stubUsageCalls } from './helpers.mjs';
 
@@ -117,16 +117,28 @@ test('an advice word that is not known reads as unknown', () => {
   assert.equal(u.budget.advice, 'unknown');
 });
 
-/** Run fn with process.env.PATH set to the PATH of usageEnv(first). */
-function withPath(first, fn) {
-  const saved = process.env.PATH;
-  process.env.PATH = usageEnv(first).PATH;
+/** Run fn with each key of `vars` set in process.env (undefined removes it), then put the old values back. */
+function withEnv(vars, fn) {
+  const saved = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
+  const put = (values) => {
+    for (const [k, v] of Object.entries(values)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  };
+  put(vars);
   try {
     return fn();
   } finally {
-    process.env.PATH = saved;
+    put(saved);
   }
 }
+
+/** Run fn with process.env.PATH and NO_CSWAP_ENV of usageEnv(first). */
+const withPath = (first, fn) => {
+  const env = usageEnv(first);
+  return withEnv({ PATH: env.PATH, [NO_CSWAP_ENV]: env[NO_CSWAP_ENV] }, fn);
+};
 
 test('auto with a stub cswap on PATH reads the budget', () => {
   const bin = stubUsageBin(JSON.stringify(stub()));
@@ -141,17 +153,40 @@ test('auto with a stub cswap on PATH reads the budget', () => {
 });
 
 test('auto with no cswap gives off with reason no cswap and no notice', () => {
-  const u = withPath([], () => readUsage({ usage: { source: 'auto' } }));
+  // A PATH of one empty folder and no NO_CSWAP_ENV: the real spawn gives ENOENT.
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda empty path '));
+  const noCswap = (fn) => withEnv({ PATH: empty, [NO_CSWAP_ENV]: undefined }, fn);
+  const u = noCswap(() => readUsage({ usage: { source: 'auto' } }));
   assert.deepEqual(u, { state: 'off', reason: 'no cswap' });
-  assert.deepEqual(withPath([], () => readUsage({})), { state: 'off', reason: 'no cswap' });
+  assert.deepEqual(noCswap(() => readUsage({})), { state: 'off', reason: 'no cswap' });
+  assert.equal(noCswap(() => usageOn({})), false);
   // The seam: a spawn error ENOENT and a thrown ENOENT read the same.
   const enoent = () => Object.assign(new Error('spawnSync cswap ENOENT'), { code: 'ENOENT' });
-  assert.deepEqual(readUsage({}, { run: () => ({ error: enoent(), status: null }) }), { state: 'off', reason: 'no cswap' });
-  assert.deepEqual(readUsage({}, { run: () => { throw enoent(); } }), { state: 'off', reason: 'no cswap' });
+  assert.deepEqual(noCswap(() => readUsage({}, { run: () => ({ error: enoent(), status: null }) })), { state: 'off', reason: 'no cswap' });
+  assert.deepEqual(noCswap(() => readUsage({}, { run: () => { throw enoent(); } })), { state: 'off', reason: 'no cswap' });
   assert.deepEqual(paceOf(u, { planSlots: 4 }), { slots: 4, lowTier: false, why: 'off', resumeAt: null });
   assert.equal(withPath([], () => usageOn({ usage: { source: 'auto' } })), false);
   // Source cswap with no command stays an error: the user asked for it.
   assert.equal(readUsage(CFG, { run: () => ({ error: enoent(), status: null }) }).state, 'error');
+});
+
+test('NO_CSWAP_ENV=1: auto reads the command as absent and runs nothing, also with a seam; source cswap still runs', () => {
+  const bin = stubUsageBin(JSON.stringify(stub()));
+  const flagged = (fn) => withEnv({ PATH: `${bin}${path.delimiter}${process.env.PATH}`, [NO_CSWAP_ENV]: '1' }, fn);
+  for (const config of [{ usage: { source: 'auto' } }, {}]) {
+    assert.deepEqual(flagged(() => readUsage(config)), { state: 'off', reason: 'no cswap' });
+    assert.equal(flagged(() => usageOn(config)), false);
+  }
+  assert.deepEqual(stubUsageCalls(bin), [], 'the stub on PATH never ran');
+  // The flag also holds for a run seam (watch.mjs passes one that runs the installed command).
+  let called = 0;
+  const run = () => { called++; return { status: 0, stdout: JSON.stringify(stub()) }; };
+  assert.deepEqual(flagged(() => readUsage({}, { run })), { state: 'off', reason: 'no cswap' });
+  assert.equal(called, 0);
+  // Source cswap is the choice of the user: the flag does not change it.
+  assert.equal(flagged(() => readUsage(CFG)).state, 'ok');
+  assert.equal(flagged(() => usageOn(CFG)), true);
+  assert.deepEqual(stubUsageCalls(bin), [['budget', '--json']]);
 });
 
 test('off stays off with cswap present', () => {
@@ -167,10 +202,10 @@ test('R38: readUsage only ever runs cswap budget --json', () => {
   const run = (file, args, opts) => { calls.push([file, args]); return { status: 0, stdout: JSON.stringify(stub()) }; };
   for (const source of ['cswap', 'auto', undefined, 'off', 7]) {
     const config = source === undefined ? {} : { usage: { source } };
-    readUsage(config, { run });
+    withPath([bin], () => readUsage(config, { run }));
     withPath([bin], () => readUsage(config));
   }
-  assert.ok(calls.length > 0);
+  assert.equal(calls.length, 3, 'cswap, auto and a missing key run the seam');
   for (const c of calls) assert.deepEqual(c, ['cswap', ['budget', '--json']]);
   const real = stubUsageCalls(bin);
   assert.ok(real.length > 0);

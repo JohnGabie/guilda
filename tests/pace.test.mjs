@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readUsage } from '../scripts/lib/usage.mjs';
+import { readUsage, NO_CSWAP_ENV } from '../scripts/lib/usage.mjs';
 import { paceOf } from '../scripts/lib/pace.mjs';
 import { REPO_ROOT } from './helpers.mjs';
 
@@ -74,7 +74,14 @@ test('usage.source off runs nothing', () => {
 test('a config with no usage key is auto: it reads the budget', () => {
   let called = 0;
   const run = () => { called++; return { status: 0, stdout: fx('ok.json') }; };
-  assert.equal(readUsage({}, { run }).state, 'ok');
+  // helpers.mjs hides the installed command (NO_CSWAP_ENV); this case is a machine with it installed.
+  const saved = process.env[NO_CSWAP_ENV];
+  delete process.env[NO_CSWAP_ENV];
+  try {
+    assert.equal(readUsage({}, { run }).state, 'ok');
+  } finally {
+    if (saved !== undefined) process.env[NO_CSWAP_ENV] = saved;
+  }
   assert.equal(called, 1);
 });
 
