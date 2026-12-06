@@ -104,7 +104,7 @@ test('projectState: JSON with no tiers -> broken', () => {
 test('projectState: valid config -> valid', () => {
   const r = projectState(tempProject({ config: MINIMAL_CONFIG }));
   assert.equal(r.state, 'valid');
-  assert.deepEqual(r.config, { ...migrateConfig(MINIMAL_CONFIG), usage: { source: 'off' } });
+  assert.deepEqual(r.config, { ...migrateConfig(MINIMAL_CONFIG), usage: { source: 'auto' } });
   assert.deepEqual(r.notices, []);
 });
 
@@ -247,7 +247,7 @@ test('the safe defaults are complete (S16)', () => {
   assert.ok(Object.isFrozen(SAFE_DEFAULTS.security.riskAreas));
 });
 
-const BAD_SOURCE_NOTICE = 'guilda: .guilda/config.json has an invalid usage.source value; guilda uses off. Run guilda:update.';
+const BAD_SOURCE_NOTICE = 'guilda: .guilda/config.json has an invalid usage.source value; guilda uses auto. Run guilda:update.';
 
 test('usage source', () => {
   const read = (usage) => {
@@ -266,11 +266,17 @@ test('usage source', () => {
   const b = read({ source: 'off' });
   assert.equal(b.config.usage.source, 'off');
   assert.ok(!b.notices.some((n) => n.includes('usage.source')));
-  const c = read(undefined);
-  assert.equal(c.config.usage.source, 'off');
-  assert.ok(!c.notices.some((n) => n.includes('usage.source')));
+  const auto = read({ source: 'auto' });
+  assert.equal(auto.config.usage.source, 'auto');
+  assert.ok(!auto.notices.some((n) => n.includes('usage.source')));
+  // A missing usage key, or a usage object with no source, normalizes to auto with no notice.
+  for (const usage of [undefined, {}]) {
+    const c = read(usage);
+    assert.equal(c.config.usage.source, 'auto', JSON.stringify(usage));
+    assert.ok(!c.notices.some((n) => n.includes('usage.source')));
+  }
   const d = read({ source: 7 });
-  assert.equal(d.config.usage.source, 'off');
+  assert.equal(d.config.usage.source, 'auto');
   assert.ok(d.notices.includes(BAD_SOURCE_NOTICE));
 });
 
@@ -283,9 +289,11 @@ test('checkStrict refuses supervisor.autoStart "no"', () => {
   assert.equal(checkStrict({ ...structuredClone(MINIMAL_CONFIG), supervisor: { autoStart: true } }), null);
 });
 
-test('checkStrict refuses usage.source 7', () => {
-  assert.equal(checkStrict({ ...structuredClone(MINIMAL_CONFIG), usage: { source: 7 } }), 'usage.source must be cswap or off');
-  assert.equal(checkStrict({ ...structuredClone(MINIMAL_CONFIG), usage: { source: 'cswap' } }), null);
+test('checkStrict refuses usage.source 7 and accepts auto, cswap and off', () => {
+  assert.equal(checkStrict({ ...structuredClone(MINIMAL_CONFIG), usage: { source: 7 } }), 'usage.source must be auto, cswap or off');
+  for (const source of ['auto', 'cswap', 'off']) {
+    assert.equal(checkStrict({ ...structuredClone(MINIMAL_CONFIG), usage: { source } }), null, source);
+  }
 });
 
 function git(cwd, ...args) {

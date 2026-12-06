@@ -130,9 +130,9 @@ test('init runs init-progress at each step', () => {
   assert.match(text, /"off"/);
 });
 
-test('the template has usage.source off', () => {
+test('the template has usage.source auto', () => {
   const parsed = JSON.parse(readRef('config-template.json'));
-  assert.deepEqual(parsed.usage, { source: 'off' });
+  assert.deepEqual(parsed.usage, { source: 'auto' });
 });
 
 test('the template has supervisor.autoStart true', () => {

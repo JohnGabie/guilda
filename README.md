@@ -80,6 +80,11 @@ The automatic start does not switch your checkout. The supervisor works in its o
 `../<repo>.worktrees/work-<work id>`, on the branch `work/<work id>`. You merge `work/<work id>` by hand.
 The `.guilda/` state stays in the project folder.
 
+The supervisor reads the `cswap` budget by itself when `cswap` is installed, and sets the number of agents at the
+same time. You do no step for it. `can_speed_up` gives 3 agents, `ok` 2, and `slow_down` 1 with the cheaper tier.
+At `blocked` or the 5% floor, the supervisor pauses until a reset. With no `cswap`, the budget control is off and the
+plan pace applies. To turn it off, set `"usage": { "source": "off" }` in `.guilda/config.json`.
+
 The floor is a pause. The supervisor goes on after the reset.
 When only items for you are left, it waits.
 It ends only when no work is left.
@@ -102,10 +107,11 @@ After a SIGKILL of a run, a Bash child (for example `node --test`) can keep runn
 A Reviewer under the supervisor role cannot make mutant copies, so the mutant checks of a `full` review need a review outside the supervisor run.
 `transcriptBytes` in `runs.jsonl` stays empty when the run gives no transcript path (not checked against a real run).
 The Security Executor needs the project sandbox on. The red team and blue team skills wait for your curation.
-The usage source is `off` by default. Only you turn it on, with `"usage": { "source": "cswap" }` in
-`.guilda/config.json`. Read the terms first. The Claude Code legal page says that the advertised usage limits
-"assume ordinary, individual usage of Claude Code". A pace across more than one account can conflict with
-that text. guilda never switches accounts (R38).
+The usage source is `auto` by default: guilda reads the budget only with `cswap budget --json`, and only when
+`cswap` is installed. This default is your choice, and it changes the decision U5-1 ("off by default").
+Turn it off with `"usage": { "source": "off" }` in `.guilda/config.json`. Read the terms first. The Claude Code
+legal page says that the advertised usage limits "assume ordinary, individual usage of Claude Code". A pace across
+more than one account can conflict with that text. guilda never switches accounts (R38).
 
 ## Update from 0.1.x
 

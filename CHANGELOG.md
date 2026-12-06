@@ -36,6 +36,11 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
   The floor of the budget is a pause, not a stop. The supervisor works in its own worktree
   `../<repo>.worktrees/work-<work id>`.
 - `npm test` keeps the temp folders of one run in one parent folder.
+- The new `usage.source` `auto` is the default. A missing or invalid value also reads as `auto`. With `auto`, the
+  supervisor reads the budget with `cswap budget --json` when `cswap` is installed, and sets the number of agents.
+  With no `cswap`, the budget control is off. `"off"` still turns it off. The user changed U5-1 ("off by default").
+  The init template writes `auto`, and `queue.mjs` prints the `record_task` lines with `auto` when `cswap` is
+  installed.
 
 ## [0.5.0] - 2026-11-23
 

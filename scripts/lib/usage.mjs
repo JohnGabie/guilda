@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /** The time limit of one `cswap budget --json` call, in ms. */
 export const USAGE_TIMEOUT_MS = 10000;
@@ -59,16 +61,53 @@ function guard(raw) {
   return { budget, notices };
 }
 
+/** The source of a config: `auto` when the key is missing (the default), else the value as written. */
+const sourceOf = (config) => config?.usage?.source ?? 'auto';
+/** The result of source `auto` when the cswap command is not installed. */
+const NO_CSWAP = Object.freeze({ state: 'off', reason: 'no cswap' });
+const notFound = (err) => err?.code === 'ENOENT';
+
+/**
+ * True when an executable regular file `name` is in a folder of PATH. Runs nothing. Never throws.
+ */
+export function onPath(name, env = process.env) {
+  for (const dir of String(env.PATH ?? '').split(path.delimiter)) {
+    if (!dir) continue;
+    const file = path.join(dir, name);
+    try {
+      fs.accessSync(file, fs.constants.X_OK);
+      if (fs.statSync(file).isFile()) return true;
+    } catch {
+      // next folder
+    }
+  }
+  return false;
+}
+
+/**
+ * True when guilda uses the cswap budget: source `cswap`, or source `auto` (or missing) with cswap on PATH.
+ * Runs nothing. Never throws.
+ */
+export function usageOn(config, env = process.env) {
+  const source = sourceOf(config);
+  return source === 'cswap' || (source === 'auto' && onPath('cswap', env));
+}
+
 /**
  * Read the cswap budget.
- * { state: 'off', notice? } | { state: 'error', reason } | { state: 'ok', budget, notices? }. Never throws.
- * A non-zero exit code gives 'off' with a notice (spec 5d).
+ * { state: 'off', notice? | reason? } | { state: 'error', reason } | { state: 'ok', budget, notices? }. Never throws.
+ * Source `cswap` always runs the command. Source `auto` (the default, also a missing key) runs it too, but a missing
+ * command gives { state: 'off', reason: 'no cswap' } with no notice. Source `off` or another value runs nothing.
+ * A non-zero exit code gives 'off' with a notice (spec 5d). The only command is `cswap budget --json` (R38).
  * `run(file, args, opts) -> { status, stdout }` is the test seam; it may throw.
  */
 export function readUsage(config, { run = defaultRun } = {}) {
-  if (config?.usage?.source !== 'cswap') return { state: 'off' };
+  const source = sourceOf(config);
+  if (source !== 'cswap' && source !== 'auto') return { state: 'off' };
+  const auto = source === 'auto';
   try {
     const res = run('cswap', ['budget', '--json'], { timeout: USAGE_TIMEOUT_MS });
+    if (auto && notFound(res?.error)) return { ...NO_CSWAP };
     if (res?.error) return { state: 'error', reason: `cswap failed: ${res.error.message}` };
     if (res?.signal) return { state: 'error', reason: `cswap stopped by ${res.signal}` };
     if (res?.status !== 0) {
@@ -84,6 +123,7 @@ export function readUsage(config, { run = defaultRun } = {}) {
     const { budget, notices } = guard(raw);
     return notices.length > 0 ? { state: 'ok', budget, notices } : { state: 'ok', budget };
   } catch (err) {
+    if (auto && notFound(err)) return { ...NO_CSWAP };
     return { state: 'error', reason: `cswap budget unreadable: ${err?.message ?? err}` };
   }
 }

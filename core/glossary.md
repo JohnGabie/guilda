@@ -45,7 +45,7 @@ Source: guilda design, sections 6 and 7.
 - **supervisor**: the session that holds the claim of the queue and keeps the pace of the build; it is not the owner of the product. Forbidden: boss, manager, overseer.
 - **claim**: the file writer.json of the queue, which names the one session that may write the queue while that session is live. Forbidden: lock, lease.
 - **pace**: the number of agents that run at the same time. It comes from the usage left on the accounts and the hours that the user wants (D22). Forbidden: throttle, speed.
-- **usage source**: the read-only cswap MCP tools for an agent, or the cswap budget command for a script, or off. They give the usage of each account (X10). Forbidden: quota API, account list.
+- **usage source**: the read-only cswap MCP tools for an agent, or the cswap budget command for a script, or off. The default, auto, uses cswap when it is installed, else off. They give the usage of each account (X10). Forbidden: quota API, account list.
 - **Security Lead**: the agent that decides security questions with the Architect, points and never edits (D37). Forbidden: security manager, CISO.
 - **Security Executor**: the Executor with the red team or blue team skills, in its own agent definition with restricted tools (D28). Forbidden: hacker, pentester.
 - **council**: a live chat of the leads of one serious problem, with the user and the Architect, that a Judge runs (D47). Forbidden: meeting, committee.

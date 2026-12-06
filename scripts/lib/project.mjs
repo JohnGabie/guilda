@@ -119,7 +119,7 @@ export function checkStrict(c) {
     }
   }
   if (c.usage !== undefined && isObject(c.usage) && c.usage.source !== undefined && !USAGE_SOURCES.includes(c.usage.source)) {
-    return 'usage.source must be cswap or off';
+    return 'usage.source must be auto, cswap or off';
   }
   if (c.supervisor !== undefined && (!isObject(c.supervisor) || (c.supervisor.autoStart !== undefined && typeof c.supervisor.autoStart !== 'boolean'))) {
     return 'supervisor.autoStart must be a boolean';
@@ -252,9 +252,11 @@ function hasGuildaDir(projectDir) {
   }
 }
 
-const USAGE_SOURCES = ['cswap', 'off'];
+/** The usage sources. `auto` is the default: the budget is read when the usage command is installed. */
+const USAGE_SOURCES = ['auto', 'cswap', 'off'];
+const USAGE_SOURCE_DEFAULT = 'auto';
 const invalidSourceNotice = () =>
-  'guilda: .guilda/config.json has an invalid usage.source value; guilda uses off. Run guilda:update.';
+  `guilda: .guilda/config.json has an invalid usage.source value; guilda uses ${USAGE_SOURCE_DEFAULT}. Run guilda:update.`;
 
 const invalidLevelNotice = (field) =>
   `guilda: .guilda/config.json has an invalid ${field} value; guilda uses ${FAIL_CLOSED_LEVEL}. Run guilda:update.`;
@@ -275,7 +277,7 @@ function readValid(loaded) {
   }
   const source = isObject(config.usage) ? config.usage.source : undefined;
   if (source !== undefined && !USAGE_SOURCES.includes(source)) notices.push(invalidSourceNotice());
-  config.usage = { ...(isObject(config.usage) ? config.usage : {}), source: USAGE_SOURCES.includes(source) ? source : 'off' };
+  config.usage = { ...(isObject(config.usage) ? config.usage : {}), source: USAGE_SOURCES.includes(source) ? source : USAGE_SOURCE_DEFAULT };
   if (typeof config.schemaVersion === 'number' && config.schemaVersion > SCHEMA_VERSION) {
     notices.push(newerSchemaNotice(config.schemaVersion));
   }

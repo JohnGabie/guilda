@@ -99,7 +99,8 @@ Check: judgment — A Lab study (D46, D39) tests it, so this rule is text only n
 9. **Plan.** Write the plan as a `## Plan: Part N` section or as `<feature>.plan.md` (R4). At `full`, one task is one cycle (R24). Make small tasks with order and dependencies, tests first.
    Give each plan task its `Uses:` and `Owns:` lines (R31). Give each plan one `Covers:` line with the spec items that it builds.
    Read a block with `node <plugin root>/scripts/trace.mjs <project> show <key>`. Never read the whole spec for one ID.
-   Budget. Read it only when `config.usage.source` is `cswap` and the session has the `cswap` tools.
+   Budget. Read it when the session has the `cswap` tools and `config.usage.source` is not `off`.
+   The default `auto` (also a missing key) and `cswap` both read it.
    Then call `get_budget`, `estimate_task` and `fits` in this step and before each wave (X10).
    The budget limits the planned work and never creates work.
    `slow_down` lowers the number of agents at the same time and keeps at least 1.

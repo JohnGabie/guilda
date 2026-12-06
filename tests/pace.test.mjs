@@ -68,8 +68,14 @@ test('usage.source off runs nothing', () => {
   let called = 0;
   const run = () => { called++; return { status: 0, stdout: fx('ok.json') }; };
   assert.deepEqual(readUsage({ usage: { source: 'off' } }, { run }), { state: 'off' });
-  assert.deepEqual(readUsage({}, { run }), { state: 'off' });
   assert.equal(called, 0);
+});
+
+test('a config with no usage key is auto: it reads the budget', () => {
+  let called = 0;
+  const run = () => { called++; return { status: 0, stdout: fx('ok.json') }; };
+  assert.equal(readUsage({}, { run }).state, 'ok');
+  assert.equal(called, 1);
 });
 
 test('cswap source runs exactly cswap budget --json and parses the output', () => {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { REPO_ROOT, tempProject, MINIMAL_CONFIG, runHook } from './helpers.mjs';
+import { REPO_ROOT, tempProject, MINIMAL_CONFIG, runHook, usageEnv, stubUsageBin, stubUsageCalls } from './helpers.mjs';
 import { GENERATOR, writeSignal } from '../scripts/lib/queue.mjs';
 import { SETUP_NOTICE } from '../scripts/lib/project.mjs';
 import { buildIndex } from '../scripts/lib/trace.mjs';
@@ -17,7 +17,7 @@ const NOW = '2026-11-10T14:02:11Z';
 const T0 = Date.parse('2026-11-17T10:00:00.000Z');
 const at = (min) => new Date(T0 + min * 60000).toISOString();
 
-const run = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+const run = (script, args, env = process.env) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env });
 
 /** A project with the status fixture: journal.jsonl and a state.json of the current generator. */
 function fixtureProject(config = MINIMAL_CONFIG) {
@@ -71,11 +71,11 @@ test('no .guilda folder: refused and no folder', () => {
 });
 
 /** A project with T1 running with agent a1, a done signal waiting; returns { dir, address }. */
-function endedProject(source) {
+function endedProject(source, env = process.env) {
   const config = { ...MINIMAL_CONFIG, ...(source ? { usage: { source } } : {}) };
   const dir = tempProject({ config });
   fs.copyFileSync(path.join(PLANS, 'simple.plan.md'), path.join(dir, 'simple.plan.md'));
-  const q = (min, ...args) => run(QUEUE, [dir, ...args, '--now', at(min)]);
+  const q = (min, ...args) => run(QUEUE, [dir, ...args, '--now', at(min)], env);
   assert.equal(q(0, 'init', 'simple.plan.md', '--slots', '2').status, 0);
   assert.equal(q(0, 'sync').status, 0);
   const d = q(0, 'dispatch', 'T1', '--role', 'exe', '--tool', 'claude', '--tier', 'journeyman', '--session', 's1');
@@ -130,10 +130,24 @@ test('record lines only with cswap', () => {
   // a second sync folds nothing new: no second record
   assert.ok(!on.q(4, 'sync').stdout.includes('record_task'));
 
-  for (const source of [undefined, 'off']) {
+  // No usage command on PATH (helpers.mjs removes it): auto and a missing key print no record line, as off.
+  for (const source of [undefined, 'auto', 'off']) {
     const off = endedProject(source);
     assert.ok(!off.q(3, 'sync').stdout.includes('record_task'), `source ${source}`);
   }
+});
+
+test('record lines with source auto or a missing key when the usage command is on PATH, never with off', () => {
+  const bin = stubUsageBin('{}');
+  const env = usageEnv([bin]);
+  for (const source of [undefined, 'auto']) {
+    const on = endedProject(source, env);
+    const rec = on.q(3, 'sync').stdout.split('\n').filter((l) => l.startsWith('record_task '));
+    assert.equal(rec.length, 1, `source ${source}`);
+  }
+  assert.ok(!endedProject('off', env).q(3, 'sync').stdout.includes('record_task'));
+  // queue.mjs only looks for the command on PATH: it never runs it.
+  assert.deepEqual(stubUsageCalls(bin), []);
 });
 
 test('a record line has no path and a 16-hex project hash', () => {

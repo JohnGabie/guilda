@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readUsage } from '../scripts/lib/usage.mjs';
+import { readUsage, usageOn } from '../scripts/lib/usage.mjs';
 import { paceOf } from '../scripts/lib/pace.mjs';
+import { usageEnv, stubUsageBin, stubUsageCalls } from './helpers.mjs';
 
 const CFG = { usage: { source: 'cswap' } };
 const EMAIL = 'a@b.example';
@@ -114,6 +115,66 @@ test('an advice word that is not known reads as unknown', () => {
   s.advice = 'go_wild';
   const u = readUsage(CFG, { run: () => ({ status: 0, stdout: JSON.stringify(s) }) });
   assert.equal(u.budget.advice, 'unknown');
+});
+
+/** Run fn with process.env.PATH set to the PATH of usageEnv(first). */
+function withPath(first, fn) {
+  const saved = process.env.PATH;
+  process.env.PATH = usageEnv(first).PATH;
+  try {
+    return fn();
+  } finally {
+    process.env.PATH = saved;
+  }
+}
+
+test('auto with a stub cswap on PATH reads the budget', () => {
+  const bin = stubUsageBin(JSON.stringify(stub()));
+  for (const config of [{ usage: { source: 'auto' } }, { usage: {} }, {}, undefined]) {
+    const u = withPath([bin], () => readUsage(config));
+    assert.equal(u.state, 'ok', JSON.stringify(config));
+    assert.equal(u.budget.advice, 'ok');
+    assert.equal(paceOf(u, { planSlots: 4 }).slots, 2);
+  }
+  assert.equal(withPath([bin], () => usageOn({ usage: { source: 'auto' } })), true);
+  assert.equal(withPath([bin], () => usageOn({})), true);
+});
+
+test('auto with no cswap gives off with reason no cswap and no notice', () => {
+  const u = withPath([], () => readUsage({ usage: { source: 'auto' } }));
+  assert.deepEqual(u, { state: 'off', reason: 'no cswap' });
+  assert.deepEqual(withPath([], () => readUsage({})), { state: 'off', reason: 'no cswap' });
+  // The seam: a spawn error ENOENT and a thrown ENOENT read the same.
+  const enoent = () => Object.assign(new Error('spawnSync cswap ENOENT'), { code: 'ENOENT' });
+  assert.deepEqual(readUsage({}, { run: () => ({ error: enoent(), status: null }) }), { state: 'off', reason: 'no cswap' });
+  assert.deepEqual(readUsage({}, { run: () => { throw enoent(); } }), { state: 'off', reason: 'no cswap' });
+  assert.deepEqual(paceOf(u, { planSlots: 4 }), { slots: 4, lowTier: false, why: 'off', resumeAt: null });
+  assert.equal(withPath([], () => usageOn({ usage: { source: 'auto' } })), false);
+  // Source cswap with no command stays an error: the user asked for it.
+  assert.equal(readUsage(CFG, { run: () => ({ error: enoent(), status: null }) }).state, 'error');
+});
+
+test('off stays off with cswap present', () => {
+  const bin = stubUsageBin(JSON.stringify(stub()));
+  assert.deepEqual(withPath([bin], () => readUsage({ usage: { source: 'off' } })), { state: 'off' });
+  assert.equal(withPath([bin], () => usageOn({ usage: { source: 'off' } })), false);
+  assert.deepEqual(stubUsageCalls(bin), []);
+});
+
+test('R38: readUsage only ever runs cswap budget --json', () => {
+  const bin = stubUsageBin(JSON.stringify(stub()));
+  const calls = [];
+  const run = (file, args, opts) => { calls.push([file, args]); return { status: 0, stdout: JSON.stringify(stub()) }; };
+  for (const source of ['cswap', 'auto', undefined, 'off', 7]) {
+    const config = source === undefined ? {} : { usage: { source } };
+    readUsage(config, { run });
+    withPath([bin], () => readUsage(config));
+  }
+  assert.ok(calls.length > 0);
+  for (const c of calls) assert.deepEqual(c, ['cswap', ['budget', '--json']]);
+  const real = stubUsageCalls(bin);
+  assert.ok(real.length > 0);
+  for (const args of real) assert.deepEqual(args, ['budget', '--json']);
 });
 
 test('exit codes 2, 3, 4 and others give off with a notice', () => {

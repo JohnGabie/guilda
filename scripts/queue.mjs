@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { projectState, projectHash, SETUP_NOTICE } from './lib/project.mjs';
+import { usageOn } from './lib/usage.mjs';
 import { renderStatus } from './lib/status.mjs';
 import { renderHandoff, HANDOFF_FILE } from './lib/handoff.mjs';
 import {
@@ -531,7 +532,7 @@ export function main(argv) {
     writeStatusFile(root, now);
     out.push(...(r.result ?? [`queue: ${r.added} events`]));
     const project = projectState(root);
-    if (records.length > 0 && project.state === 'valid' && project.config.usage?.source === 'cswap') {
+    if (records.length > 0 && project.state === 'valid' && usageOn(project.config)) {
       const ctx = { config: project.config, hash: projectHash(root), session };
       out.push(...records.map((x) => recordLine(x, ctx)));
     }

@@ -54,6 +54,33 @@ test('README: the old text is gone', () => {
   assert.doesNotMatch(s, /stops at the 5% floor/);
 });
 
+test('README: the supervisor reads the budget by itself and sets the agent count; off turns it off', () => {
+  const s = readmeSupervisor();
+  assert.match(s, /reads the `cswap` budget by itself when `cswap` is installed/);
+  assert.match(s, /`can_speed_up` gives 3 agents, `ok` 2, and `slow_down` 1 with the cheaper tier/);
+  assert.match(s, /`blocked` or the 5% floor/);
+  assert.match(s, /pauses until a reset/);
+  assert.match(s, /`"usage": \{ "source": "off" \}`/);
+  assert.match(s, /With no `cswap`, the budget control is off/);
+});
+
+test('README: the usage source default is auto, by a decision of the user, with the terms note', () => {
+  const text = read('README.md');
+  assert.doesNotMatch(text, /The usage source is `off` by default/);
+  assert.match(text, /The usage source is `auto` by default/);
+  assert.match(text, /changes the decision U5-1/);
+  assert.match(text, /"assume ordinary, individual usage of Claude Code"/);
+});
+
+test('CHANGELOG: the auto usage source and the U5-1 change', () => {
+  const text = read('CHANGELOG.md');
+  const start = text.indexOf('## [Unreleased]');
+  const next = text.indexOf('\n## [', start + 5);
+  const u = text.slice(start, next === -1 ? undefined : next);
+  assert.match(u, /`usage\.source` `auto`/);
+  assert.match(u, /U5-1/);
+});
+
 test('README: the work worktree and the manual merge', () => {
   const s = readmeSupervisor();
   assert.match(s, /does not switch your checkout/);
