@@ -957,7 +957,7 @@ async function main(input) {
   const away = awayGuard(projectDir, input);
   if (away) {
     record(away.rule, 'away guard refusal');
-    if (away.rule === 'R40' && away.reason === undefined && projectState(projectDir).state !== 'none') noticeArchitect(projectDir, input, away.action);
+    if (away.rule === 'R40' && away.reason === undefined && !away.roleShape && projectState(projectDir).state !== 'none') noticeArchitect(projectDir, input, away.action);
     deny(away.refusal, away.reason);
     return 0;
   }

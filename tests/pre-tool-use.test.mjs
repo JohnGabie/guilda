@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { tempProject, runHook, MINIMAL_CONFIG, REPO_ROOT, testEnv } from './helpers.mjs';
 import { needsUserAction } from '../scripts/lib/away.mjs';
+import { readMailbox } from '../scripts/lib/bus.mjs';
 import { roleAction, roleReason } from '../scripts/lib/supervisor-guard.mjs';
 
 const SCRIPT = 'scripts/hooks/pre-tool-use.mjs';
@@ -1498,6 +1499,22 @@ test('role supervisor: git tag v1 is refused, git tag -l passes', () => {
 test('role supervisor: git push is refused', () => {
   const dir = branchProject('work/w1');
   assertRefusedText(assertDeny(roleHook(dir, mainBash(dir, 'git push origin work/w1'), 'supervisor')));
+});
+
+const noticesOf = (dir) => readMailbox(dir, 'architect').filter((l) => l.type === 'notice');
+
+test('FIX6: under the role an agent refused by the allow list shape gets no notice to the architect', () => {
+  const dir = branchProject('work/w1');
+  assert.equal(assertDeny(roleHook(dir, agentBash(dir, 'git -C x status; echo ok'), 'supervisor')).length > 0, true);
+  assert.deepEqual(ruleOf(dir), ['R40']);
+  assert.equal(noticesOf(dir).length, 0);
+});
+
+test('FIX6: under the role an agent git push is refused and the architect gets one notice', () => {
+  const dir = branchProject('work/w1');
+  assertRefusedText(assertDeny(roleHook(dir, agentBash(dir, 'git push'), 'supervisor')));
+  assert.deepEqual(ruleOf(dir), ['R40']);
+  assert.equal(noticesOf(dir).length, 1);
 });
 
 test('role supervisor: GUILDA_ROLE= git push in the command text is still refused', () => {

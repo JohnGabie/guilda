@@ -381,7 +381,7 @@ export function awayGuard(projectDir, input, env = process.env) {
   // A caller that is not the Architect side is refused in each state, so the refusal is no sign of the absence.
   // A refusal by the role allow list (not a user item) gets a reason the agent can act on; user items stay neutral.
   if (!architect && supervisorRole(env) && needsUserAction(ti.command, cwd) === null) {
-    return { refusal: roleReason(action), rule: 'R40', action };
+    return { refusal: roleReason(action), rule: 'R40', action, roleShape: true };
   }
   if (!architect) return refuse('R40', { action });
   if (!readAway(projectDir).away) return null;
