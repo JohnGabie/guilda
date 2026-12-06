@@ -260,6 +260,8 @@ test('reviewer applies R31 only with a block index (LV2)', () => {
   const body = parse(agentFile('reviewer')).body;
   assert.match(body, /R31: no block index, not applied/);
   assert.match(body, /\.guilda\/trace\/index\.json/);
+  assert.match(body, /file exists and its `blocks` object has at least one key/);
+  assert.match(body, /empty `blocks`/);
 });
 
 test('knowledge files cite sources and keep out project application', () => {

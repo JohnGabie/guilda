@@ -27,8 +27,9 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ### Changed
 
-- R31: the gate applies only to a project with a block index (`.guilda/trace/index.json`). With no index the
-  Reviewer writes "R31: no block index, not applied".
+- R31: the gate applies only to a project whose block index (`.guilda/trace/index.json`)
+  has at least one block. With no file, or with an empty `blocks`, the Reviewer writes
+  "R31: no block index, not applied".
 - R41: the guard reads `run` as a word, so it no longer refuses a command that only holds that text.
 - R36: the launcher starts the supervisor. The user changed D15 G5, D38 and D18.
   The version stays 0.5.1 by a decision of the user, as an exception to the version rule: R36 changes meaning.

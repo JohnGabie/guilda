@@ -63,6 +63,8 @@ test('R31 has the level gate', () => {
 test('R31 gate applies only to a project with a block index', () => {
   const r31 = blocks(read('core/rules.md')).R31.text;
   assert.match(r31, /applies only to a project with a block index \(`\.guilda\/trace\/index\.json`\)/);
+  assert.match(r31, /file must exist and its `blocks` object must have at least one block/);
+  assert.match(r31, /With no file, or with an empty `blocks`, the Reviewer writes/);
   assert.match(r31, /R31: no block index, not applied/);
 });
 
