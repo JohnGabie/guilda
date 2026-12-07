@@ -13,6 +13,19 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - `slow_down` no longer sends a task with no tier to `apprentice`. Lab L7 gave NO-GO, and the tiers stay. A task
   with no tier keeps `tier: null` under every advice. `slow_down` still lowers the slots to 1.
 
+### Changed
+
+- The Executor never makes a local workaround of a foundation that another task owns. It stops and reports the
+  gap (#8).
+- The Reviewer rejects a missing or not-run join test that the brief names (#8). It also rejects a local workaround
+  of a foundation.
+- The Architect searches the code and the tests before each brief and puts their paths in `Context:` (#2, #5).
+- The Architect skill names who prepares a merge into main: the user decides, and `guilda:version-control` prepares
+  it on request (#2).
+- A spec lists each conflict case of two tasks with its outcome. The traceability table has the columns
+  `Decision or scenario | Owner task` (#5).
+- The project layer of this repository gets P3: plugin files stay agnostic (#5).
+
 ## [0.5.1] - 2026-12-07
 
 ### Added
