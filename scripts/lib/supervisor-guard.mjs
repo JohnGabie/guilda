@@ -225,6 +225,17 @@ export function startsSupervisor(command) {
 }
 
 /**
+ * The literal base name of a one-word value that has an open folder part (FM10): `$R/x/claudia-engine` gives
+ * `claudia-engine`. The program that runs is named by the end of the path, so a folder from a variable does not change
+ * what it is. Null when the value has a space, a quote, a substitution or an open end (fail closed).
+ */
+function literalBaseName(value) {
+  if (/[\s'"`()\\;&|<>]/.test(value) || !/\//.test(value)) return null;
+  const tail = value.slice(value.lastIndexOf('/') + 1);
+  return tail !== '' && !OPEN_CHARS.test(tail) ? tail : null;
+}
+
+/**
  * The variables that the text sets to one literal value (FM8): NAME=value words only (no other word in their simple
  * command), the same value each time, no $ ` or glob in the value, and the name in no other word (read, for, export,
  * an option). Each other variable stays open (fail closed).
@@ -237,7 +248,8 @@ function literalVariables(command) {
     for (const w of words) {
       const name = w.slice(0, w.indexOf('=')).replace(/\+$/, '');
       const value = w.slice(w.indexOf('=') + 1);
-      const ok = !w.slice(name.length).startsWith('+') && !OPEN_CHARS.test(value) && (!values.has(name) || values.get(name) === value);
+      const literalEnd = literalBaseName(value);
+      const ok = !w.slice(name.length).startsWith('+') && (!OPEN_CHARS.test(value) || literalEnd !== null) && (!values.has(name) || values.get(name) === value);
       values.set(name, ok ? value : null);
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
@@ -245,8 +257,9 @@ function literalVariables(command) {
   const out = new Map();
   for (const [name, value] of values) {
     if (value === null) continue;
-    const bare = command.match(new RegExp(`(?<![\\w\${])${name}(?![\\w}])`, 'g'))?.length ?? 0;
-    if (bare === counts.get(name)) out.set(name, value.split(/\s+/).filter(Boolean));
+    // A `%` before the name is a format mark (`date +%T`), not a use of the variable (FM10).
+    const bare = command.match(new RegExp(`(?<![\\w\${%])${name}(?![\\w}])`, 'g'))?.length ?? 0;
+    if (bare === counts.get(name)) out.set(name, OPEN_CHARS.test(value) ? [literalBaseName(value)] : value.split(/\s+/).filter(Boolean));
   }
   return out;
 }
@@ -335,6 +348,8 @@ export function launcherCall(command, cwd = null) {
   for (const words of simpleCommands(command)) {
     const rest = withLiteralProgram(words, literals);
     if (NAMING_ONLY.has(base(rest[0]))) continue;
+    // FM10: a lone `$` (the rest of `$((...))` after the split) is the character itself, not a program from a variable.
+    if (rest[0] === '$') continue;
     let at = rest.findIndex((w) => base(w) === LAUNCHER && !otherPluginLauncher(w, cwd));
     let open = false;
     if (at < 0) {

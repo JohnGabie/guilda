@@ -10,6 +10,7 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ### Fixed
 
+- R32, R36 (FM10): a variable is a program only in the command position or after a wrapper, a JSON argument is not an open script word, and `E=$DIR/name` is read by its literal base name. `$E --sv goal-list '{"session":"s"}'` of another project passes; the queue script, the queue files and the launcher stay refused.
 - R32, R38: the quoted text of an inert simple command is data (FM1 to FM4). An inert command has a first word that
   never runs or loads an argument (grep, echo, head, cat, ls, and find with no `-exec`), no substitution, no heredoc,
   no write to a file other than `/dev/null`, and no pipe into a program that can run its input. A grep pattern such

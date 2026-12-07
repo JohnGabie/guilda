@@ -394,7 +394,9 @@ export function queueFileWrites(command, cwd, projectDir) {
 /** True when the word can be a path whose base name is queue.mjs, tick.mjs or watch.mjs. A variable or a glob counts as any text. */
 function canBeQueueScript(word, { direct = false } = {}) {
   const w = word.replace(/\\/g, '/');
-  const parts = w.split(/\$\{[^}]*\}|\$\([^)]*\)|\$\w+|\$|`[^`]*`|`|[*?]|\[[^\]]*\]|\{[^}]*\}/);
+  // FM10: a brace group with a double quote is literal text, such as a JSON argument `{"session":"s"}` (the shell expands
+  // a brace list only when its quotes are gone); it is not an open part of a path.
+  const parts = w.split(/\$\{[^}]*\}|\$\([^)]*\)|\$\w+|\$|`[^`]*`|`|[*?]|\[[^\]]*\]|\{[^}"]*\}/);
   const last = parts[parts.length - 1];
   const tail = last === '' ? '' : path.posix.normalize(last).replace(/^\.\//, '');
   if (QUEUE_SCRIPTS.some((n) => tail === n || tail.endsWith(`/${n}`))) return true;
@@ -469,7 +471,10 @@ function callsIn(commands) {
       calls.push({ session: readSession(rest.slice(1)), claim: isClaimCommand(rest[0], rest.slice(1)), now: hasNow(rest.slice(1)) });
       continue;
     }
-    const nodeAt = rest.findIndex((w) => NODE_WORD.test(path.basename(w)) || isVariable(w));
+    // FM10: a variable word is a program only in the command position, or after a wrapper (env, sudo, xargs, ...). A
+    // variable that is an argument of another program (`[ $S -ge $E ]`, `ls $A $B`) is data, not a program.
+    const variableProgram = rest.length > 0 && (isVariable(rest[0]) || WRAPPER_WORDS.has(path.basename(rest[0])));
+    const nodeAt = rest.findIndex((w) => NODE_WORD.test(path.basename(w)) || (variableProgram && isVariable(w)));
     if (nodeAt < 0) continue;
     const at = NODE_WORD.test(path.basename(rest[nodeAt])) ? nodeScriptAt(rest, nodeAt) : -1;
     // F4 (lab HOOK-1): after a literal node and its known options, the first other word is the script word; a variable
