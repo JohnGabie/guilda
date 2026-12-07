@@ -10,8 +10,8 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ### Fixed
 
-- `slow_down` no longer sends a task with no tier to `apprentice`. Lab L7 gave NO-GO, and the tiers stay as they
-  are, so a task with no tier keeps `tier: null` under every advice. `slow_down` still lowers the slots to 1.
+- `slow_down` no longer sends a task with no tier to `apprentice`. Lab L7 gave NO-GO, and the tiers stay. A task
+  with no tier keeps `tier: null` under every advice. `slow_down` still lowers the slots to 1.
 
 ## [0.5.1] - 2026-12-07
 
