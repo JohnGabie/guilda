@@ -23,6 +23,7 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - R39: a glob of a command that only reads (cat, wc, grep, ls, git diff, ...) lists files to read; it is no longer
   taken as a run of the away script (FM5). A glob that a program can run (`ls scripts/* | xargs node`) stays refused.
 - ARC6: a brief with no field line at all is told the `Name: value` line form, not only the list of fields (FM6).
+- R34: the key folder check reads only the folder operands of find, rg, fd and grep -r, not the values of their options. A find on a parent folder that prints only names with no key name passes. The body of a quoted heredoc to cat or tee is data (FM10).
 
 - R38: a quoted Markdown link (`[Read docs](file.md)`) is data. In a quoted text, a `[` whose class closes only after a
   separator is a literal character, and a closed class is also read as one word (lab HOOK-1, F1).
