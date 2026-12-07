@@ -8,6 +8,8 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-07
+
 ### Fixed
 
 - `slow_down` no longer sends a task with no tier to `apprentice`. Lab L7 gave NO-GO, and the tiers stay. A task
@@ -268,7 +270,8 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - Core rules, roles, hooks, `guilda:architect`, `guilda:init` and `guilda:update`. New rule IDs: R1 to R25, and ARC1
   to ARC6 in `guilda:architect`. The brief check of the Executor dispatch cites ARC6, not R3.
 
-[unreleased]: https://github.com/JohnGabie/guilda/compare/guilda--v0.5.1...HEAD
+[unreleased]: https://github.com/JohnGabie/guilda/compare/guilda--v0.5.2...HEAD
+[0.5.2]: https://github.com/JohnGabie/guilda/compare/guilda--v0.5.1...guilda--v0.5.2
 [0.5.1]: https://github.com/JohnGabie/guilda/compare/guilda--v0.5.0...guilda--v0.5.1
 [0.5.0]: https://github.com/JohnGabie/guilda/compare/guilda--v0.4.1...guilda--v0.5.0
 [0.4.1]: https://github.com/JohnGabie/guilda/compare/guilda--v0.4.0...guilda--v0.4.1
