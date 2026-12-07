@@ -13,8 +13,13 @@ const INERT = new Set([
   'basename', 'dirname', 'realpath', 'readlink', 'stat', 'file', 'test', '[', 'true', 'false', 'pwd', 'date',
   'diff', 'cmp', 'jq', 'md5sum', 'sha256sum',
 ]);
-// The programs that can end a pipe of inert commands: they never run their input.
-const PIPE_ENDS = new Set([...INERT, 'tee']);
+// The programs that can end a pipe of inert commands: they never run their input. sort and awk count only in the
+// forms that PIPE_GUARDS allows (FM9): sort with no compress program, awk with a program that runs and writes nothing.
+const PIPE_ENDS = new Set([...INERT, 'tee', 'sort', 'awk']);
+const PIPE_GUARDS = {
+  sort: (text) => !/(?:^|\s)['"]?--comp/.test(text),
+  awk: (text) => !/(?:^|\s)['"]?(?:-f|--file|-E|--exec|-i|--include|-l|--load)\b/.test(text) && !/system|getline|ENVIRON|close|fflush|[|>]/.test(text),
+};
 // find runs a program only with these actions; -fprint and friends write a file.
 const FIND_UNSAFE = /^-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)$/;
 // A text that runs or reads a command: a command or process substitution, a heredoc or here-string, an ANSI-C quote.
@@ -100,7 +105,7 @@ function isInert(command, seg, { find = false } = {}, names = INERT) {
   const words = text.trim().split(/\s+/);
   const first = words[0] ?? '';
   if (!PLAIN_FIRST.test(first)) return false;
-  if (names.has(first)) return true;
+  if (names.has(first)) return !Object.hasOwn(PIPE_GUARDS, first) || PIPE_GUARDS[first](text.slice(first.length));
   return find && first === 'find' && !words.some((w) => FIND_UNSAFE.test(w.replace(/['"\\]/g, '')));
 }
 

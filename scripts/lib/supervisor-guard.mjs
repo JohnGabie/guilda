@@ -277,6 +277,52 @@ function otherPluginLauncher(word, cwd) {
   }
 }
 
+/** True when a path (glob-aware) names a directory on disk, or when it cannot be read (fail closed). */
+function mayBeDirectory(word, cwd) {
+  const expanded = word === '~' || word.startsWith('~/') ? path.join(os.homedir(), word.slice(1)) : word;
+  if (isVariable(expanded)) return true;
+  const abs = path.resolve(cwd ?? '/', expanded);
+  if (!GLOB_CHARS.test(abs)) {
+    try {
+      return fs.statSync(abs).isDirectory();
+    } catch {
+      return false;
+    }
+  }
+  if (typeof fs.globSync !== 'function') return true;
+  try {
+    return fs.globSync(abs).some((p) => fs.statSync(p).isDirectory());
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * True when a `for NAME in LIST` loop is the only source of NAME and no word of LIST can be the launcher (FM9): each
+ * word is a literal or a glob whose base name cannot match supervisor-launch.mjs, or the list is one `$(ls ...)`
+ * whose operands name no folder (ls then prints its operands) and cannot match the launcher. NAME must appear as a
+ * bare name only in the loop header (no assignment, read, export). Each other form stays open (fail closed).
+ */
+function forLoopVariableSafe(word, command, cwd) {
+  const m = /^\$(?:(\w+)|\{(\w+)\})$/.exec(word);
+  if (!m) return false;
+  const name = m[1] ?? m[2];
+  const bare = command.match(new RegExp(`(?<![\\w\${])${name}(?![\\w}])`, 'g'))?.length ?? 0;
+  const loops = [...command.matchAll(new RegExp(`(?:^|[;&|\\n(]|\\s)for\\s+${name}\\s+in\\s+(.*?)\\s*(?:;|\\n)\\s*do(?![\\w-])`, 'gs'))];
+  if (loops.length !== 1 || bare !== 1) return false;
+  const list = loops[0][1].trim();
+  const sub = /^"?\$\((.*)\)"?$/s.exec(list);
+  if (sub) {
+    const words = splitCommands(sub[1]);
+    if (words.length !== 1 || words[0][0] !== 'ls') return false;
+    const ops = words[0].slice(1).filter((w) => !w.startsWith('-'));
+    return ops.length > 0 && ops.every((w) => !canBe(w, LAUNCHER) && !mayBeDirectory(w, cwd));
+  }
+  if (/[$`()]/.test(list)) return false;
+  const words = splitCommands(list);
+  return words.length === 1 && words[0].every((w) => !canBe(w, LAUNCHER));
+}
+
 /**
  * The launcher calls of a shell command: one `{ sub }` for each simple command with a word that is or can expand to
  * `supervisor-launch.mjs` (a command that only names the file is not a call), and for each interpreter call whose
@@ -295,7 +341,7 @@ export function launcherCall(command, cwd = null) {
       // An open program word, or the open script word of an interpreter, can be the launcher. The base name decides:
       // `${ROOT}/scripts/tick.mjs` is not the launcher; `$S`, `$D/$S` and `scripts/supervisor-*` can be.
       const progs = programPositions(rest).filter((i) => rest[i] !== undefined);
-      const launcherWord = (w) => canBe(w, LAUNCHER) && !otherPluginLauncher(w, cwd);
+      const launcherWord = (w) => canBe(w, LAUNCHER) && !otherPluginLauncher(w, cwd) && !forLoopVariableSafe(w, command, cwd);
       const prog = progs.find((i) => launcherWord(rest[i]) || INTERPRETERS.test(base(rest[i])));
       if (prog === undefined) continue;
       if (launcherWord(rest[prog])) at = prog;

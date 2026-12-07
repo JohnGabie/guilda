@@ -491,3 +491,32 @@ test('FM5: a glob that can name the away script stays refused when a program can
     'cat $(ls scripts/*)',
   ]) assert.equal(awayGuard(dir, bash(dir, command, agent))?.refusal, NEUTRAL, command);
 });
+
+// FM9 (2026-12-07): from a parent folder of the state folder (the home folder in a real session), a pattern word or
+// an option value of a walker is no folder to walk; a start folder or a path glob that can reach the folder still is.
+test('FM9: walker patterns and option values from a parent of the state folder pass; folders and path globs do not', () => {
+  const state = stateHome();
+  const dir = project();
+  setAway(dir);
+  const top = path.dirname(state);
+  const base = path.basename(state);
+  for (const c of [`find ${dir} -name '*.mjs' -not -path '*/node_modules/*'`, `rg -n -g '*.mjs' foo ${dir}`, `rg -n 'a.*b' ${dir}`,
+    `fd -e mjs '.*' ${dir}`, `grep -rn x ${dir} --include=*.mjs`, `rg -n -t js -g '.*' foo ${dir}`, "grep -n 'a.*b' f", 'cat *.md', `ls ${base.slice(0, 5)}*`]) {
+    assert.equal(awayGuard(dir, bash(top, c, agent)), null, c);
+  }
+  for (const c of ['find .', `find ${base.slice(0, 5)}*`, `rg x ${base.slice(0, 5)}*`, `du -sh ${base.slice(0, 5)}*`, `grep -r x ${base.slice(0, 5)}*`,
+    `cat ${base.slice(0, 5)}*/guilda/s/*`, `cat */guilda/s/*`, `cat ${base}/g*/{s,x}/*`, `cat ${base}/**/x`]) {
+    assert.equal(awayGuard(dir, bash(top, c, agent))?.refusal, NEUTRAL, c);
+  }
+  // A state folder below a dot folder, as ~/.local/state: `*` and an option value `.*` name no part of it.
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'guilda-away-dot-')));
+  process.env.XDG_STATE_HOME = path.join(home, '.state');
+  const other = project();
+  setAway(other);
+  for (const c of [`rg -n -t js -g '.*' foo ${other}`, `grep -rn x ${other} --include=*`]) {
+    assert.equal(awayGuard(other, bash(home, c, agent)), null, c);
+  }
+  for (const c of ['grep -rn x .*', "rg -n -g x foo '.st'*", 'cat .*/guilda/s/*']) {
+    assert.equal(awayGuard(other, bash(home, c, agent))?.refusal, NEUTRAL, c);
+  }
+});

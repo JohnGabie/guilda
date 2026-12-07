@@ -2189,3 +2189,98 @@ test('FM8: a tmux call through a variable set in the same text passes R36 for an
   // An open script word of node is also an R32 queue call of an agent: the R32 text is given (as before FM8).
   assert.match(assertDeny(agentBash('L=supervisor-launch.mjs; node $L . start')), /^R32: /);
 });
+
+// FM9 (hook false matches, 2026-12-07): read-only commands of agents that the hook refused in real sessions. Each one
+// passes; the forms after them, that can read the away folder, run the away script, start the supervisor or run cswap,
+// stay refused. The state folder is a child of the cwd, as ~/.local/state is a child of the home folder.
+function fm9() {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fm9-home-')));
+  const xdg = path.join(top, '.local', 'state');
+  fs.mkdirSync(path.join(xdg, 'guilda', 's'), { recursive: true });
+  fs.writeFileSync(path.join(xdg, 'guilda', 's', '0123456789abcdef.json'), '{}\n');
+  const agent = (command, cwd = top) =>
+    runHook(SCRIPT, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd, agent_id: 'a-1', agent_type: 'general-purpose' }, dir, { XDG_STATE_HOME: xdg });
+  return { dir, top, xdg, agent };
+}
+
+test('FM9: R39 lets an agent read files by globs, patterns and loops from a parent of the state folder', () => {
+  const { dir, agent } = fm9();
+  for (const command of [
+    `grep -rn "This waits" ${dir}/scripts --include=*.mjs | head -5`,
+    // `*` matches no name that starts with a dot (.local), as in the shell.
+    `grep -rn x ${dir} --include=*`,
+    `echo "- [Read docs](x.md) note" >> ${dir}/NOTES.md`,
+    `cd ${dir} && wc -l scripts/hooks/pre-tool-use.mjs scripts/lib/away.mjs && grep -n "R36\\|This waits" scripts/hooks/pre-tool-use.mjs scripts/lib/*.mjs`,
+    `cd ${dir} && grep -n "export function x" -A40 scripts/lib/away.mjs | grep -n "env\\|\\*\\|cwd" | head -20`,
+    `cd ${dir} && grep -lE "mkdtemp|tmpdir" tests/*.mjs | while read f; do grep -q "helpers.mjs" $f && echo "OK $f" || echo "NOHELP $f"; done`,
+    `cd ${dir} && for f in $(cat list.txt); do if grep -q x $f; then :; else echo "NO $f"; fi; done; ls scripts/*.mjs | head -0`,
+    `cd ${dir} && R=$(cat root.txt); ls -la $R; ls -A $R/* | head`,
+    `cd ${dir} && sed -n 400,480p scripts/supervisor-run.mjs; grep -rn panel scripts/*.mjs 2>/dev/null | grep -v x`,
+    `cd ${dir} && sed -i 's/^5\\. Do step 1/5. Do steps 0 and 1/' skills/main/SKILL.md && grep -ln main tests/*.mjs tests/*/*.mjs`,
+    `cd ${dir} && git branch --show-current && wc -l tests/helpers/* 2>/dev/null`,
+    `cd ${dir} && find . -name plugin.json -path '*claude-plugin*' -not -path '*/node_modules/*' | xargs grep -n version`,
+    `cd ${dir} && grep -rn x $(find . -name plugin.md -not -path './node_modules/*' | head -1) | head`,
+    `cd ${dir} && for f in a.mjs b.mjs; do [ -e "$f" ] && echo "yes $f" || echo "NO $f"; done; grep -n x scripts/lib/*.mjs | head -3`,
+  ]) assertAllow(agent(command));
+});
+
+test('FM9: R39 still refuses each form that reads the away folder or can run the away script', () => {
+  const { dir, agent } = fm9();
+  for (const command of [
+    'cat .local/state/g*/s/*',
+    'cat .lo*/state/guilda/s/*.json',
+    'ls .local/state/g*/?',
+    'grep -r since .lo*',
+    'du -sh .l*',
+    'rg -n since .local/st*',
+    'rg since',
+    'cp -a .local/sta* /tmp/x',
+    `cd ${dir} && sed -i 's/a/b/e' f; cat scripts/*`,
+    `cd ${dir} && cat $(ls scripts/*)`,
+    `cd ${dir} && node -e 'import("./scripts/lib/away.mjs")'`,
+  ]) assert.equal(assertDeny(agent(command)), NEUTRAL_TEXT, command);
+  // An open script word of node is also an R32 queue call of an agent (FM8): refused by the first law that sees it.
+  for (const command of [`cd ${dir} && ls scripts/* | xargs -I{} node {}`, `cd ${dir} && for f in scripts/*; do node $f; done`]) {
+    assert.ok(assertDeny(agent(command)), command);
+  }
+});
+
+test('FM9: R40 lets an agent read the council and report scripts; their runs stay refused', () => {
+  const { dir, agent } = fm9();
+  for (const command of ['grep -n open scripts/council.mjs', 'cat scripts/report-send.mjs', 'grep -n "report-send.mjs" tests/*.mjs | head']) {
+    assertAllow(agent(command, dir));
+  }
+  for (const command of ['node scripts/report-send.mjs draft.json', 'cat scripts/report-send.mjs | sh', 'grep x f | xargs node scripts/council.mjs open', 'echo x; node scripts/council.mjs open']) {
+    assert.equal(assertDeny(agent(command, dir)), NEUTRAL_TEXT, command);
+  }
+});
+
+test('FM9: R36 lets an agent probe binaries from a for loop over a literal glob or ls; launcher forms stay refused', () => {
+  const { dir, top, agent } = fm9();
+  const bin = path.join(top, 'engine-target-a', 'release');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'engine'), '');
+  fs.mkdirSync(path.join(top, 'scripts'));
+  for (const command of [
+    `cd ${dir}; for E in $(ls -t ${top}/engine-target*/release/engine); do if "$E" --help 2>&1 | grep -q flag; then echo $E; break; fi; done`,
+    `for b in ${top}/engine-target*/release/engine; do "$b" --version; done`,
+  ]) assertAllow(agent(command));
+  for (const command of [
+    `for f in ${top}/scripts/*; do $f . start; done`,
+    `for f in $(ls ${top}/scripts); do $f . start; done`,
+    `for f in $(cat list); do $f . start; done`,
+    'for E in a; do $E . start; done; E=x',
+    `for E in $(ls ${top}/x/*launch*); do $E . start; done`,
+  ]) assert.equal(assertDeny(agent(command)), R36_REASON, command);
+});
+
+test('FM9: R38 lets a grep pattern pass through awk, sort and tr; an awk or sort that can run its input stays refused', () => {
+  const { dir, agent } = fm9();
+  assertAllow(agent(`cd ${dir} && D=types/index.d.ts; grep -n "^      '[a-z.]*'\\?: {" $D | awk -F"'" '{print $2}' | sort -u | tr '\\n' ' ' | head -c 4000`, dir));
+  for (const command of [
+    "grep -o 'c[s]wap' f | awk '{system($0)}'",
+    "grep -o 'c[s]wap' f | sort --compress-program=sh",
+    "grep -o 'c[s]wap' f | awk -f prog.awk",
+  ]) assert.equal(assertDeny(agent(command, dir)), R38_REASON, command);
+});

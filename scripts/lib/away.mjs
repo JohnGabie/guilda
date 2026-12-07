@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
 import { projectHash } from './project.mjs';
 import { liveClaim } from './queue-guard.mjs';
+import { blankInertCommands } from './inert.mjs';
 // A cycle with supervisor-guard.mjs (it uses needsUserAction): each side calls the other only at run time.
 import { supervisorRole, roleAction, roleReason } from './supervisor-guard.mjs';
 
@@ -37,7 +38,8 @@ const READERS = new Set(['cat', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'wc', 
   'md5sum', 'sha1sum', 'sha256sum', 'readlink', 'realpath', 'basename', 'dirname', 'echo', 'printf', 'cd', 'pwd', 'true', 'git']);
 // The git subcommands that read or stage a file, and the git options that run a program or change the config.
 const GIT_READERS = new Set(['add', 'diff', 'log', 'show', 'status', 'blame', 'grep', 'ls-files', 'ls-tree', 'cat-file', 'rm', 'mv',
-  'commit', 'restore', 'checkout', 'stage', 'shortlog']);
+  'commit', 'restore', 'checkout', 'stage', 'shortlog', 'branch', 'rev-parse', 'describe', 'reflog', 'show-ref', 'for-each-ref',
+  'merge-base', 'rev-list', 'name-rev']);
 const GIT_RUN = /^(?:-c|--config-env|--exec-path|-O|--open-files-in-pager|--ext-diff|--extcmd|-x|--exec|--upload-pack|--receive-pack)/;
 const RUN_WORD = /(?:^|[^A-Za-z0-9_.-])(?:(?:node|nodejs|bun|bunx|deno|tsx|ts-node|npx)[\d.-]*|sh|bash|zsh|dash|ksh)(?![A-Za-z0-9_.-])/;
 const MODULE_LOAD = /(?:^|[^A-Za-z0-9_])import(?![A-Za-z0-9_])|require\s*\(|--import|--require|--loader/;
@@ -221,10 +223,204 @@ function onlyReads(command) {
   }
 }
 
+/** True when one segment of a glob (no `/`) can match the name `seg`. A leading dot is matched only by a leading dot
+ * (the shell rule), unless the text turns on dotglob or GLOBIGNORE, or the segment starts with a brace. */
+function segmentMatches(part, seg, dotRule) {
+  if (part === seg) return true;
+  if (!GLOB_CHAR.test(part)) return false;
+  if (dotRule && seg.startsWith('.') && !part.startsWith('.') && !part.startsWith('{')) return false;
+  try {
+    return new RegExp(`^(?:${globRegex(part)})$`).test(seg);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * True when a glob word can name the away folder or a path inside it (FM9). The folder part before the first glob
+ * character is the base. The base inside the folder counts. When the folder is below the base, each glob segment
+ * after the base is compared with the path from the base to the folder: the glob names the folder or a path inside it
+ * only when it has at least as many segments and each one can match. With `walks` (a program that walks down a
+ * tree), a glob that names a parent of the folder counts too. A brace with a `/`, a `..` or a `**` segment fails
+ * closed to the base rule (any base that holds the folder counts).
+ */
+function globNamesAway(word, cwd, f, { walks, dotRule }) {
+  const gb = globBase(word);
+  if (gb === null || isVariable(gb)) return false;
+  const gabs = path.resolve(cwd, gb === '' ? '.' : gb);
+  if (inAway(gabs, f)) return true;
+  const rest = word.slice(gb.length);
+  const parts = rest.split('/').filter((p) => p !== '' && p !== '.');
+  const unsure = /\{[^}]*\//.test(rest) || parts.some((p) => p === '..' || p.includes('**'));
+  for (const a of formsOf(gabs)) {
+    for (const d of formsOf(f)) {
+      if (!inside(d, a) || a === d) continue;
+      if (unsure) return true;
+      const need = path.relative(a, d).split(path.sep);
+      const n = Math.min(parts.length, need.length);
+      if (parts.length < need.length && !walks) continue;
+      let match = true;
+      for (let i = 0; i < n && match; i += 1) match = segmentMatches(parts[i], need[i], dotRule);
+      if (match) return true;
+    }
+  }
+  return false;
+}
+
+// FM9: the simple commands whose glob words list files to read. A glob that can name the away script is a run form
+// only when some program of the text can run a file: these programs and shell words cannot.
+const LOOSE_READERS = new Set([...READERS, 'for', 'in', 'done', 'fi', 'esac', 'read', ':', 'test', '[', 'false', 'uniq', 'cut',
+  'tr', 'jq', 'tree', 'du', 'column', 'pushd', 'popd', 'less', 'more', 'bat', 'od', 'xxd', 'hexdump']);
+// The sed options that change no file or program, and the sed scripts that only print or substitute (no e, no w).
+const SED_FLAGS = /^(?:-[nErsuzi]+|--quiet|--silent|--in-place|--regexp-extended|--separate|--null-data|--debug|--posix)$/;
+const SED_PRINT = /^(?:\d+|\$)(?:,(?:\d+|\$))?p$/;
+
+/** True when a sed script is one print command (`N,Mp`) or one substitution `s/a/b/FLAGS` with no e or w flag. */
+function sedScriptSafe(script) {
+  const s = script.trim();
+  if (SED_PRINT.test(s)) return true;
+  if (s[0] !== 's' || s.length < 4) return false;
+  const delim = s[1];
+  if (/[\sA-Za-z0-9\\]/.test(delim)) return false;
+  let parts = 0;
+  let i = 2;
+  for (; i < s.length && parts < 2; i += 1) {
+    if (s[i] === '\\') i += 1;
+    else if (s[i] === delim) parts += 1;
+  }
+  return parts === 2 && /^[gpiIm0-9]*$/.test(s.slice(i));
+}
+
+/** True when a sed call only prints or substitutes in the files that it names. */
+function sedOnlyEdits(rest) {
+  const scripts = [];
+  for (let i = 1; i < rest.length; i += 1) {
+    const w = rest[i];
+    if (w === '-e' || w === '--expression') scripts.push(rest[(i += 1)] ?? '');
+    else if (w.startsWith('--expression=')) scripts.push(w.slice('--expression='.length));
+    else if (SED_FLAGS.test(w)) continue;
+    else if (w.startsWith('-')) return false;
+    else if (scripts.length === 0) scripts.push(w);
+  }
+  return scripts.length > 0 && scripts.every(sedScriptSafe);
+}
+
+/** The program of a simple command, after its keywords: true when it can run no file that a word names. */
+function looseReader(rest, depth = 0) {
+  if (rest.length === 0) return true;
+  const word = rest[0];
+  if (word !== '[' && word !== '[[' && /[$`*?[{]/.test(word)) return false;
+  const name = path.basename(word);
+  if (name === 'git') return gitOnlyReads(rest);
+  if (name === 'xargs' && depth === 0) {
+    // xargs runs the command after its options with input words as arguments; a replace option can make the input
+    // the command word, so it is no reader.
+    let i = 1;
+    while (i < rest.length && rest[i].startsWith('-')) {
+      if (/^(?:-[^-]*[IiJ]|--replace)/.test(rest[i])) return false;
+      i += /^-[nPLsEda]$/.test(rest[i]) ? 2 : 1;
+    }
+    return looseReader(rest.slice(i), depth + 1);
+  }
+  if (name === 'sed') return sedOnlyEdits(rest);
+  if (name === 'find') return !rest.some((w) => /^-(?:exec|execdir|ok|okdir)$/.test(w));
+  if (name === 'rg') return !rest.some((w) => /^--(?:pre|pre-glob|hostname-bin)(?:=|$)/.test(w));
+  if (name === 'sort') return !rest.some((w) => /^--comp/.test(w));
+  return LOOSE_READERS.has(name);
+}
+
+/** The texts of the substitutions of a command: $( ), <( ), >( ) and backticks, read by depth of parentheses. */
+function substitutions(command) {
+  const out = [];
+  for (let i = 0; i < command.length; i += 1) {
+    if (command[i] === '`') {
+      const end = command.indexOf('`', i + 1);
+      if (end < 0) return null;
+      out.push(command.slice(i + 1, end));
+      i = end;
+    } else if ('$<>'.includes(command[i]) && command[i + 1] === '(') {
+      let depth = 0;
+      let j = i + 1;
+      for (; j < command.length; j += 1) {
+        if (command[j] === '(') depth += 1;
+        else if (command[j] === ')' && (depth -= 1) === 0) break;
+      }
+      if (j >= command.length) return null;
+      out.push(command.slice(i + 2, j));
+    }
+  }
+  return out;
+}
+
+/**
+ * FM9: true when no program of the text can run a file that a glob names: each simple command (also inside a
+ * substitution) is an assignment only, or starts with a loose reader with no assignment before it, and no glob that
+ * can name the away script sits inside a substitution (its output then becomes words of the outer command).
+ * Fails closed: an error gives false.
+ */
+function looseOnlyReads(command) {
+  try {
+    const subs = substitutions(command);
+    if (subs === null) return false;
+    // A quoted glob in a substitution is a pattern of its program (find -path '*/x/*'), not a file list of the shell.
+    const unquotedText = (s) => s.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '_');
+    if (subs.some((s) => splitCommands(unquotedText(s)).some((words) => words.some((w) => globMayBeAwayScript(expand(w)))))) return false;
+    return splitCommands(command).every((words) => {
+      const { rest } = stripPrefix(words);
+      if (rest.length === 0) return true;
+      if (words.length !== rest.length && words.slice(0, words.length - rest.length).some((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))) return false;
+      return looseReader(rest);
+    });
+  } catch {
+    return false;
+  }
+}
+
+// The walker options that take a value: the value is no folder (rg -g GLOB, fd -e EXT).
+const WALKER_VALUES = {
+  rg: new Set(['-g', '--glob', '--iglob', '-t', '--type', '-T', '--type-not', '-e', '--regexp', '-f', '--file', '-A', '--after-context',
+    '-B', '--before-context', '-C', '--context', '-m', '--max-count', '-M', '--max-columns', '-d', '--max-depth', '-j', '--threads',
+    '-r', '--replace', '-E', '--encoding', '--type-add', '--sort', '--sortr', '--color', '--colors', '--context-separator',
+    '--path-separator', '--max-filesize', '--engine']),
+  fd: new Set(['-e', '--extension', '-t', '--type', '-E', '--exclude', '-d', '--max-depth', '--min-depth', '--exact-depth', '-S', '--size',
+    '--changed-within', '--changed-before', '-o', '--owner', '-j', '--threads', '--max-results', '-c', '--color', '--path-separator']),
+};
+
+/**
+ * The folder operands of a walker (FM9): for find, the start points before the first expression word; for rg and fd,
+ * the words after the pattern, with the values of their known options left out; else each word that is no option.
+ */
+function walkerOperands(name, args) {
+  if (name === 'find') {
+    let i = 0;
+    while (i < args.length && (/^-[HLP]$/.test(args[i]) || /^-O\d$/.test(args[i]))) i += 1;
+    if (args[i] === '-D') i += 2;
+    const out = [];
+    for (; i < args.length && !/^[-(!)]/.test(args[i]); i += 1) out.push(args[i]);
+    return out;
+  }
+  const values = WALKER_VALUES[name];
+  if (!values) return args.filter((a) => !a.startsWith('-'));
+  let pattern = !(name === 'rg' && args.some((a) => /^(?:-e|-f|--regexp|--file)(?:=|$)/.test(a) || /^-e./.test(a)));
+  const out = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a === '--') continue;
+    if (a.startsWith('-')) {
+      if (values.has(a)) i += 1;
+    } else if (pattern) pattern = false;
+    else out.push(a);
+  }
+  return out;
+}
+
+const RECURSIVE_FLAG = /^(?:-[A-Za-z]*[rR][A-Za-z]*|--recursive|--dereference-recursive)$/;
+
 function commandReachesAway(command, cwd0, f, depth = 0) {
   if (depth > MAX_DEPTH) return true;
   let cwd = cwd0;
-  const reads = onlyReads(command);
+  const reads = looseOnlyReads(command);
+  const dotRule = !/dotglob|GLOBIGNORE/.test(command);
   for (const words of splitCommands(command)) {
     const names = words.map((w) => path.basename(w));
     const sh = names.findIndex((n) => SHELLS.has(n));
@@ -233,16 +429,21 @@ function commandReachesAway(command, cwd0, f, depth = 0) {
       const c = words.findIndex((w, i) => i > sh && /^-[a-z]*c$/.test(w));
       if (c > 0 && words[c + 1] !== undefined && commandReachesAway(words[c + 1], cwd, f, depth + 1)) return true;
     }
+    // A program that walks down a tree: a walker, a recursive flag (grep -r, cp -R), or cp and rsync with -a.
+    // A walker walks only its folder operands (find start points, rg paths); its patterns and option values are no
+    // folders. A recursive flag walks each word.
+    const recursive = words.some((w) => RECURSIVE_FLAG.test(w))
+      || (names.some((n) => n === 'cp' || n === 'rsync') && words.some((w) => /^(?:-[A-Za-z]*a[A-Za-z]*|--archive)$/.test(w)));
+    const operands = new Set(names.flatMap((n, i) => (WALKERS.has(n) && n !== 'ls' ? walkerOperands(n, words.slice(i + 1)) : [])));
     for (const w of words) {
+      const walks = recursive || operands.has(w);
       for (const cand of [w, w.replace(/^[A-Za-z_][A-Za-z0-9_]*=/, ''), w.replace(/^-[^=]*=/, '')]) {
         const abs = resolveWord(cwd, cand);
         if (abs !== null && inAway(abs, f)) return true;
-        // a word with a glob: the folder before the first glob character, and the script name
+        // a word with a glob: a glob that can name the folder, and the script name
         const e = expand(cand);
-        const gb = globBase(e);
-        if (gb !== null) {
-          const gabs = path.resolve(cwd, gb === '' ? '.' : gb);
-          if (!isVariable(gb) && reachesAway(gabs, f)) return true;
+        if (globBase(e) !== null) {
+          if (globNamesAway(e, cwd, f, { walks, dotRule })) return true;
           if (!reads && globMayBeAwayScript(e)) return true;
         }
       }
@@ -251,9 +452,11 @@ function commandReachesAway(command, cwd0, f, depth = 0) {
       if (!WALKERS.has(names[i])) continue;
       // A plain ls reaches only the folder it names (the word checks above); only ls -R walks down.
       if (names[i] === 'ls' && !words.slice(i + 1).some((a) => /^--rec/.test(a) || /^-[^-]*R/.test(a))) continue;
-      const ops = words.slice(i + 1).filter((a) => !a.startsWith('-'));
+      const ops = walkerOperands(names[i], words.slice(i + 1));
       if ((ops.length ? ops : ['.']).some((a) => {
-        const abs = resolveWord(cwd, a.replace(GLOB_CHAR, '\u0000').split('\u0000')[0] || '.');
+        const e = expand(a);
+        if (globBase(e) !== null) return globNamesAway(e, cwd, f, { walks: true, dotRule });
+        const abs = resolveWord(cwd, a);
         return abs !== null && reachesAway(abs, f);
       })) return true;
     }
@@ -285,6 +488,9 @@ function gitOnlyReads(rest) {
 function runsAwayScript(command) {
   const t = command.replace(/['"\\]/g, '');
   if (!AWAY_SCRIPT.test(t)) return false;
+  // FM9: a text where each simple command only reads (no $, no backtick, no assignment, readers only) runs nothing:
+  // a glob or a word like `node` in it is a file list or a search pattern.
+  if (onlyReads(command)) return false;
   if (RUN_SIGN.test(command) || RUN_WORD.test(t) || MODULE_LOAD.test(t)) return true;
   try {
     return splitCommands(command).some((words) => {
@@ -349,6 +555,10 @@ function skipEnv(words) {
 export function needsUserAction(command, cwd0, depth = 0) {
   if (depth > MAX_DEPTH) return null;
   let cwd = cwd0;
+  // FM9: an inert simple command (cat, grep, ls, echo ... with no substitution, see inert.mjs) only names a script:
+  // `grep -n open scripts/council.mjs` is no council open. The text stays whole when a pipe feeds a program that can
+  // run its input.
+  command = blankInertCommands(command);
   for (const raw of splitCommands(command)) {
     const names = raw.map((w) => path.basename(w));
     if (names[0] === 'eval') {
