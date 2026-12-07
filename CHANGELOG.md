@@ -10,6 +10,8 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ### Fixed
 
+- R39 (FM10): a glob that ends with `/`, `node --check`, `sleep`, `date`, a plain `sed` print and a `python3 -` script
+  from a here-document no longer make a read-only text count as a run of the away script. Real away reads and runs stay refused.
 - R32, R38: the quoted text of an inert simple command is data (FM1 to FM4). An inert command has a first word that
   never runs or loads an argument (grep, echo, head, cat, ls, and find with no `-exec`), no substitution, no heredoc,
   no write to a file other than `/dev/null`, and no pipe into a program that can run its input. A grep pattern such

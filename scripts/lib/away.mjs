@@ -175,6 +175,8 @@ function globRegex(name) {
 
 /** True when a word with glob characters in its base name could match the away script (a .mjs path under scripts/). */
 function globMayBeAwayScript(word) {
+  // FM10: a word that ends with `/` names folders only; the away script is a file.
+  if (word.endsWith('/')) return false;
   const name = path.basename(word);
   if (!GLOB_CHAR.test(name)) return false;
   try {
@@ -216,6 +218,8 @@ function onlyReads(command) {
       if (words.length !== rest.length) return false;
       if (rest.length === 0) return true;
       const name = path.basename(rest[0]);
+      // FM10: a sed that only prints or substitutes runs no file.
+      if (name === 'sed') return sedOnlyEdits(rest);
       return READERS.has(name) && (name !== 'git' || gitOnlyReads(rest));
     });
   } catch {
@@ -270,7 +274,7 @@ function globNamesAway(word, cwd, f, { walks, dotRule }) {
 // FM9: the simple commands whose glob words list files to read. A glob that can name the away script is a run form
 // only when some program of the text can run a file: these programs and shell words cannot.
 const LOOSE_READERS = new Set([...READERS, 'for', 'in', 'done', 'fi', 'esac', 'read', ':', 'test', '[', 'false', 'uniq', 'cut',
-  'tr', 'jq', 'tree', 'du', 'column', 'pushd', 'popd', 'less', 'more', 'bat', 'od', 'xxd', 'hexdump']);
+  'tr', 'jq', 'date', 'sleep', 'tree', 'du', 'column', 'pushd', 'popd', 'less', 'more', 'bat', 'od', 'xxd', 'hexdump']);
 // The sed options that change no file or program, and the sed scripts that only print or substitute (no e, no w).
 const SED_FLAGS = /^(?:-[nErsuzi]+|--quiet|--silent|--in-place|--regexp-extended|--separate|--null-data|--debug|--posix)$/;
 const SED_PRINT = /^(?:\d+|\$)(?:,(?:\d+|\$))?p$/;
@@ -306,7 +310,7 @@ function sedOnlyEdits(rest) {
 }
 
 /** The program of a simple command, after its keywords: true when it can run no file that a word names. */
-function looseReader(rest, depth = 0) {
+function looseReader(rest, depth = 0, heredoc = false) {
   if (rest.length === 0) return true;
   const word = rest[0];
   if (word !== '[' && word !== '[[' && /[$`*?[{]/.test(word)) return false;
@@ -323,6 +327,10 @@ function looseReader(rest, depth = 0) {
     return looseReader(rest.slice(i), depth + 1);
   }
   if (name === 'sed') return sedOnlyEdits(rest);
+  // FM10: `node --check FILE` only parses. `python3 -` reads its script from a here-document (its own stdin) and
+  // names no file in its arguments, so no glob of the text can reach it.
+  if (/^(?:node|nodejs)[\d.-]*$/.test(name)) return /^(?:--check|-c)$/.test(rest[1] ?? '') && !rest.slice(2).some((w) => w.startsWith('-'));
+  if (/^python[\d.]*$/.test(name)) return depth === 0 && heredoc && rest.length === 2 && rest[1] === '-';
   if (name === 'find') return !rest.some((w) => /^-(?:exec|execdir|ok|okdir)$/.test(w));
   if (name === 'rg') return !rest.some((w) => /^--(?:pre|pre-glob|hostname-bin)(?:=|$)/.test(w));
   if (name === 'sort') return !rest.some((w) => /^--comp/.test(w));
@@ -362,6 +370,7 @@ function looseOnlyReads(command) {
   try {
     const subs = substitutions(command);
     if (subs === null) return false;
+    const heredoc = /<<-?\s*['"\\]?\w|<<<\s*\S/.test(command);
     // A quoted glob in a substitution is a pattern of its program (find -path '*/x/*'), not a file list of the shell.
     const unquotedText = (s) => s.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '_');
     if (subs.some((s) => splitCommands(unquotedText(s)).some((words) => words.some((w) => globMayBeAwayScript(expand(w)))))) return false;
@@ -369,7 +378,7 @@ function looseOnlyReads(command) {
       const { rest } = stripPrefix(words);
       if (rest.length === 0) return true;
       if (words.length !== rest.length && words.slice(0, words.length - rest.length).some((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))) return false;
-      return looseReader(rest);
+      return looseReader(rest, 0, heredoc);
     });
   } catch {
     return false;
