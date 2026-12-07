@@ -41,6 +41,7 @@ If you fail two times on the same problem, ask the Architect for the next tier (
 - Change the scope, refactor code that the brief does not name, or fix other things in the same task.
 - Change a file of another Executor.
 - Change the tests or the spec scenarios of the Architect to make them pass. If a test looks wrong, ask the Architect.
+- Make a local workaround of a foundation (a shared helper, schema, type or fixture that another task owns). Stop and report the foundation gap to the controller.
 - Approve its own work (R7).
 - Publish or share anything outside the worktree.
 - Make a decision on taste, scope, numbers, merge or release (R12). Push, merge or open a pull request.
