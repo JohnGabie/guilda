@@ -423,7 +423,155 @@ export function walkerOperands(name, args) {
   return out;
 }
 
-const RECURSIVE_FLAG = /^(?:-[A-Za-z]*[rR][A-Za-z]*|--recursive|--dereference-recursive)$/;
+// R39 (find walk): a find that only lists names that no file or folder of the away state can have.
+const NAME_HEX = '0123456789abcdef';
+const NAME_DIGITS = '0123456789';
+const MAX_PID_DIGITS = 10;
+const MAX_BRACE_FORMS = 64;
+// Each name of the away state, one string of allowed characters for each position.
+const AWAY_NAME_TEMPLATES = (() => {
+  const lit = (t) => [...t];
+  const hash = Array.from({ length: 16 }, () => NAME_HEX);
+  const out = [lit(FOLDER_PARTS[0]), lit(FOLDER_PARTS[1]), [...hash, ...lit('.json')]];
+  for (let n = 1; n <= MAX_PID_DIGITS; n += 1) out.push([...hash, ...lit('.json.'), ...Array.from({ length: n }, () => NAME_DIGITS), ...lit('.tmp')]);
+  return out;
+})();
+
+/** The tokens of a find name pattern, or null when a token cannot be read (the caller fails closed). */
+function nameTokens(p) {
+  const out = [];
+  for (let i = 0; i < p.length; i += 1) {
+    const ch = p[i];
+    if (ch === '*') out.push({ star: true });
+    else if (ch === '?') out.push({ test: () => true });
+    else if (ch === '[') {
+      let j = i + 1;
+      const neg = p[j] === '!' || p[j] === '^';
+      if (neg) j += 1;
+      const from = j;
+      if (p[j] === ']') j += 1;
+      while (j < p.length && p[j] !== ']') j += 1;
+      if (j >= p.length) out.push({ test: (c) => c === '[' });
+      else {
+        const body = p.slice(from, j);
+        if (body.includes('[')) return null;
+        const inSet = (c) => {
+          for (let k = 0; k < body.length; k += 1) {
+            if (body[k + 1] === '-' && k + 2 < body.length) {
+              if (c >= body[k] && c <= body[k + 2]) return true;
+              k += 2;
+            } else if (body[k] === c) return true;
+          }
+          return false;
+        };
+        out.push({ test: neg ? (c) => !inSet(c) : inSet });
+        i = j;
+      }
+    } else out.push({ test: (c) => c === ch });
+  }
+  return out;
+}
+
+/** The brace forms of a pattern (the shell may expand them before find runs); null when there are too many. */
+function braceForms(p, budget = { n: MAX_BRACE_FORMS }) {
+  const open = p.indexOf('{');
+  if (open < 0) return [p];
+  let depth = 0;
+  let close = -1;
+  const commas = [];
+  for (let i = open; i < p.length; i += 1) {
+    if (p[i] === '{') depth += 1;
+    else if (p[i] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        close = i;
+        break;
+      }
+    } else if (p[i] === ',' && depth === 1) commas.push(i);
+  }
+  if (close < 0 || commas.length === 0) return [p];
+  const cuts = [open, ...commas, close];
+  const out = [];
+  const rests = braceForms(p.slice(close + 1), budget);
+  if (rests === null) return null;
+  for (let k = 0; k + 1 < cuts.length; k += 1) {
+    const mids = braceForms(p.slice(cuts[k] + 1, cuts[k + 1]), budget);
+    if (mids === null) return null;
+    for (const mid of mids) {
+      for (const rest of rests) {
+        budget.n -= 1;
+        if (budget.n < 0) return null;
+        out.push(p.slice(0, open) + mid + rest);
+      }
+    }
+  }
+  return out;
+}
+
+/** True when a find name pattern (case folded) can match the name of a file or folder of the away state. Fails closed. */
+function patternMayNameAway(pattern) {
+  if (/[\\$`]/.test(pattern)) return true;
+  const low = pattern.toLowerCase();
+  const forms = braceForms(low);
+  if (forms === null) return true;
+  return [low, ...forms].some((p) => {
+    const toks = nameTokens(p);
+    if (toks === null) return true;
+    return AWAY_NAME_TEMPLATES.some((tpl) => {
+      // row[j]: the tokens so far can match the first j positions of the name
+      let row = new Array(tpl.length + 1).fill(false);
+      row[0] = true;
+      for (const t of toks) {
+        const next = new Array(tpl.length + 1).fill(false);
+        if (t.star) {
+          let seen = false;
+          for (let j = 0; j <= tpl.length; j += 1) {
+            seen = seen || row[j];
+            next[j] = seen;
+          }
+        } else {
+          for (let j = 1; j <= tpl.length; j += 1) next[j] = row[j - 1] && [...tpl[j - 1]].some(t.test);
+        }
+        row = next;
+      }
+      return row[tpl.length];
+    });
+  });
+}
+
+const FIND_RUNS_OR_WRITES = /^-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls|files0-from)$/;
+const FIND_HARD_WORDS = /^(?:!|-not|,|\(|\)|\\\(|\\\))$/;
+
+/** The expression of a find call: the words after its options and its start points. */
+function findExpression(args) {
+  let i = 0;
+  while (i < args.length && (/^-[HLP]$/.test(args[i]) || /^-O\d$/.test(args[i]))) i += 1;
+  if (args[i] === '-D') i += 2;
+  while (i < args.length && !/^[-(!)]/.test(args[i])) i += 1;
+  return args.slice(i);
+}
+
+/**
+ * True when a find call can print only names that are no name of the away state, and runs and writes nothing: no run or
+ * write action, no `!`, `-not`, `(` or `,`, and one `-name` or `-iname` that cannot match such a name. One `-o` is read
+ * only in the form `TESTS -prune -o TESTS -print`, where the left side prints nothing. Fails closed.
+ */
+function findNamesOnly(args) {
+  const expr = findExpression(args);
+  if (expr.some((w) => FIND_RUNS_OR_WRITES.test(w) || FIND_HARD_WORDS.test(w))) return false;
+  const ors = expr.map((w, i) => (w === '-o' || w === '-or' ? i : -1)).filter((i) => i >= 0);
+  if (ors.length > 1) return false;
+  let tail = expr;
+  if (ors.length === 1) {
+    const left = expr.slice(0, ors[0]);
+    tail = expr.slice(ors[0] + 1);
+    if (left[left.length - 1] !== '-prune' || left.some((w) => /^-(?:print0?|ls|printf)$/.test(w))) return false;
+    if (!tail.some((w) => w === '-print' || w === '-print0')) return false;
+  }
+  return tail.some((w, i) => (w === '-name' || w === '-iname') && typeof tail[i + 1] === 'string' && !patternMayNameAway(tail[i + 1]));
+}
+
+const RECURSIVE_FLAG =/^(?:-[A-Za-z]*[rR][A-Za-z]*|--recursive|--dereference-recursive)$/;
 
 function commandReachesAway(command, cwd0, f, depth = 0) {
   if (depth > MAX_DEPTH) return true;
@@ -462,11 +610,13 @@ function commandReachesAway(command, cwd0, f, depth = 0) {
       // A plain ls reaches only the folder it names (the word checks above); only ls -R walks down.
       if (names[i] === 'ls' && !words.slice(i + 1).some((a) => /^--rec/.test(a) || /^-[^-]*R/.test(a))) continue;
       const ops = walkerOperands(names[i], words.slice(i + 1));
+      // A find that lists only names that the away state cannot have reaches it only by a start point inside it.
+      const listsNames = names[i] === 'find' && findNamesOnly(words.slice(i + 1));
       if ((ops.length ? ops : ['.']).some((a) => {
         const e = expand(a);
         if (globBase(e) !== null) return globNamesAway(e, cwd, f, { walks: true, dotRule });
         const abs = resolveWord(cwd, a);
-        return abs !== null && reachesAway(abs, f);
+        return abs !== null && (listsNames ? inAway(abs, f) : reachesAway(abs, f));
       })) return true;
     }
     if ((names[0] === 'cd' || names[0] === 'pushd') && words.length > 1) {
