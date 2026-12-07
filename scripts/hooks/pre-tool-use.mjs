@@ -9,6 +9,7 @@ import { findGitCommits, parseAddedLines, resolveDir, splitCommands, stripPrefix
 import { findCreatedFiles } from '../lib/shell-writes.mjs';
 import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, liveClaim, isQueueFile, dropCopiedBodies } from '../lib/queue-guard.mjs';
 import { blankInertQuotes } from '../lib/inert.mjs';
+import { neutralizeToolWord } from '../lib/r38-data.mjs';
 import { busPaths, MAIN, COUNCIL_NAME, readLines, readMailbox, appendMessage } from '../lib/bus.mjs';
 import { redteamGuard } from '../lib/redteam-guard.mjs';
 import { awayGuard, architectSide } from '../lib/away.mjs';
@@ -374,6 +375,10 @@ function innerText(rest) {
 // python3 -c, a script file made with Write or with a quoted heredoc to cat or tee), are not seen. Also not seen: an
 // option of a listed command that runs a program (tar --checkpoint-action, git -c core.pager, zip -TT, sort
 // --compress-program).
+// FM10: before these rules run, lib/r38-data.mjs makes the tool word neutral in each place that only holds it as data (a
+// grep, rg, find, ls, which or read-only git command, an echo or printf text, the body of a quoted heredoc to cat, tee or
+// git commit, a python, node, perl or ruby body or -c/-e text with no account command). A text with the shape of an
+// account command (the tool, then switch, list, login, logout, add, remove, use or run) keeps the word.
 const BUDGET_COMMAND = /^(?:[A-Za-z0-9_.~+\/-]*\/)?cswap[ \t]+budget(?:[ \t]+--json)?$/;
 const WORD_SPLIT = /[\s;&|()<>=:,`$]+/;
 // The same split that keeps a comma and parentheses, so {cswap,x} and @(c)swap stay one glob word.
@@ -649,15 +654,18 @@ function classTokens(text) {
 
 function mentionsCswap(full) {
   // Rule 1 reads the full text, also each heredoc body.
-  if (textTokens(full).some((w) => w === 'cswap' || w.endsWith('/cswap'))) return true;
+  // A leading ! is the shell alias form of git (`git -c alias.x=!cswap list`).
+  if (textTokens(full).some((w) => w.replace(/^!+/, '') === 'cswap' || w.endsWith('/cswap'))) return true;
   // Rules 2 and 3 read the text with the bodies of its quoted heredocs to cat or tee taken out (F2, lab HOOK-1): cat
   // and tee copy such a body as text. dropCopiedBodies keeps every body when any other form is in the text.
   const text = dropCopiedBodies(full);
   const tokens = textTokens(text);
-  if (tokens.some((w) => EXTGLOB.test(w) && globMatchesCswap(w))) return true;
+  // An extglob form in the quoted text of an inert command (a jq filter, a sed script) is matched, never run (FM10).
+  const bareTokens = textTokens(blankInertQuotes(text, { find: true, sed: true }));
+  if (bareTokens.some((w) => EXTGLOB.test(w) && globMatchesCswap(w))) return true;
   // A quoted pattern of an inert command (find with no -exec, grep, ls, ...) is matched, never run (FM3). A quoted
   // catch-all pattern ('tests/*') names no program (FM7).
-  if (quotedWords(blankInertQuotes(text, { find: true })).some((w) => specificGlob(w))) return true;
+  if (quotedWords(blankInertQuotes(text, { find: true, sed: true })).some((w) => specificGlob(w))) return true;
   const commands = simpleCommands(text)
     .map((rest) => ({ rest, ...commandPosition(rest) }))
     .filter((c) => c.at < c.rest.length || c.uncertain || c.replace);
@@ -759,10 +767,18 @@ function ansiCEscape(text) {
   return false;
 }
 
+/** True when a text has a word that can match the tool as a glob and is not a catch-all (a body that stays read, FM10). */
+function hasToolGlob(text) {
+  return classTokens(text).some((w) => specificGlob(w)) || textTokens(text).some((w) => EXTGLOB.test(w) && globMatchesCswap(w));
+}
+
 /** True when a shell command must be refused by R38. */
 function runsCswapAccountCommand(raw) {
   // A backslash-newline pair joins two lines, so `cs\<newline>wap` is the word cswap.
-  const command = raw.replace(/\\\r?\n/g, '');
+  const joined = raw.replace(/\\\r?\n/g, '');
+  // The tool word in a place that only holds it as data (a grep pattern, a commit text, a heredoc body that cat copies,
+  // a string in a script) is made neutral first (FM10). Each place that can run it keeps the word.
+  const command = neutralizeToolWord(joined, hasToolGlob);
   // A $'...' word with a backslash escape can spell any name (`$'\x63swap'`): refused at any position.
   if (ansiCEscape(command)) return true;
   if (!mentionsCswap(command)) return false;

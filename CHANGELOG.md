@@ -10,6 +10,7 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ### Fixed
 
+- R38 (FM10): the usage tool word is refused as a command, not as a word. A grep, rg, find, ls, which or read-only git text, an echo or printf text, a quoted heredoc body that cat or git copies, a sed that only prints, a `$'...'` word of such a command, and a python, node, perl or ruby body that names no account command now pass. A call shape (the tool, then switch, list, login, logout, add, remove, use or run) stays refused in each of them, as does each command word, wrapper, variable and run-text form. `git -c alias.x='!...'` is refused.
 - R32, R38: the quoted text of an inert simple command is data (FM1 to FM4). An inert command has a first word that
   never runs or loads an argument (grep, echo, head, cat, ls, and find with no `-exec`), no substitution, no heredoc,
   no write to a file other than `/dev/null`, and no pipe into a program that can run its input. A grep pattern such
