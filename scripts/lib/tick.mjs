@@ -286,7 +286,7 @@ export function nextStep(facts) {
         task: id,
         role: 'exe',
         tool: 'claude',
-        tier: t.tier ?? planTiers[id] ?? (pace.lowTier === true ? 'apprentice' : null),
+        tier: t.tier ?? planTiers[id] ?? null,
         lowTier: pace.lowTier === true,
         ...planTaskOf(t, state.works),
         worktree: `${WORKTREE_ROOT}/${id}-${t.attempt}`,

@@ -42,6 +42,31 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - R39: a Bash read of the away script source (cat, grep, git diff) passes for an agent. A run form still refuses it:
   an interpreter, a module load, a wrapper, a substitution, a variable or a glob (F5).
 
+## [0.5.2] - 2026-12-07
+
+### Fixed
+
+- `slow_down` no longer sends a task with no tier to `apprentice`. Lab L7 gave NO-GO, and the tiers stay. A task
+  with no tier keeps `tier: null` under every advice. `slow_down` still lowers the slots to 1.
+
+### Changed
+
+- The Executor never makes a local workaround of a foundation that another task owns. It stops and reports the
+  gap (#8).
+- The Reviewer rejects a missing or not-run join test that the brief names (#8). It also rejects a local workaround
+  of a foundation.
+- The Architect searches the code and the tests before each brief and puts their paths in `Context:` (#2, #5).
+- The Architect skill names who prepares a merge into main: the user decides, and `guilda:version-control` prepares
+  it on request (#2).
+- A spec lists each conflict case of two tasks with its outcome. The traceability table has the columns
+  `Decision or scenario | Owner task` (#5).
+- The project layer of this repository gets P3: plugin files stay agnostic (#5).
+- `npm test` removes its parent temp folder `guilda-test-run-*` at the end of the run. A direct `node --test` run gets
+  its own parent through `tests/helpers.mjs` and removes it at exit. The removal runs only when each
+  check of `checkRemovable` passes. It checks the path, the place in the OS temp folder, the prefix, the folder
+  type and the marker token. `--keep` or `GUILDA_TEST_KEEP=1` keeps the parent. P2 names this
+  exception. It is the user's decision of 2026-12-07.
+
 ## [0.5.1] - 2026-12-07
 
 ### Added
@@ -279,7 +304,8 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - Core rules, roles, hooks, `guilda:architect`, `guilda:init` and `guilda:update`. New rule IDs: R1 to R25, and ARC1
   to ARC6 in `guilda:architect`. The brief check of the Executor dispatch cites ARC6, not R3.
 
-[unreleased]: https://github.com/JohnGabie/guilda/compare/guilda--v0.5.1...HEAD
+[unreleased]: https://github.com/JohnGabie/guilda/compare/guilda--v0.5.2...HEAD
+[0.5.2]: https://github.com/JohnGabie/guilda/compare/guilda--v0.5.1...guilda--v0.5.2
 [0.5.1]: https://github.com/JohnGabie/guilda/compare/guilda--v0.5.0...guilda--v0.5.1
 [0.5.0]: https://github.com/JohnGabie/guilda/compare/guilda--v0.4.1...guilda--v0.5.0
 [0.4.1]: https://github.com/JohnGabie/guilda/compare/guilda--v0.4.0...guilda--v0.4.1

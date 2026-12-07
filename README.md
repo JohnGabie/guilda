@@ -81,7 +81,7 @@ The automatic start does not switch your checkout. The supervisor works in its o
 The `.guilda/` state stays in the project folder.
 
 The supervisor reads the `cswap` budget by itself when `cswap` is installed, and sets the number of agents at the
-same time. You do no step for it. `can_speed_up` gives 3 agents, `ok` 2, and `slow_down` 1 with the cheaper tier.
+same time. You do no step for it. `can_speed_up` gives 3 agents, `ok` 2, and `slow_down` 1. No advice changes the tier of a task.
 At `blocked` or the 5% floor, the supervisor pauses until a reset. With no `cswap`, the budget control is off and the
 plan pace applies. To turn it off, set `"usage": { "source": "off" }` in `.guilda/config.json`.
 

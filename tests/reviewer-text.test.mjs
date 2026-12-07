@@ -131,6 +131,11 @@ test('a suspect link is read, and only a mismatch is rejected', () => {
   assert.doesNotMatch(text, /reject each suspect/i);
 });
 
+test('the Reviewer checks the join test and the local workaround of a foundation', () => {
+  const text = read(AGENT);
+  assert.ok(text.includes('- The brief can name a join test (the owner row of the producer/consumer table). Reject the task if that test is missing or does not run. Reject a local workaround of a foundation that another task owns.'));
+});
+
 test('the output format has the optional Questions section', () => {
   const format = section(body(), 'Output format');
   const lines = format.split('\n');

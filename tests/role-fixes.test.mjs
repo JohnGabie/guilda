@@ -34,6 +34,11 @@ test('the Executor names the Skills field', () => {
   assert.match(t, /Commit each green item/);
 });
 
+test('the Executor makes no local workaround of a foundation', () => {
+  const t = flat(read('agents/executor.md'));
+  assert.ok(t.includes('- Make a local workaround of a foundation (a shared helper, schema, type or fixture that another task owns). Stop and report the foundation gap to the controller.'));
+});
+
 test('the Executor, QA and the Reviewer text say outside the worktree', () => {
   for (const rel of ['agents/executor.md', 'agents/qa.md']) {
     const t = flat(read(rel));
