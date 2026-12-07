@@ -227,12 +227,16 @@ export function startsSupervisor(command) {
 /**
  * The literal base name of a one-word value that has an open folder part (FM10): `$R/x/claudia-engine` gives
  * `claudia-engine`. The program that runs is named by the end of the path, so a folder from a variable does not change
- * what it is. Null when the value has a space, a quote, a substitution or an open end (fail closed).
+ * what it is. The folder part must be fully literal: text with no expansion, or a reference to a literal variable
+ * (`closed`). A folder from a substitution or a read can split into words (R36). Null when the value has a space, a
+ * quote, a substitution or an open end (fail closed).
  */
-function literalBaseName(value) {
+function literalBaseName(value, closed = new Set()) {
   if (/[\s'"`()\\;&|<>]/.test(value) || !/\//.test(value)) return null;
-  const tail = value.slice(value.lastIndexOf('/') + 1);
-  return tail !== '' && !OPEN_CHARS.test(tail) ? tail : null;
+  const cut = value.lastIndexOf('/');
+  const tail = value.slice(cut + 1);
+  const prefix = value.slice(0, cut).replace(/\$(?:(\w+)|\{(\w+)\})/g, (m, a, b) => (closed.has(a ?? b) ? '_' : m));
+  return tail !== '' && !OPEN_CHARS.test(tail) && !OPEN_CHARS.test(prefix) ? tail : null;
 }
 
 /**
@@ -240,7 +244,9 @@ function literalBaseName(value) {
  * command), the same value each time, no $ ` or glob in the value, and the name in no other word (read, for, export,
  * an option). Each other variable stays open (fail closed).
  */
-function literalVariables(command) {
+function literalVariables(command, closed = null) {
+  // First pass: the variables with a fully literal value. Second pass: a folder part may name only those (R36).
+  if (closed === null) closed = new Set(literalVariables(command, new Set()).keys());
   const values = new Map();
   const counts = new Map();
   for (const words of splitCommands(command)) {
@@ -248,7 +254,7 @@ function literalVariables(command) {
     for (const w of words) {
       const name = w.slice(0, w.indexOf('=')).replace(/\+$/, '');
       const value = w.slice(w.indexOf('=') + 1);
-      const literalEnd = literalBaseName(value);
+      const literalEnd = literalBaseName(value, closed);
       const ok = !w.slice(name.length).startsWith('+') && (!OPEN_CHARS.test(value) || literalEnd !== null) && (!values.has(name) || values.get(name) === value);
       values.set(name, ok ? value : null);
       counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -259,7 +265,7 @@ function literalVariables(command) {
     if (value === null) continue;
     // A `%` before the name is a format mark (`date +%T`), not a use of the variable (FM10).
     const bare = command.match(new RegExp(`(?<![\\w\${%])${name}(?![\\w}])`, 'g'))?.length ?? 0;
-    if (bare === counts.get(name)) out.set(name, OPEN_CHARS.test(value) ? [literalBaseName(value)] : value.split(/\s+/).filter(Boolean));
+    if (bare === counts.get(name)) out.set(name, OPEN_CHARS.test(value) ? [literalBaseName(value, closed)] : value.split(/\s+/).filter(Boolean));
   }
   return out;
 }

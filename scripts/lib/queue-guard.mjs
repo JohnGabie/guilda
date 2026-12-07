@@ -304,6 +304,33 @@ function globToRegex(word) {
   return re;
 }
 
+/**
+ * The text with each lone `{` word taken out of the body lines of a quoted heredoc (FM10). The body is text for the
+ * shell, and a `{` with no `}` in a word, as in `(d) => { go(d); }`, names no file. The words of the body stay, so
+ * each write form in it is still read. An unquoted heredoc and any line that this reader does not follow stay whole.
+ */
+function blankBodyBraces(command) {
+  const lines = command.split('\n');
+  let i = 0;
+  while (i < lines.length) {
+    const scan = scanHeredocLine(lines[i]);
+    i += 1;
+    if (!scan.clean || !scan.marks.every((m) => m.quoted)) continue;
+    for (const mark of scan.marks) {
+      while (i < lines.length) {
+        const body = lines[i];
+        if ((mark.strip ? body.replace(/^\t+/, '') : body) === mark.delimiter) {
+          i += 1;
+          break;
+        }
+        lines[i] = body.replace(/(^|\s)\{(?=\s|$)/g, '$1_');
+        i += 1;
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
 /** Each queue file, and each folder that holds one, in both the literal and the real form. */
 function queueTargets(projectDir) {
   const dir = path.resolve(projectDir, ...QUEUE_DIR);
@@ -381,7 +408,7 @@ export function queueFileWrites(command, cwd, projectDir) {
     if (typeof command !== 'string' || command === '') return [];
     const targets = queueTargets(projectDir);
     // The quoted words of an inert command (grep, echo, ...) are data, not write forms (FM2).
-    command = blankInertQuotes(dropQuotedBodies(command));
+    command = blankInertQuotes(blankBodyBraces(dropQuotedBodies(command)));
     const entries = [
       ...findCreatedFiles(command, cwd),
       ...findCreatedFiles(flatten(command), cwd),
@@ -471,6 +498,37 @@ function nodeScriptAt(rest, nodeAt) {
   return -1;
 }
 
+/**
+ * The text with the pattern list of each `case` clause blanked (FM10): `case $a in "$r"|"$r"/*) ...` names words to
+ * match, and runs none of them. A pattern with a substitution or a backtick runs, so it stays. An unclosed clause stays.
+ */
+function blankCasePatterns(command) {
+  const head = /\bcase\s+(?:"[^"]*"|'[^']*'|[^\s;|&]+)\s+in\b/g;
+  let out = '';
+  let at = 0;
+  for (let m = head.exec(command); m !== null; m = head.exec(command)) {
+    if (m.index < at) continue;
+    out += command.slice(at, m.index + m[0].length);
+    at = m.index + m[0].length;
+    for (;;) {
+      const open = /^\s*/.exec(command.slice(at))[0].length;
+      const rest = command.slice(at + open);
+      if (/^esac\b/.test(rest)) break;
+      const close = rest.indexOf(')');
+      const pattern = close < 0 ? null : rest.slice(0, close);
+      if (pattern === null || /[`;\n]|\$\(|<\(/.test(pattern)) break;
+      const end = rest.indexOf(';;');
+      out += command.slice(at, at + open) + '_)';
+      at += open + close + 1;
+      if (end < 0) break;
+      out += command.slice(at, at + (end - close - 1)) + ';;';
+      at += end - close - 1 + 2;
+    }
+    head.lastIndex = at;
+  }
+  return out + command.slice(at);
+}
+
 /** One { session, claim, now } for each queue script call in the simple commands. */
 function callsIn(commands) {
   const calls = [];
@@ -557,7 +615,7 @@ export function queueCallHasNow(command) {
 export function queueScriptCall(command) {
   if (typeof command !== 'string' || command === '') return null;
   // An inert command (grep, echo, find with no -exec, ...) calls no script, whatever its quoted text names (FM1).
-  command = blankInertCommands(command, { find: true });
+  command = blankCasePatterns(blankInertCommands(command, { find: true }));
   const quoted = callsIn(quotedCommands(command)).map((c) => c.session);
   const flat = callsIn(splitCommands(flatten(command)));
   const sessions = [...quoted];
