@@ -74,7 +74,7 @@ test('README: the usage source default is auto, by a decision of the user, with 
 
 test('CHANGELOG: the auto usage source and the U5-1 change', () => {
   const text = read('CHANGELOG.md');
-  const start = text.indexOf('## [Unreleased]');
+  const start = text.indexOf('## [0.5.1]');
   const next = text.indexOf('\n## [', start + 5);
   const u = text.slice(start, next === -1 ? undefined : next);
   assert.match(u, /`usage\.source` `auto`/);
@@ -92,7 +92,7 @@ test('README: the work worktree and the manual merge', () => {
 
 test('CHANGELOG: R36 and the version exception', () => {
   const text = read('CHANGELOG.md');
-  const start = text.indexOf('## [Unreleased]');
+  const start = text.indexOf('## [0.5.1]');
   const next = text.indexOf('\n## [', start + 5);
   const u = text.slice(start, next === -1 ? undefined : next);
   assert.match(u, /R36/);
