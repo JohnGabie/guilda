@@ -12,6 +12,7 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 - R39 (FM10): a find over a parent of the away folder passes for a subagent when it only lists names that the away state cannot have, as for R34. A find with `-exec`, `-delete`, a negation, an `-o` that is no `-prune -o`, a name that can match an away file, or a start point inside the away folder stays refused.
 - R32, R36 (FM10): a variable is a program only in the command position or after a wrapper, a JSON argument is not an open script word, and `E=$DIR/name` is read by its literal base name. `$E --sv goal-list '{"session":"s"}'` of another project passes; the queue script, the queue files and the launcher stay refused.
+  `E=$R/name` is read by its base name only when the folder part is literal or names a literal variable. A lone `{` in a quoted heredoc body is not a write target. A `case` pattern is not a queue call.
 - R39 (FM10): a glob that ends with `/`, `node --check`, `sleep`, `date`, a plain `sed` print and a `python3 -` script
   from a here-document no longer make a read-only text count as a run of the away script. Real away reads and runs stay refused.
   The body of a quoted heredoc that cat or tee copies is data, unless the command writes a text and runs it.
