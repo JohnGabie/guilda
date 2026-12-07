@@ -13,7 +13,12 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - R32, R36 (FM10): a variable is a program only in the command position or after a wrapper, a JSON argument is not an open script word, and `E=$DIR/name` is read by its literal base name. `$E --sv goal-list '{"session":"s"}'` of another project passes; the queue script, the queue files and the launcher stay refused.
 - R39 (FM10): a glob that ends with `/`, `node --check`, `sleep`, `date`, a plain `sed` print and a `python3 -` script
   from a here-document no longer make a read-only text count as a run of the away script. Real away reads and runs stay refused.
-- R38 (FM10): the usage tool word is refused as a command, not as a word. A grep, rg, find, ls, which or read-only git text, an echo or printf text, a quoted heredoc body that cat or git copies, a sed that only prints, a `$'...'` word of such a command, and a python, node, perl or ruby body that names no account command now pass. A call shape (the tool, then switch, list, login, logout, add, remove, use or run) stays refused in each of them, as does each command word, wrapper, variable and run-text form. `git -c alias.x='!...'` is refused.
+  The body of a quoted heredoc that cat or tee copies is data, unless the command writes a text and runs it.
+- R38 (FM10): the usage tool word is refused as a command, not as a word. A grep pattern, a commit text, an echo text,
+  a quoted heredoc body that cat copies, and an interpreter body with no process-run API are data.
+  A call shape (the tool, then switch, list, login, logout, add, remove, use or run) stays refused in each of them.
+  A command that writes a text and runs it keeps every word. A body with a process-run API keeps the word.
+  A heredoc word with a quoted part keeps its body in the checked text.
 - R32, R38: the quoted text of an inert simple command is data (FM1 to FM4). An inert command has a first word that
   never runs or loads an argument (grep, echo, head, cat, ls, and find with no `-exec`), no substitution, no heredoc,
   no write to a file other than `/dev/null`, and no pipe into a program that can run its input. A grep pattern such
@@ -24,7 +29,10 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - R39: a glob of a command that only reads (cat, wc, grep, ls, git diff, ...) lists files to read; it is no longer
   taken as a run of the away script (FM5). A glob that a program can run (`ls scripts/* | xargs node`) stays refused.
 - ARC6: a brief with no field line at all is told the `Name: value` line form, not only the list of fields (FM6).
-- R34: the key folder check reads only the folder operands of find, rg, fd and grep -r, not the values of their options. A find on a parent folder that prints only names with no key name passes. The body of a quoted heredoc to cat or tee is data (FM10).
+- R34 (FM10): the key folder check reads only the folder operands of find, rg, fd and grep -r, not the values of their
+  options. A find on a parent folder that prints only names with no key name passes.
+  The body of a quoted heredoc to cat or tee is data. A command that writes a text and runs it keeps the body.
+  A heredoc word with a quoted part keeps its body in the checked text.
 
 - R38: a quoted Markdown link (`[Read docs](file.md)`) is data. In a quoted text, a `[` whose class closes only after a
   separator is a literal character, and a closed class is also read as one word (lab HOOK-1, F1).

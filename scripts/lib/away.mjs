@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
 import { projectHash } from './project.mjs';
-import { liveClaim } from './queue-guard.mjs';
+import { liveClaim, dropCopiedBodies } from './queue-guard.mjs';
 import { blankInertCommands } from './inert.mjs';
 // A cycle with supervisor-guard.mjs (it uses needsUserAction): each side calls the other only at run time.
 import { supervisorRole, roleAction, roleReason } from './supervisor-guard.mjs';
@@ -522,7 +522,9 @@ export function readsAway(toolName, toolInput, cwd) {
   if (toolName === 'Bash') {
     const c = toolInput.command;
     if (typeof c !== 'string') return true;
-    return c !== '' && (runsAwayScript(c) || textNamesAway(c, f) || commandReachesAway(c, cwd, f));
+    // The body of a quoted heredoc that cat or tee copies is data, unless the text can run a written file or text (round 2).
+    const read = dropCopiedBodies(c);
+    return c !== '' && (runsAwayScript(read) || textNamesAway(read, f) || commandReachesAway(read, cwd, f));
   }
   if (!['Read', 'Grep', 'Glob'].includes(toolName)) return false;
   const fields = [...PATH_FIELDS, ...(NAME_FIELDS[toolName] ?? [])];

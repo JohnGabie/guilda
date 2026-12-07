@@ -15,7 +15,7 @@ import path from 'node:path';
 import { splitCommands, stripPrefix, isVariable, resolveDir } from './git-command.mjs';
 import { findCreatedFiles } from './shell-writes.mjs';
 import { readClaim, queuePaths } from './queue.mjs';
-import { blankInertCommands, blankInertQuotes, isAllInert } from './inert.mjs';
+import { blankInertCommands, blankInertQuotes, isAllInert, mayRunWrittenText } from './inert.mjs';
 
 // The lines outside the heredoc bodies of R38 that run nothing: grep, head, find with no action, a sed that prints (FM10).
 const OUTSIDE_INERT = { find: true, sed: true };
@@ -218,7 +218,8 @@ function dropQuotedBodies(command, safeFirst = SAFE_FIRST, copiersOnly = false, 
  */
 export function dropCopiedBodies(command) {
   try {
-    return typeof command === 'string' ? dropQuotedBodies(command, COPY_TEXT_FIRST, true, (line) => line.trim() !== '' && isAllInert(line, OUTSIDE_INERT)) : command;
+    if (typeof command !== 'string' || mayRunWrittenText(command)) return command;
+    return dropQuotedBodies(command, COPY_TEXT_FIRST, true, (line) => line.trim() !== '' && isAllInert(line, OUTSIDE_INERT));
   } catch {
     return command;
   }

@@ -8,7 +8,7 @@ import { scanText, globMatch } from '../lib/scan.mjs';
 import { findGitCommits, parseAddedLines, resolveDir, splitCommands, stripPrefix, isVariable } from '../lib/git-command.mjs';
 import { findCreatedFiles } from '../lib/shell-writes.mjs';
 import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, liveClaim, isQueueFile, dropCopiedBodies } from '../lib/queue-guard.mjs';
-import { blankInertQuotes } from '../lib/inert.mjs';
+import { blankInertQuotes, mayRunWrittenText } from '../lib/inert.mjs';
 import { neutralizeToolWord } from '../lib/r38-data.mjs';
 import { busPaths, MAIN, COUNCIL_NAME, readLines, readMailbox, appendMessage } from '../lib/bus.mjs';
 import { redteamGuard } from '../lib/redteam-guard.mjs';
@@ -333,7 +333,9 @@ function findNamesOnly(args) {
  * line has a pipe, a parenthesis or a substitution, or when this reader cannot follow the text (fail closed).
  */
 function dropCopyBodies(command) {
-  const mark = /^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n$`\\]+)"|\\([A-Za-z0-9_]+)|([A-Za-z0-9_.-]+))/;
+  // A command that can run a written file or text holds no data (round 2): every body stays.
+  if (mayRunWrittenText(command)) return command;
+  const mark = /^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n$`\\]+)"|\\([A-Za-z0-9_]+)|([A-Za-z0-9_]+))(?=[\s;&|()<>]|$)/;
   let out = '';
   let quote = null;
   let first = null;
@@ -962,7 +964,10 @@ function runsCswapAccountCommand(raw) {
   const joined = raw.replace(/\\\r?\n/g, '');
   // The tool word in a place that only holds it as data (a grep pattern, a commit text, a heredoc body that cat copies,
   // a string in a script) is made neutral first (FM10). Each place that can run it keeps the word.
-  const command = neutralizeToolWord(joined, hasToolGlob);
+  let command = neutralizeToolWord(joined, hasToolGlob);
+  // A command that can run a written text keeps every word. The escapes of printf and echo -e make the lines of that
+  // text (`printf '#!/bin/sh\ncswap list\n' > r.sh; sh r.sh`), so the word is read after each of them too (round 2).
+  if (command === joined && joined.includes('cswap') && mayRunWrittenText(joined)) command = joined.replace(/\\[nrt]/g, '\n');
   // A $'...' word with a backslash escape can spell any name (`$'\x63swap'`): refused at any position.
   if (ansiCEscape(command)) return true;
   if (!mentionsCswap(command)) return false;

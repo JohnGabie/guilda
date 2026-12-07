@@ -9,7 +9,7 @@
 // switch, list, login, logout, add, remove, use or run; the tool word at a command position with anything but
 // `budget` after it; a quoted argv list that starts with the tool and goes on with anything but `budget`. A script
 // that is written to a file and run later is the stated limit of R38, as it was for each other form of the law.
-import { readSegments } from './inert.mjs';
+import { readSegments, mayRunWrittenText } from './inert.mjs';
 
 const TOOL = 'cswap';
 const NEUTRAL = 'toolword';
@@ -52,7 +52,7 @@ const baseOf = (w) => w.replace(/^['"]|['"]$/g, '').split('/').pop();
 const COMMIT_PARENT = /^\s*(?:[A-Za-z_]\w*=\S*\s+)*(?:cd\s+\S+\s*&&\s*)?git\s+(?:-C\s+\S+\s+)?(?:commit|tag|notes)\b[^`$()|;&<>]*$/;
 // The text after the heredoc marks of a line: only plain redirections.
 const AFTER_MARK = /^(?:\s+|\s*(?:\d?>>?|&>>?)\s*[^\s;&|()<>`$]+|\s*2>&1)*\s*$/;
-const MARK = /<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n$`\\]*)"|\\(\w+)|(\w+))/g;
+const MARK = /<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n$`\\]*)"|\\(\w+)|(\w+))(?=[\s;&|()<>]|$)/g;
 
 /**
  * The heredoc bodies of the text: { start, end, kind } with the character range of the body lines and a kind of
@@ -191,5 +191,7 @@ export function neutralizeToolWord(command, hard = () => false) {
   // A CR, VT, FF, NUL or a non-ASCII space is a word character for bash and a space for this reader: read nothing (A1).
   if (typeof command === 'string' && /[^\S \t\n]|[\0-\x08\x0e-\x1f]/.test(command)) return command;
   if (typeof command !== 'string' || !command.includes(TOOL) && !command.includes("$'") && !command.includes('<<')) return command;
+  // A command that can run a written file or text holds no data: each word stays where it is (round 2).
+  if (mayRunWrittenText(command)) return command;
   return neutralSegments(neutralBodies(command, hard), hard);
 }
