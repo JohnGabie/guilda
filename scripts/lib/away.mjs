@@ -30,6 +30,18 @@ const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--na
 const ENV_VALUE_OPTIONS = new Set(['-u', '--unset', '-C', '--chdir']);
 const MAX_DEPTH = 8;
 const GIT_TIMEOUT_MS = 5000;
+// F5 (lab HOOK-1): a Bash text that names the away script is refused only when it can run the script. It passes only
+// when each simple command starts, with no assignment before it, with a program that reads or names a file, and the
+// text has no run form: an interpreter word, a module load, a substitution, a variable, a $'..' word or a glob.
+const READERS = new Set(['cat', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'wc', 'diff', 'cmp', 'ls', 'stat', 'file', 'nl',
+  'md5sum', 'sha1sum', 'sha256sum', 'readlink', 'realpath', 'basename', 'dirname', 'echo', 'printf', 'cd', 'pwd', 'true', 'git']);
+// The git subcommands that read or stage a file, and the git options that run a program or change the config.
+const GIT_READERS = new Set(['add', 'diff', 'log', 'show', 'status', 'blame', 'grep', 'ls-files', 'ls-tree', 'cat-file', 'rm', 'mv',
+  'commit', 'restore', 'checkout', 'stage', 'shortlog']);
+const GIT_RUN = /^(?:-c|--config-env|--exec-path|-O|--open-files-in-pager|--ext-diff|--extcmd|-x|--exec|--upload-pack|--receive-pack)/;
+const RUN_WORD = /(?:^|[^A-Za-z0-9_.-])(?:(?:node|nodejs|bun|bunx|deno|tsx|ts-node|npx)[\d.-]*|sh|bash|zsh|dash|ksh)(?![A-Za-z0-9_.-])/;
+const MODULE_LOAD = /(?:^|[^A-Za-z0-9_])import(?![A-Za-z0-9_])|require\s*\(|--import|--require|--loader/;
+const RUN_SIGN = /[$`*?[]|[<>]\(/;
 
 const stateRoot = () => process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state');
 
@@ -189,9 +201,30 @@ function textNamesAway(text, f) {
   return formsOf(f).some((d) => holdsName(t, d) || holdsName(ex, d));
 }
 
+/**
+ * True when each simple command of the text only reads: a program of READERS (git only with a reading subcommand),
+ * no assignment before it, and no substitution in the text. A glob in such a text lists files to read; no program
+ * of it can run the away script that the glob may name (FM5). Fails closed: an error gives false.
+ */
+function onlyReads(command) {
+  if (/[$`]|[<>]\(/.test(command)) return false;
+  try {
+    return splitCommands(command).every((words) => {
+      const { rest } = stripPrefix(words);
+      if (words.length !== rest.length) return false;
+      if (rest.length === 0) return true;
+      const name = path.basename(rest[0]);
+      return READERS.has(name) && (name !== 'git' || gitOnlyReads(rest));
+    });
+  } catch {
+    return false;
+  }
+}
+
 function commandReachesAway(command, cwd0, f, depth = 0) {
   if (depth > MAX_DEPTH) return true;
   let cwd = cwd0;
+  const reads = onlyReads(command);
   for (const words of splitCommands(command)) {
     const names = words.map((w) => path.basename(w));
     const sh = names.findIndex((n) => SHELLS.has(n));
@@ -210,7 +243,7 @@ function commandReachesAway(command, cwd0, f, depth = 0) {
         if (gb !== null) {
           const gabs = path.resolve(cwd, gb === '' ? '.' : gb);
           if (!isVariable(gb) && reachesAway(gabs, f)) return true;
-          if (globMayBeAwayScript(e)) return true;
+          if (!reads && globMayBeAwayScript(e)) return true;
         }
       }
     }
@@ -232,13 +265,49 @@ function commandReachesAway(command, cwd0, f, depth = 0) {
   return false;
 }
 
+/** True when a git call only reads or stages files: no option that runs a program, and a subcommand of GIT_READERS. */
+function gitOnlyReads(rest) {
+  if (rest.some((w) => GIT_RUN.test(w))) return false;
+  let i = 1;
+  while (i < rest.length && rest[i].startsWith('-')) {
+    if (rest[i] === '-C') i += 2;
+    else if (rest[i] === '--no-pager' || rest[i] === '-P') i += 1;
+    else return false;
+  }
+  return GIT_READERS.has(rest[i]);
+}
+
+/**
+ * True when a Bash text names the away script and can run it (F5): a run form in the text, an assignment before a
+ * command, or a simple command whose program is not a reader (an interpreter, a wrapper, the script as the command
+ * word). A text that only reads or names the script (cat, grep, git diff) passes. Fails closed: an error refuses.
+ */
+function runsAwayScript(command) {
+  const t = command.replace(/['"\\]/g, '');
+  if (!AWAY_SCRIPT.test(t)) return false;
+  if (RUN_SIGN.test(command) || RUN_WORD.test(t) || MODULE_LOAD.test(t)) return true;
+  try {
+    return splitCommands(command).some((words) => {
+      const { rest } = stripPrefix(words);
+      // An assignment before the program can set a program that a reader runs (a pager, LESSOPEN, GIT_*).
+      if (words.slice(0, words.length - rest.length).some((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))) return true;
+      if (rest.length === 0) return false;
+      const name = path.basename(rest[0]);
+      if (!READERS.has(name)) return true;
+      return name === 'git' && !gitOnlyReads(rest);
+    });
+  } catch {
+    return true;
+  }
+}
+
 /** True when a tool call can read the away folder, or runs the away script. */
 export function readsAway(toolName, toolInput, cwd) {
   const f = awayFolder();
   if (toolName === 'Bash') {
     const c = toolInput.command;
     if (typeof c !== 'string') return true;
-    return c !== '' && (AWAY_SCRIPT.test(c.replace(/['"\\]/g, '')) || textNamesAway(c, f) || commandReachesAway(c, cwd, f));
+    return c !== '' && (runsAwayScript(c) || textNamesAway(c, f) || commandReachesAway(c, cwd, f));
   }
   if (!['Read', 'Grep', 'Glob'].includes(toolName)) return false;
   const fields = [...PATH_FIELDS, ...(NAME_FIELDS[toolName] ?? [])];

@@ -416,6 +416,38 @@ test('S5-28: set, status, clear by the script; a worktree shares the state; the 
   assert.deepEqual(fs.readdirSync(path.join(state, 'guilda', 's')), []);
 });
 
+test('HOOK-1 H4 (F5): a read of the away script source passes for an agent; each run form is refused', () => {
+  stateHome();
+  const dir = project();
+  for (const c of ['cat scripts/lib/away.mjs', 'grep -n x scripts/lib/away.mjs', 'head -n 5 scripts/away.mjs',
+    'git diff -- scripts/lib/away.mjs', 'git add scripts/lib/away.mjs tests/away.test.mjs']) {
+    assert.equal(awayGuard(dir, bash(dir, c, agent)), null, c);
+  }
+  for (const c of [
+    'node away.mjs . status --session s',
+    'bash -c "node away.mjs"',
+    'scripts/away.mjs . status --session s',
+    './away.mjs . status --session s',
+    'cat scripts/lib/away.mjs | node',
+    'echo scripts/away.mjs | xargs node',
+    'node-22 scripts/away.mjs . status --session s',
+    "sed '1e node scripts/away.mjs . status --session s' f",
+    `awk 'BEGIN { system("no" "de scripts/away.mjs . status --session s") }'`,
+    "git -c core.pager='/usr/bin/nod? scripts/away.mjs . status --session s' log",
+    'git grep -O/usr/bin/nod? x scripts/away.mjs',
+    'cat "$(node scripts/away.mjs . status --session s)"',
+    'X=1 cat scripts/away.mjs',
+    'cat $HOME/x/away.mjs',
+    'node --import ./x.mjs scripts/away.mjs',
+    '. scripts/away.mjs',
+  ]) {
+    const g = awayGuard(dir, bash(dir, c, agent));
+    assert.ok(g, c);
+    assert.equal(g.refusal, NEUTRAL, c);
+    assert.equal(g.rule, 'R39', c);
+  }
+});
+
 test('the script refuses the session of a live claim, a bad usage and an unreadable claim', () => {
   const state = stateHome();
   const dir = project();
@@ -433,4 +465,29 @@ test('the script refuses the session of a live claim, a bad usage and an unreada
   }
   fs.writeFileSync(path.join(dir, '.guilda', 'queue', 'writer.json'), '{ not json');
   assert.equal(cli(dir, ['status', '--session', 's-main'], env).code, 1);
+});
+
+// Hook false matches (2026-12-04): a glob of a read-only command is a list of files to read, not a run of the away
+// script. Each allowed case below was refused in a real session.
+test('FM5: an agent may read files by a glob when the whole command only reads', () => {
+  const dir = project();
+  for (const command of [
+    'cd mods && cat a.json b.json && wc -l hooks/*.ts* tests/* types/* && head -60 tests/p.tsx',
+    'wc -l types/*',
+    'ls scripts/*',
+    'grep -n foo scripts/*',
+    'git diff --stat -- scripts/*',
+  ]) assert.equal(awayGuard(dir, bash(dir, command, agent)), null, command);
+});
+
+test('FM5: a glob that can name the away script stays refused when a program can run it', () => {
+  const dir = project();
+  for (const command of [
+    'node scripts/a*.mjs status',
+    'ls scripts/* | xargs node',
+    'cat scripts/*; node scripts/aw?y.mjs',
+    'wc -l scripts/* && bash scripts/*',
+    'X=1 cat scripts/*',
+    'cat $(ls scripts/*)',
+  ]) assert.equal(awayGuard(dir, bash(dir, command, agent))?.refusal, NEUTRAL, command);
 });

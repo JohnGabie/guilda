@@ -64,6 +64,16 @@ export function validateBrief(text) {
   return errors;
 }
 
+/**
+ * The ARC6 refusal text for the missing brief fields. When no field line is found at all, the text also says the line
+ * form, because the brief then has another form (Markdown headings), not missing content (FM6).
+ */
+export function briefRefusal(missing) {
+  const text = `ARC6: brief incomplete: ${missing.join(', ')}`;
+  const none = BRIEF_FIELDS.every((name) => missing.some((m) => m === name || m.startsWith(`${name} (`)));
+  return none ? `${text}. No field line was found: write each field as one line "Name: value" at the start of a line, and indent the next lines of a long value` : text;
+}
+
 const BRIEF_FILE = 'Brief file:';
 
 /** The trimmed value of the first line that starts with `Brief file:`, or null. */

@@ -1,0 +1,157 @@
+// Inert simple commands (hook false matches, 2026-12-04). A simple command whose first word is a plain program that
+// never runs or loads its arguments (grep, echo, head, ...), with no substitution, no heredoc and no write to a file,
+// runs nothing that its quoted text names. The quote-free readings of the laws split such quoted text into false
+// commands (`grep "a\|queue.mjs"` became the command `queue.mjs`) or false globs (`find -path '*x/*'`). These
+// functions take such text out of a command before those readings. The text of a command is kept whole when a pipe
+// in it feeds a program that can run its input (`echo 'x' | bash`), and when this reader cannot follow the text.
+// Accepted limit, as for a script file made with Write: `| tee FILE` is a safe pipe end, so a script that tee writes
+// and a later command runs is not seen.
+
+// The programs that never run, load or source an argument and never write a file that an argument names.
+const INERT = new Set([
+  'echo', 'printf', 'grep', 'egrep', 'fgrep', 'cat', 'head', 'tail', 'wc', 'ls', 'cut', 'tr', 'uniq', 'nl',
+  'basename', 'dirname', 'realpath', 'readlink', 'stat', 'file', 'test', '[', 'true', 'false', 'pwd', 'date',
+  'diff', 'cmp', 'jq', 'md5sum', 'sha256sum',
+]);
+// The programs that can end a pipe of inert commands: they never run their input.
+const PIPE_ENDS = new Set([...INERT, 'tee']);
+// find runs a program only with these actions; -fprint and friends write a file.
+const FIND_UNSAFE = /^-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)$/;
+// A text that runs or reads a command: a command or process substitution, a heredoc or here-string, an ANSI-C quote.
+const RUNS_TEXT = /\$\(|`|<\(|>\(|<<|\$'/;
+const PLAIN_FIRST = /^[A-Za-z0-9_.[-]+$/;
+// An output redirection and its target. Only a target of /dev/null or a file descriptor (&1, &2) keeps a command inert.
+const REDIRECT = /(?:\d*>>?|&>>?|>\|)\s*(&\d+|[^\s;&|]*)/g;
+
+/**
+ * The simple commands of a text, split at each separator outside quotes: { start, end, quotes, pipeIn } with the
+ * [from, to) range of each quoted region, and pipeIn true when a single `|` (or `|&`) feeds
+ * the command. Null when a quote is left open or a backslash ends the text.
+ */
+function segments(command) {
+  const out = [];
+  let seg = { start: 0, quotes: [], pipeIn: false };
+  let quote = null;
+  let from = -1;
+  const close = (end, next, pipe) => {
+    out.push({ ...seg, end });
+    seg = { start: next, quotes: [], pipeIn: pipe };
+  };
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i];
+    if (quote === "'") {
+      if (ch === "'") {
+        seg.quotes.push([from, i + 1]);
+        quote = null;
+      }
+    } else if (quote === '"') {
+      if (ch === '\\') i += 1;
+      else if (ch === '"') {
+        seg.quotes.push([from, i + 1]);
+        quote = null;
+      }
+    } else if (ch === '\\') {
+      if (i + 1 >= command.length) return null;
+      // A backslash pair is not a quoted region: an escaped glob stays a glob for R38 (`echo cs\?ap` is refused).
+      i += 1;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+      from = i;
+    } else if (ch === '|') {
+      if (command[i + 1] === '|') {
+        close(i, i + 2, false);
+        i += 1;
+      } else if (command[i + 1] === '&') {
+        close(i, i + 2, true);
+        i += 1;
+      } else if (command[i - 1] === '>') {
+        // `>|` is a redirection, not a pipe.
+      } else close(i, i + 1, true);
+    } else if (ch === '&') {
+      if (command[i - 1] === '>' || command[i + 1] === '>') continue; // >&2, &> file
+      if (command[i + 1] === '&') {
+        close(i, i + 2, false);
+        i += 1;
+      } else close(i, i + 1, false);
+    } else if (ch === ';' || ch === '\n') close(i, i + 1, false);
+  }
+  if (quote !== null) return null;
+  out.push({ ...seg, end: command.length });
+  return out;
+}
+
+/** The segment text with each quoted region taken out, for the reading of its redirections. */
+function unquoted(command, seg) {
+  let text = '';
+  let last = seg.start;
+  for (const [a, b] of seg.quotes) {
+    text += `${command.slice(last, a)}_`;
+    last = b;
+  }
+  return text + command.slice(last, seg.end);
+}
+
+/** True when the segment is an inert simple command. With `find`, find with no run or write action counts. */
+function isInert(command, seg, { find = false } = {}, names = INERT) {
+  const text = command.slice(seg.start, seg.end);
+  if (RUNS_TEXT.test(text)) return false;
+  const bare = unquoted(command, seg);
+  for (const m of bare.matchAll(REDIRECT)) if (m[1] !== '/dev/null' && !/^&\d+$/.test(m[1])) return false;
+  const words = text.trim().split(/\s+/);
+  const first = words[0] ?? '';
+  if (!PLAIN_FIRST.test(first)) return false;
+  if (names.has(first)) return true;
+  return find && first === 'find' && !words.some((w) => FIND_UNSAFE.test(w.replace(/['"\\]/g, '')));
+}
+
+/**
+ * The inert segments of the command, or null when the command must be read whole: a quote left open, or a pipe that
+ * feeds a program that can run its input.
+ */
+function inertSegments(command, opts) {
+  const segs = segments(command);
+  if (segs === null) return null;
+  for (const s of segs) {
+    if (s.pipeIn && !isInert(command, s, opts, PIPE_ENDS)) return null;
+  }
+  return segs.filter((s) => isInert(command, s, opts));
+}
+
+/**
+ * The command with each inert simple command replaced by `true` (for a reading that looks for program calls). The
+ * separators stay, so the other simple commands keep their places. The command is returned whole when this reader
+ * cannot follow it.
+ */
+export function blankInertCommands(command, opts = {}) {
+  if (typeof command !== 'string') return command;
+  const segs = inertSegments(command, opts);
+  if (segs === null) return command;
+  let out = '';
+  let last = 0;
+  for (const s of segs) {
+    out += `${command.slice(last, s.start)} true `;
+    last = s.end;
+  }
+  return out + command.slice(last);
+}
+
+/**
+ * The command with each quoted region of an inert simple command replaced by `_` (for a
+ * reading that looks for globs or write forms in words). The command is returned whole when this reader cannot
+ * follow it.
+ */
+export function blankInertQuotes(command, opts = {}) {
+  if (typeof command !== 'string') return command;
+  const segs = inertSegments(command, opts);
+  if (segs === null) return command;
+  const cuts = segs.flatMap((s) => s.quotes).sort((x, y) => x[0] - y[0]);
+  if (cuts.length === 0) return command;
+  let out = '';
+  let last = 0;
+  for (const [a, b] of cuts) {
+    if (a < last) continue;
+    out += `${command.slice(last, a)}_`;
+    last = b;
+  }
+  return out + command.slice(last);
+}

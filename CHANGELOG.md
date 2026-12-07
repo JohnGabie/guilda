@@ -8,6 +8,40 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- R32, R38: the quoted text of an inert simple command is data (FM1 to FM4). An inert command has a first word that
+  never runs or loads an argument (grep, echo, head, cat, ls, and find with no `-exec`), no substitution, no heredoc,
+  no write to a file other than `/dev/null`, and no pipe into a program that can run its input. A grep pattern such
+  as `"a\|queue.mjs"` is no longer a queue script call; `grep "Files it may touch" .` is no longer a queue file write;
+  `find -path '*x/*'` is no longer a cswap glob. `echo '...' | bash`, `| xargs sh -c`, `echo ... > a.sh; bash a.sh`
+  and an escaped glob (`echo cs\?ap`) stay refused. Accepted limit: `| tee FILE` ends a pipe of inert commands.
+- R38: rule 3 reads a `[` as the shell does, so a Python list in a quoted heredoc to python3 is not a glob (FM4).
+- R39: a glob of a command that only reads (cat, wc, grep, ls, git diff, ...) lists files to read; it is no longer
+  taken as a run of the away script (FM5). A glob that a program can run (`ls scripts/* | xargs node`) stays refused.
+- ARC6: a brief with no field line at all is told the `Name: value` line form, not only the list of fields (FM6).
+
+- R38: a quoted Markdown link (`[Read docs](file.md)`) is data. In a quoted text, a `[` whose class closes only after a
+  separator is a literal character, and a closed class is also read as one word (lab HOOK-1, F1).
+- R38: rules 2 and 3 do not read the body of a quoted heredoc to cat or tee when the rest of the text has only safe
+  first words and plain words. A Python file written by a heredoc, then run, passes. Rule 1 still reads each body (F2).
+- R38: xargs with `-I`, `-i`, `-J` or `--replace` builds its command position from its input, so a glob that can
+  match cswap refuses the command (X1). The same holds for a wrapper after xargs with no command word after it
+  (`xargs env`, `xargs nohup`) and for parallel. The glob arguments of `npm exec`, `npm x` and `npm explore` are
+  checked as command words.
+- R32: after a literal `node` and its known options, the script word is the first other word. A variable argument of
+  another script is not a queue script call. A variable, a glob or an unknown option still counts (F4). A literal
+  queue script name after the script word (the argument of a launcher) still counts (A5).
+- R32, R38: a heredoc delimiter word ends only at a space, a tab, a new line or a shell operator. A text with a CR,
+  VT, FF or non-ASCII space keeps every heredoc body (A1).
+- R38: in a quoted text, only a shell separator makes a `[` literal (`:` and `=` do not), and the words inside a
+  class that is read as one part are read too (A2). A class with `[.x.]` or `[=x=]` is read as one character (A3).
+- R38: perl and ruby are not first words that let a heredoc body to cat or tee be dropped: perl runs the program of
+  a `#!` line (A4). node lets a body be dropped only with a script file as its next word, not an option such as
+  `--run` (B1). A NUL or another control character in the text also keeps every body (B3).
+- R39: a Bash read of the away script source (cat, grep, git diff) passes for an agent. A run form still refuses it:
+  an interpreter, a module load, a wrapper, a substitution, a variable or a glob (F5).
+
 ## [0.5.1] - 2026-12-07
 
 ### Added
