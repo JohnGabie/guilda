@@ -57,7 +57,7 @@ test('README: the old text is gone', () => {
 test('README: the supervisor reads the budget by itself and sets the agent count; off turns it off', () => {
   const s = readmeSupervisor();
   assert.match(s, /reads the `cswap` budget by itself when `cswap` is installed/);
-  assert.match(s, /`can_speed_up` gives 3 agents, `ok` 2, and `slow_down` 1 with the cheaper tier/);
+  assert.match(s, /`can_speed_up` gives 3 agents, `ok` 2, and `slow_down` 1\. No advice changes the tier of a task\./);
   assert.match(s, /`blocked` or the 5% floor/);
   assert.match(s, /pauses until a reset/);
   assert.match(s, /`"usage": \{ "source": "off" \}`/);

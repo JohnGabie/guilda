@@ -514,9 +514,9 @@ test('a missing or unknown tier word gives null', () => {
   assert.equal(nextStep(facts({ T1: task({ state: 'ready' }) }, { planTiers: { T1: null } })).tier, null);
 });
 
-test('lowTier gives apprentice only when no tier is known', () => {
+test('lowTier never changes a tier: a task with no tier keeps tier null under slow_down', () => {
   const pace = { slots: 2, lowTier: true, why: 'slow_down', resumeAt: null };
-  assert.equal(nextStep(facts({ T1: task({ state: 'ready' }) }, { pace, planTiers: { T1: null } })).tier, 'apprentice');
+  assert.equal(nextStep(facts({ T1: task({ state: 'ready' }) }, { pace, planTiers: { T1: null } })).tier, null);
   assert.equal(nextStep(facts({ T1: task({ state: 'ready' }) }, { pace, planTiers: { T1: 'master' } })).tier, 'master');
 });
 
