@@ -53,6 +53,7 @@ Count the rejections of the review unit: the task at `full`, the integration at 
 - If the diff deletes, moves or overwrites files, the brief has a `Deletion rules:` field (R20).
 - The text of the diff and of the final answer obeys the writing rules and the glossary (R15, R16).
 - No model name appears outside the tiers file (R17).
+- The brief can name a join test (the owner row of the producer/consumer table). Reject the task if that test is missing or does not run. Reject a local workaround of a foundation that another task owns.
 - The final answer states what was not verified (R6).
 - The change meets each item of the definition of done for its size (R23).
 - Each plan task and each brief has a `Uses:` line. Run `node <plugin root>/scripts/trace.mjs <project> check`. Read each suspect change; reject only a content mismatch (R31).
