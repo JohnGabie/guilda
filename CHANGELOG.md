@@ -25,6 +25,11 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - A spec lists each conflict case of two tasks with its outcome. The traceability table has the columns
   `Decision or scenario | Owner task` (#5).
 - The project layer of this repository gets P3: plugin files stay agnostic (#5).
+- `npm test` removes its parent temp folder `guilda-test-run-*` at the end of the run. A direct `node --test` run of a
+  file that imports `tests/helpers.mjs` gets its own parent and removes it at exit. The removal runs only when each
+  check of `checkRemovable` passes (absolute path, directly in the OS temp folder, name prefix, a real folder, the
+  marker token). `--keep` or `GUILDA_TEST_KEEP=1` keeps the parent. P2 names this exception (the user's decision of
+  2026-12-07).
 
 ## [0.5.1] - 2026-12-07
 

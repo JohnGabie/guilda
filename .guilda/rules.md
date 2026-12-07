@@ -10,7 +10,7 @@ Check: gate — The commit scan blocks a staged secret, and the Reviewer rejects
 ## Project adjustments
 
 ### P2 — Scripts never delete
-Rule:  Never add code to a script or a test that deletes files.
+Rule:  Never add code to a script or a test that deletes files. One exception (the user's decision of 2026-12-07): `scripts/test-run.mjs` and `tests/helpers.mjs` remove only the parent temp folder that they made, and only after each check of `checkRemovable` in `scripts/lib/test-temp.mjs` passes.
 Why:   A wrong path in a delete call can destroy data on the machine of the user.
 Check: judgment — The Reviewer reads each diff for delete calls, because no hook can see the intent.
 

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import './helpers.mjs';
 import { redteamGuard, REASONS } from '../scripts/lib/redteam-guard.mjs';
 
 const SX = 'guilda:security-executor';

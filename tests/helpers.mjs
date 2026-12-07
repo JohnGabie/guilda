@@ -4,8 +4,28 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { NO_CSWAP_ENV } from '../scripts/lib/usage.mjs';
+import { isRunParent, keepLine, keepRequested, keptLine, makeParent, removeParent } from '../scripts/lib/test-temp.mjs';
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// A direct `node --test` run (not through scripts/test-run.mjs) gets its own parent temp folder for this process:
+// os.tmpdir() reads TMPDIR, TMP and TEMP at each call, so each temp folder of the process and of its children lands in
+// the parent. At exit the parent is removed only when every check of checkRemovable passes (P2 exception). Inside a
+// parent that a runner or a parent process made, nothing changes: that maker removes it. GUILDA_TEST_KEEP=1 keeps it.
+if (!isRunParent(os.tmpdir())) {
+  const tmpRoot = os.tmpdir();
+  const keep = keepRequested(process.env);
+  const { parent, token } = makeParent(tmpRoot);
+  process.env.TMPDIR = process.env.TMP = process.env.TEMP = parent;
+  process.on('exit', () => {
+    if (keep) {
+      process.stderr.write(keepLine(parent));
+      return;
+    }
+    const reason = removeParent(parent, { tmpRoot, token });
+    if (reason) process.stderr.write(keptLine(parent, reason));
+  });
+}
 
 // The usage source is `auto` by default, so a run with a config that has no usage key reads the budget when the usage
 // command is on PATH. No test may run the real command, and a result must not depend on the machine. So each test file
@@ -22,7 +42,7 @@ export const MINIMAL_CONFIG = {
   checks: [],
 };
 
-/** Make a temp project dir (name has a space). Never removed. */
+/** Make a temp project dir (name has a space). It lives in the parent temp folder of the run, removed at its end. */
 export function tempProject({ config, rules, git } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda test '));
   if (config !== undefined || rules !== undefined) {
@@ -65,7 +85,7 @@ export function usageEnv(first = []) {
 
 /**
  * A temp folder with a stub `cswap` that prints `stdout` and exits 0. Each run appends its arguments as one JSON line
- * to calls.jsonl in the folder. Returns the folder. Never removed.
+ * to calls.jsonl in the folder. Returns the folder. It lives in the parent temp folder of the run.
  */
 export function stubUsageBin(stdout) {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda stub usage '));

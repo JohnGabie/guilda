@@ -26,6 +26,13 @@ test('S51-10: the test parent name, the cache list command and the agents line',
   assert.match(doc, /Agents never run the remove\s+commands/);
 });
 
+test('the test parent section says the runner removes its own parent, and when a parent stays', () => {
+  assert.match(doc, /The test runner and the helpers remove their own parent at the end of the run\./);
+  assert.ok(doc.includes('`guilda test temp folder kept: <path> (<reason>)`'));
+  assert.ok(doc.includes('`--keep`') && doc.includes('`GUILDA_TEST_KEEP=1`'));
+  assert.match(doc, /runs of older\s+versions, which removed nothing/);
+});
+
 test('S51-10: no absolute machine path and no email', () => {
   assert.doesNotMatch(doc, /\/home\/|\/Users\/|[A-Za-z]:\\/);
   assert.doesNotMatch(doc, /[\w.+-]+@[\w-]+\.[\w.]+/);

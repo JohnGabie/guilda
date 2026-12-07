@@ -7,8 +7,18 @@ Always read the list first. Run the remove command only on the paths that you ch
 
 ## Test temp parents
 
-`npm test` keeps the temp folders of one run in one parent folder. The parent folders are named `guilda-test-run-*`
+`npm test` keeps the temp folders of one run in one parent folder. A direct `node --test` run of a test file that
+imports `tests/helpers.mjs` does the same for each test process. The parent folders are named `guilda-test-run-*`
 and are in the OS temp folder.
+
+The test runner and the helpers remove their own parent at the end of the run. They remove it only when each check
+passes: the parent is directly in the OS temp folder, its name has the prefix, it is a folder and not a symbolic
+link, and its marker file holds the token of the run. When a check fails, the run prints
+`guilda test temp folder kept: <path> (<reason>)` and removes nothing.
+
+A parent stays in these cases: a run with `--keep` or `GUILDA_TEST_KEEP=1` (the run prints
+`guilda test temp folder: <path>`), a run that was stopped before its end, a failed check, and the runs of older
+versions, which removed nothing. Remove these leftovers by hand.
 
 List first:
 
