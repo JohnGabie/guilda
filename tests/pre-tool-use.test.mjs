@@ -1372,7 +1372,10 @@ const roleExpected = ({ dir, command, cwd }) => {
 // Commands that an earlier law (R36 or R38) refuses first, with the exact text of that law.
 const EARLIER_LAW = new Map([
   ...['$G push', '"$G" status', 'nohup $G push', 'timeout 9 $(echo git) push', 'x; $RUN'].map((c) => [c, R36_REASON]),
-  ...['{git,x} status', 'find . -ok git * ;', 'nice -n 5 node a.mjs *', "alias g=$'\\x67it'"].map((c) => [c, R38_REASON]),
+  ...['{git,x} status', "alias g=$'\\x67it'"].map((c) => [c, R38_REASON]),
+  // A catch-all glob argument passes R38 (FM7); the hook then refuses it with the neutral text (R39 or R40: the
+  // glob can read the away folder, and `git *` can be git push).
+  ...['find . -ok git * ;', 'nice -n 5 node a.mjs *'].map((c) => [c, NEUTRAL_TEXT]),
 ]);
 const assertRefusedText = (text, msg) =>
   assert.equal(text, EARLIER_LAW.get(lastRoleCall.command) ?? roleExpected(lastRoleCall), msg ?? lastRoleCall.command);
@@ -2128,4 +2131,61 @@ test('FM4: a Python list in a quoted heredoc to python3 is not a cswap glob (R38
     "python3 - <<'EOF'\nimport os\nos.system('c*ap list')\nEOF",
     "bash <<'EOF'\nc?wap list\nEOF",
   ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+});
+
+// FM7: false refusals of R38 seen in a Node and Rust test workflow and a plugin search. Each passes; each form that
+// can still run the account tool is refused.
+test('FM7: a catch-all glob argument, a $ at the end of a quoted pattern and a heredoc bullet pass R38', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of [
+    `node --test --test-name-pattern='R38$' tests/a.test.mjs 2>&1 | grep -E "\\d+ (pass|fail)"`,
+    'node a.mjs tests/*',
+    'npx jest tests/*',
+    'npx vitest run src/* 2>&1 | tail -5',
+    "git status && find ~/.claude -path '*/guilda/*' -name plugin.json -exec cat {} \\;",
+    "git -C ~/projects/guilda-live status --short && find ~/.claude/plugins -type f -name 'plugin.json' -path '*/.claude-plugin/*' | while read f; do grep -H '\"name\"' \"$f\"; done",
+    "git commit -m \"$(cat <<'EOF'\nfix: thing\n\n* bullet one\n* bullet two\nEOF\n)\"",
+    "git commit -q -F - <<'EOF'\nfix(hook): x\n\n- item {a,b}\nEOF",
+    'cargo test --manifest-path crates/*/Cargo.toml -- --nocapture',
+  ]) {
+    const r = bash(dir, command);
+    const reason = r.stdout === '' ? '' : JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason;
+    assert.ok(!reason.startsWith('R38'), command);
+  }
+});
+
+test('FM7: a glob specific to the account tool, a glob in a command position and a real $-quote stay refused (R38)', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  for (const command of [
+    'node a.mjs c?wap',
+    'npx c*p list',
+    'npx * list',
+    'npm exec -- c*p list',
+    'npm explore pkg -- * list',
+    'find . -name x -exec * list \\;',
+    '* list',
+    'tests/* list',
+    "echo ok; $'\\x63swap' list",
+    "echo 'a'$'\\x63s'wap",
+    "bash <<'EOF'\n* list\nEOF",
+    "git commit -m \"$(cat <<'EOF'\nc*p\nEOF\n)\" && eval \"$(echo c?wap) list\"",
+    'node a.mjs --opt=c*',
+  ]) assert.equal(assertDeny(bash(dir, command)), R38_REASON, command);
+});
+
+// FM8: R36 reads a variable program word that the same text sets to a literal value as that value.
+test('FM8: a tmux call through a variable set in the same text passes R36 for an agent', () => {
+  const dir = tempProject({ config: MINIMAL_CONFIG });
+  const agentBash = (command) =>
+    runHook(SCRIPT, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd: dir, agent_id: 'a-1', agent_type: 'general-purpose' }, dir);
+  const tmux = 'T="tmux -L claudia-live-lLJknS"; $T send-keys -t live-sup Down; sleep 0.5; $T send-keys -t live-sup Enter; sleep 6; $T capture-pane -p -t live-sup | tail -30';
+  assertAllow(agentBash(tmux));
+  for (const command of [
+    'L="node scripts/supervisor-launch.mjs"; $L . start',
+    '$T . start',
+    'T=tmux; read T; $T . start',
+    'T="tmux"; T="node scripts/supervisor-launch.mjs"; $T . start',
+  ]) assert.equal(assertDeny(agentBash(command)), R36_REASON, command);
+  // An open script word of node is also an R32 queue call of an agent: the R32 text is given (as before FM8).
+  assert.match(assertDeny(agentBash('L=supervisor-launch.mjs; node $L . start')), /^R32: /);
 });

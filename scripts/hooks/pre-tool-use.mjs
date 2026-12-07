@@ -355,11 +355,14 @@ function innerText(rest) {
 // R38: a command is refused when it can run `cswap` for an account command. Three rules, on the text:
 // 1. A word that is `cswap` or a path that ends in /cswap is refused, anywhere in the text.
 // 2. A glob word (also with a brace range, a bracket class or an extglob) that can match cswap is refused at each
-//    position, except in the arguments of a known command (ls, cat, grep, git, find with no -exec, ...). An extglob
+//    command position (also the word after find -exec and the word that npx or npm exec runs). In the arguments of
+//    another command it is refused only when it is specific to cswap (`c*`, `cs?ap`), not a catch-all (`tests/*`),
+//    and never in the arguments of a known command (ls, cat, grep, git, find with no -exec, ...) (FM7). An extglob
 //    word is refused at any position, because the parser splits it.
 // 3. When a command position is built at run time (a $ or a backtick in it), any glob word that can match cswap, or
 //    any word with the letters cswap, refuses the command. The same holds when the text has a shell runner (bash,
-//    sh, eval, source, trap, function, coproc, a heredoc), also inside quoted strings and heredoc bodies. These build
+//    sh, eval, source, trap, function, coproc, a heredoc), also inside quoted strings and heredoc bodies. With no
+//    shell runner word (a heredoc to git or a $(...) only), a catch-all glob does not count (FM7). These build
 //    their command position from their input (X1): an xargs with a replace option (-I, -i, -J, --replace), a wrapper
 //    after xargs with no command word after it (xargs env), and parallel. The glob arguments of npm exec, npm x and
 //    npm explore are checked as command words.
@@ -652,23 +655,108 @@ function mentionsCswap(full) {
   const text = dropCopiedBodies(full);
   const tokens = textTokens(text);
   if (tokens.some((w) => EXTGLOB.test(w) && globMatchesCswap(w))) return true;
-  // A quoted pattern of an inert command (find with no -exec, grep, ls, ...) is matched, never run (FM3).
-  if (quotedWords(blankInertQuotes(text, { find: true })).some((w) => globMatchesCswap(w))) return true;
+  // A quoted pattern of an inert command (find with no -exec, grep, ls, ...) is matched, never run (FM3). A quoted
+  // catch-all pattern ('tests/*') names no program (FM7).
+  if (quotedWords(blankInertQuotes(text, { find: true })).some((w) => specificGlob(w))) return true;
   const commands = simpleCommands(text)
     .map((rest) => ({ rest, ...commandPosition(rest) }))
     .filter((c) => c.at < c.rest.length || c.uncertain || c.replace);
-  // A `[` is read as the shell reads it: a class closes in its word, or the `[` is a literal character (FM4).
-  const hardText = () => tokens.some((w) => w.includes('cswap')) || classTokens(text).some((w) => globMatchesCswap(w));
   const word = (c) => c.rest[c.at] ?? '';
-  const runner = HEREDOC.test(text) || commands.some((c) => SHELL_RUNNERS.has(baseName(word(c))));
+  // A shell that runs text (bash, sh, eval, source ...): each glob in its text can be a command word.
+  const shellRuns = commands.some((c) => SHELL_RUNNERS.has(baseName(word(c))));
+  // A `[` is read as the shell reads it: a class closes in its word, or the `[` is a literal character (FM4). With no
+  // shell runner, a catch-all glob (a `*` bullet of a commit message in a heredoc) is text, not a program (FM7).
+  const hardGlob = shellRuns ? globMatchesCswap : specificGlob;
+  const hardText = () => tokens.some((w) => w.includes('cswap')) || classTokens(text).some((w) => hardGlob(w));
+  const runner = HEREDOC.test(text) || shellRuns;
   // parallel builds each command from its input or from a {} template, so its command position is dynamic (X1).
   const dynamic = commands.some((c) => c.replace || DYNAMIC.test(word(c)) || INPUT_RUNNERS.has(baseName(word(c))));
   if ((runner || dynamic) && hardText()) return true;
-  // A glob is refused at each position, except in the plain arguments of a command on the list.
+  // Rule 2: a glob that can match cswap is refused at each command position. In the arguments of a command that is
+  // not on the list, only a glob that is specific to cswap is refused: a catch-all (`tests/*`) is a file list (FM7).
   return commands.some((c) => {
-    const checked = !c.uncertain && c.at < c.rest.length && globArgsPass(c.rest, c.at) ? c.rest.slice(0, c.at + 1) : c.rest;
-    return checked.some((w) => globMatchesCswap(w));
+    if (c.uncertain || c.at >= c.rest.length) return c.rest.some((w) => globMatchesCswap(w));
+    const positions = commandWords(c.rest, c.at);
+    return c.rest.some((w, i) => {
+      if (i <= c.at || positions.has(i)) return globMatchesCswap(w);
+      return !globArgsPass(c.rest, c.at) && specificGlob(w);
+    });
   });
+}
+
+// Names that a catch-all glob matches as well as cswap: a glob that matches each of them names no program (FM7).
+const CATCH_ALL_PROBES = ['Q9', 'zz', '_x.y-1', 'ABCDEFGHIJKL'];
+
+/** True when a glob can match cswap and is not a catch-all (`*`, `src/*`, `{a,b}`): `c*`, `cs?ap`, `[a-z]????`. */
+function specificGlob(raw) {
+  if (!globMatchesCswap(raw)) return false;
+  const word = raw.replace(/\{\}/g, '');
+  const forms = [word, word.slice(word.lastIndexOf('/') + 1)];
+  if (word.includes('=')) forms.push(...[word.slice(word.indexOf('=') + 1).replace(/^!/, '')].flatMap((v) => [v, v.slice(v.lastIndexOf('/') + 1)]));
+  try {
+    // Each form that can match cswap is read: one that is no catch-all makes the glob specific.
+    return forms.some((form) => {
+      const re = globRegex(form);
+      return re.test('cswap') && !CATCH_ALL_PROBES.every((name) => re.test(name));
+    });
+  } catch {
+    return true; // a glob that cannot be read fails closed
+  }
+}
+
+/**
+ * The indexes of the words after the command word that a program runs as a command: the word after each find -exec
+ * (-execdir, -ok, -okdir), and the first word that npx, pnpx, bunx, npm exec, npm x, pnpm dlx and the like run.
+ */
+function commandWords(rest, at) {
+  const out = new Set();
+  const name = baseName(rest[at]);
+  const firstWord = (from) => {
+    for (let i = from; i < rest.length; i += 1) {
+      if (rest[i] === '--') continue;
+      if (!rest[i].startsWith('-')) return i;
+    }
+    return -1;
+  };
+  if (name === 'find') rest.forEach((w, i) => FIND_EXEC.has(w) && i + 1 < rest.length && out.add(i + 1));
+  if (PACKAGE_RUNNERS.has(name)) out.add(firstWord(at + 1));
+  const sub = rest.findIndex((w, i) => i > at && !w.startsWith('-'));
+  if (sub >= 0 && (PACKAGE_RUNNER_SUBS[name] ?? []).includes(rest[sub])) {
+    // npm explore PKG -- CMD: the word after -- is the command; else the first word after the subcommand.
+    const dashes = rest.indexOf('--', sub);
+    out.add(rest[sub] === 'explore' && dashes >= 0 ? dashes + 1 : firstWord(sub + 1));
+  }
+  out.delete(-1);
+  return out;
+}
+
+const PACKAGE_RUNNERS = new Set(['npx', 'pnpx', 'bunx']);
+const PACKAGE_RUNNER_SUBS = { npm: ['exec', 'x', 'explore'], pnpm: ['dlx', 'exec'], yarn: ['dlx', 'exec'], bun: ['x'] };
+
+/**
+ * True when the text has a $'...' word (ANSI-C quoting) with a backslash in it. The shell reads $' as ANSI-C quoting
+ * only outside quotes: the `$'` of `'R38$' ... "\d"` is the end of a single-quoted text, not a $'...' word (FM7).
+ * An unclosed $'...' word with a backslash counts too (fail closed).
+ */
+function ansiCEscape(text) {
+  let quote = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote === "'") {
+      if (ch === "'") quote = '';
+    } else if (ch === '\\') i += 1;
+    else if (quote === '"') {
+      if (ch === '"') quote = '';
+    } else if (ch === '$' && text[i + 1] === "'") {
+      let j = i + 2;
+      while (j < text.length && text[j] !== "'") {
+        if (text[j] === '\\') return true;
+        j += 1;
+      }
+      i = j;
+    } else if (ch === "'" || ch === '"') quote = ch;
+  }
+  return false;
 }
 
 /** True when a shell command must be refused by R38. */
@@ -676,7 +764,7 @@ function runsCswapAccountCommand(raw) {
   // A backslash-newline pair joins two lines, so `cs\<newline>wap` is the word cswap.
   const command = raw.replace(/\\\r?\n/g, '');
   // A $'...' word with a backslash escape can spell any name (`$'\x63swap'`): refused at any position.
-  if (/\$'(?:[^'\\]|\\.)*\\/.test(command)) return true;
+  if (ansiCEscape(command)) return true;
   if (!mentionsCswap(command)) return false;
   if (DYNAMIC.test(command)) return true;
   const parts = command.trim().split(/(?<!\|)\|(?!\|)/);
@@ -1033,7 +1121,7 @@ async function main(input) {
       if (startsSupervisor(command)) action = R36.start;
       else if (hasAgentId(input) || role) {
         // An agent and the supervisor run call no launcher start or stop.
-        if (launcherCall(command).some((c) => c.sub !== LAUNCHER_READ)) {
+        if (launcherCall(command, startCwd).some((c) => c.sub !== LAUNCHER_READ)) {
           action = R36.launcher;
           // The refusal is made here, in each folder. An open word that R32 also reads as a queue script call of an
           // agent gets the R32 text of an agent: the two laws refuse the same call.

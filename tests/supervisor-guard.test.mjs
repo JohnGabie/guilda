@@ -85,6 +85,30 @@ test('F4: launcherCall reads an open script word or program word as a launcher c
   }
 });
 
+test('FM8: launcherCall reads a variable that the text sets to a literal value; other open forms stay null', () => {
+  assert.deepEqual(launcherCall('T="tmux -L x"; $T send-keys -t live-sup Enter; $T capture-pane -p'), []);
+  assert.deepEqual(launcherCall('T=tmux; ${T} send-keys -t s Enter'), []);
+  assert.deepEqual(launcherCall('L="node scripts/supervisor-launch.mjs"; $L . start'), [{ sub: 'start' }]);
+  for (const c of ['$L . start', 'T=$X; $T . start', 'T=tmux; read T; $T . start', 'T=tmux; for T in a; do $T . start; done', 'T=tmux; T=node; $T . start', 'export T=tmux; $T . start']) {
+    assert.deepEqual(launcherCall(c), [{ sub: null }], c);
+  }
+});
+
+test('FM8: launcherCall skips a literal launcher path of another plugin; the guilda one and an unknown one count', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fm8-'));
+  for (const [name, plugin] of [['other', 'claudia'], ['mine', 'guilda']]) {
+    fs.mkdirSync(path.join(root, name, '.claude-plugin'), { recursive: true });
+    fs.mkdirSync(path.join(root, name, 'scripts'), { recursive: true });
+    fs.writeFileSync(path.join(root, name, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: plugin }));
+    fs.writeFileSync(path.join(root, name, 'scripts', 'supervisor-launch.mjs'), '');
+  }
+  assert.deepEqual(launcherCall(`node ${root}/other/scripts/supervisor-launch.mjs start --goals x`, root), []);
+  assert.deepEqual(launcherCall('node other/scripts/supervisor-launch.mjs start', root), []);
+  assert.deepEqual(launcherCall(`node ${root}/mine/scripts/supervisor-launch.mjs . start`, root), [{ sub: 'start' }]);
+  assert.deepEqual(launcherCall('node missing/scripts/supervisor-launch.mjs . start', root), [{ sub: 'start' }]);
+  assert.deepEqual(launcherCall('node scripts/supervisor-launch.mjs . start'), [{ sub: 'start' }]);
+});
+
 // The role allow list of command shapes (R40). Each rule has its own action word, so a test sees which rule refuses.
 test('roleAction rule 1: one simple command, no substitution, no redirection except 2>&1', () => {
   const dir = repo('work/w1');

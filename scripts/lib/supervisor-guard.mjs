@@ -7,6 +7,7 @@
 // Stated limit (docs/SECURITY.md, "Supervisor role limits"): `node --test` runs a test file that the Write tool made,
 // and that file can run any program, so this text check does not see what a script does.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
@@ -224,28 +225,84 @@ export function startsSupervisor(command) {
 }
 
 /**
+ * The variables that the text sets to one literal value (FM8): NAME=value words only (no other word in their simple
+ * command), the same value each time, no $ ` or glob in the value, and the name in no other word (read, for, export,
+ * an option). Each other variable stays open (fail closed).
+ */
+function literalVariables(command) {
+  const values = new Map();
+  const counts = new Map();
+  for (const words of splitCommands(command)) {
+    if (words.length === 0 || !words.every((w) => ASSIGNMENT.test(w))) continue;
+    for (const w of words) {
+      const name = w.slice(0, w.indexOf('=')).replace(/\+$/, '');
+      const value = w.slice(w.indexOf('=') + 1);
+      const ok = !w.slice(name.length).startsWith('+') && !OPEN_CHARS.test(value) && (!values.has(name) || values.get(name) === value);
+      values.set(name, ok ? value : null);
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  }
+  const out = new Map();
+  for (const [name, value] of values) {
+    if (value === null) continue;
+    const bare = command.match(new RegExp(`(?<![\\w\${])${name}(?![\\w}])`, 'g'))?.length ?? 0;
+    if (bare === counts.get(name)) out.set(name, value.split(/\s+/).filter(Boolean));
+  }
+  return out;
+}
+
+/** The words of a simple command with a `$NAME` or `${NAME}` program word replaced by its literal value (FM8). */
+function withLiteralProgram(rest, literals) {
+  const m = /^\$(?:(\w+)|\{(\w+)\})$/.exec(rest[0] ?? '');
+  const value = m ? literals.get(m[1] ?? m[2]) : undefined;
+  return value && value.length > 0 ? [...value, ...rest.slice(1)] : rest;
+}
+
+/**
+ * True when a literal path word names a supervisor-launch.mjs file of another plugin (FM8): the file exists, and the
+ * plugin.json of its plugin folder (`scripts/..`, after links are resolved) has a name that is not guilda. A word
+ * that cannot be read, a missing file or a missing manifest counts as the guilda launcher (fail closed).
+ */
+function otherPluginLauncher(word, cwd) {
+  if (OPEN_CHARS.test(word) || base(word) !== LAUNCHER) return false;
+  const expanded = word.startsWith('~/') ? path.join(os.homedir(), word.slice(2)) : word;
+  if (!path.isAbsolute(expanded) && !cwd) return false;
+  try {
+    const real = fs.realpathSync(path.resolve(cwd ?? '/', expanded));
+    if (!fs.statSync(real).isFile()) return false;
+    const manifest = JSON.parse(fs.readFileSync(path.join(path.dirname(real), '..', '.claude-plugin', 'plugin.json'), 'utf8'));
+    return typeof manifest?.name === 'string' && manifest.name !== 'guilda';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The launcher calls of a shell command: one `{ sub }` for each simple command with a word that is or can expand to
  * `supervisor-launch.mjs` (a command that only names the file is not a call), and for each interpreter call whose
  * script word is a variable (F4). `sub` is the subcommand word after the project folder, or null when it is missing,
  * when the script word is open, or when it or the folder word is a variable or a glob (fail closed).
  */
-export function launcherCall(command) {
+export function launcherCall(command, cwd = null) {
   const out = [];
-  for (const rest of simpleCommands(command)) {
+  const literals = literalVariables(command);
+  for (const words of simpleCommands(command)) {
+    const rest = withLiteralProgram(words, literals);
     if (NAMING_ONLY.has(base(rest[0]))) continue;
-    let at = rest.findIndex((w) => base(w) === LAUNCHER);
+    let at = rest.findIndex((w) => base(w) === LAUNCHER && !otherPluginLauncher(w, cwd));
     let open = false;
     if (at < 0) {
       // An open program word, or the open script word of an interpreter, can be the launcher. The base name decides:
       // `${ROOT}/scripts/tick.mjs` is not the launcher; `$S`, `$D/$S` and `scripts/supervisor-*` can be.
       const progs = programPositions(rest).filter((i) => rest[i] !== undefined);
-      const prog = progs.find((i) => canBe(rest[i], LAUNCHER) || INTERPRETERS.test(base(rest[i])));
+      const launcherWord = (w) => canBe(w, LAUNCHER) && !otherPluginLauncher(w, cwd);
+      const prog = progs.find((i) => launcherWord(rest[i]) || INTERPRETERS.test(base(rest[i])));
       if (prog === undefined) continue;
-      if (canBe(rest[prog], LAUNCHER)) at = prog;
+      if (launcherWord(rest[prog])) at = prog;
       else {
         if (rest.includes('--test')) continue; // node --test takes test files, not a script
         const script = rest.findIndex((w, i) => i > prog && !w.startsWith('-'));
-        if (script < 0 || !canBe(rest[script], LAUNCHER)) continue;
+        if (script < 0 || !launcherWord(rest[script])) continue;
         at = script;
       }
       open = true;
