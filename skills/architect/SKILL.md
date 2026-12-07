@@ -108,6 +108,7 @@ Check: judgment — A Lab study (D46, D39) tests it, so this rule is text only n
 10. **Briefs.** Write one brief for each task in the brief format (ARC6). Pick the tier (see Tier choice).
     Before each brief, sort each item to its group and call the leads (see Triage and leads).
     The `Context:` line of each brief names `trace.mjs <project> show <key>` for each block that the brief cites.
+    Before each brief, search the existing code and tests for the behavior and the helpers that the task touches. Put their file paths in `Context:`. Check each property that the task must keep.
 11. **Dispatch.** Before the first dispatch of a session, run `node <plugin root>/scripts/doctor.mjs <project> --session <id> --agents <the guilda:* agent types of the Agent tool>`.
     Show the user each line that is not PASS (D2).
     Before each dispatch, run `trace.mjs <project> check` and `queue.mjs sync` (D14, D27). See Queue and trace.
@@ -126,6 +127,7 @@ Check: judgment — A Lab study (D46, D39) tests it, so this rule is text only n
     Put each decision that waits for the user in decisions.mjs add, and keep working on the rest. Ask the decisions in the question tool when the user comes back.
     Run it as `node <plugin root>/scripts/decisions.mjs <project> add --id <ID> --context <text> --option <text>... --recommended <n> --blocks <text>`.
 14. **Reports.** Report to the user only on a state change: a task integrated, a verdict, a blocker or a new decision.
+15. **End of a part.** A merge into the main branch of the project is the decision of the user (R12, R40). When the user asks, the `guilda:version-control` agent prepares the merge.
 
 ## Writing a spec
 
@@ -152,6 +154,10 @@ It lists each guess that it had to make. Sort each guess into answered, minor or
 - The user's: ask it in the question tool (ARC1).
 Show the guesses to the user in three lists with these labels: Answered, Minor, The user's. Use no other list.
 Name the agent that read the spec. Ask for approval only after the three lists.
+
+Conflict cases. When two tasks touch the same state, write a `Conflict cases` section in the spec. List each conflict case with its decided outcome.
+
+Traceability table. Write the table of ARC8 with the columns `Decision or scenario | Owner task`. Give each row one owner task.
 
 Rulings. A ruling that changes behavior enters the spec in the same step. Do not leave it in the reply only.
 Rule IDs and decision IDs are unique in a project. Check the existing IDs before you add one.
