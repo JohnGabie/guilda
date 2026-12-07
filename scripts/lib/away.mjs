@@ -390,7 +390,7 @@ const WALKER_VALUES = {
  * The folder operands of a walker (FM9): for find, the start points before the first expression word; for rg and fd,
  * the words after the pattern, with the values of their known options left out; else each word that is no option.
  */
-function walkerOperands(name, args) {
+export function walkerOperands(name, args) {
   if (name === 'find') {
     let i = 0;
     while (i < args.length && (/^-[HLP]$/.test(args[i]) || /^-O\d$/.test(args[i]))) i += 1;

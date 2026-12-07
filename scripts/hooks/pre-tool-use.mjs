@@ -11,7 +11,7 @@ import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, live
 import { blankInertQuotes } from '../lib/inert.mjs';
 import { busPaths, MAIN, COUNCIL_NAME, readLines, readMailbox, appendMessage } from '../lib/bus.mjs';
 import { redteamGuard } from '../lib/redteam-guard.mjs';
-import { awayGuard, architectSide } from '../lib/away.mjs';
+import { awayGuard, architectSide, walkerOperands } from '../lib/away.mjs';
 import { supervisorRole, startsSupervisor, launcherCall } from '../lib/supervisor-guard.mjs';
 import { resumeGuard } from '../lib/resume.mjs';
 import { councilState, JUDGE, USER } from '../council.mjs';
@@ -241,6 +241,181 @@ function expandWord(word) {
     .replace(/\$\{XDG_STATE_HOME\}|\$XDG_STATE_HOME(?![A-Za-z0-9_])/g, xdg);
 }
 
+// FM10: the options of grep that take the next word as a value, and the letters of a short cluster that do.
+const GREP_VALUES = new Set(['-e', '--regexp', '-f', '--file', '--include', '--exclude', '--exclude-dir', '--exclude-from', '-m',
+  '--max-count', '-A', '--after-context', '-B', '--before-context', '-C', '--context', '--label', '-d', '--directories', '-D',
+  '--devices', '--binary-files']);
+const GREP_VALUE_LETTERS = 'efmABCdD';
+const GREP_NAMES = new Set(['grep', 'egrep', 'fgrep']);
+
+/** The files and folders that a grep reads: its words with the pattern and the values of its options left out. */
+function grepOperands(args) {
+  const out = [];
+  let pattern = true;
+  let only = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (!only && a === '--') only = true;
+    else if (!only && a.startsWith('--')) {
+      if (/^--(?:regexp|file)(?:=|$)/.test(a)) pattern = false;
+      if (GREP_VALUES.has(a)) i += 1;
+    } else if (!only && a.length > 1 && a.startsWith('-')) {
+      for (let j = 1; j < a.length; j += 1) {
+        if (!GREP_VALUE_LETTERS.includes(a[j])) continue;
+        if ('ef'.includes(a[j])) pattern = false;
+        if (j === a.length - 1) i += 1;
+        break;
+      }
+    } else if (pattern) pattern = false;
+    else out.push(a);
+  }
+  return out;
+}
+
+// FM10: find actions that run a program or write a file, and the words that make a find expression hard to read.
+const FIND_RUNS_OR_WRITES = /^-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)$/;
+const FIND_HARD_WORDS = /^(?:!|-not|,|\(|\)|\\\(|\\\))$/;
+const KEY_FILE_NAME = /^[0-9a-f]{16}\.key$/;
+const KEY_NAMES = ['keys'];
+const KEY_FILE_SUFFIX = '.key';
+
+/** True when a find name pattern (lower case) can match the name of the key folder or of a key file. Fails closed. */
+function patternMayNameKey(pattern) {
+  if (/[\\$`]/.test(pattern)) return true;
+  const p = pattern.toLowerCase();
+  if (!GLOB_CHAR.test(p) && !/[\]}]/.test(p)) return KEY_NAMES.includes(p) || KEY_FILE_NAME.test(p);
+  const first = p.search(/[*?[{\]}]/);
+  const last = Math.max(...[...'*?[]{}'].map((c) => p.lastIndexOf(c)));
+  const head = p.slice(0, first);
+  const tail = p.slice(last + 1);
+  const headOk = KEY_NAMES.some((n) => n.startsWith(head))
+    || (head.length <= 16 && /^[0-9a-f]*$/.test(head))
+    || (head.length > 16 && /^[0-9a-f]{16}$/.test(head.slice(0, 16)) && KEY_FILE_SUFFIX.startsWith(head.slice(16)));
+  const tailOk = KEY_NAMES.some((n) => n.endsWith(tail))
+    || KEY_FILE_SUFFIX.endsWith(tail)
+    || (tail.endsWith(KEY_FILE_SUFFIX) && /^[0-9a-f]{1,16}$/.test(tail.slice(0, -KEY_FILE_SUFFIX.length)));
+  return headOk && tailOk;
+}
+
+/** The expression of a find call: the words after its options and its start points. */
+function findExpression(args) {
+  let i = 0;
+  while (i < args.length && (/^-[HLP]$/.test(args[i]) || /^-O\d$/.test(args[i]))) i += 1;
+  if (args[i] === '-D') i += 2;
+  while (i < args.length && !/^[-(!)]/.test(args[i])) i += 1;
+  return args.slice(i);
+}
+
+/**
+ * True when a find call can print only names that are no key folder or key file name, and runs and writes nothing:
+ * no run or write action, no `!`, `-not`, `(` or `,`, and one `-name` or `-iname` that cannot match a key name. One
+ * `-o` is read only in the form `TESTS -prune -o TESTS -print`, where the left side prints nothing. Fails closed.
+ */
+function findNamesOnly(args) {
+  const expr = findExpression(args);
+  if (expr.some((w) => FIND_RUNS_OR_WRITES.test(w) || FIND_HARD_WORDS.test(w))) return false;
+  const ors = expr.map((w, i) => (w === '-o' || w === '-or' ? i : -1)).filter((i) => i >= 0);
+  if (ors.length > 1) return false;
+  let tail = expr;
+  if (ors.length === 1) {
+    const left = expr.slice(0, ors[0]);
+    tail = expr.slice(ors[0] + 1);
+    if (left[left.length - 1] !== '-prune' || left.some((w) => /^-(?:print0?|ls|printf)$/.test(w))) return false;
+    if (!tail.some((w) => w === '-print' || w === '-print0')) return false;
+  }
+  return tail.some((w, i) => (w === '-name' || w === '-iname') && typeof tail[i + 1] === 'string' && !patternMayNameKey(tail[i + 1]));
+}
+
+/**
+ * The text with the body of each quoted heredoc to cat or tee taken out (FM10). Such a body is data: cat and tee copy
+ * it and run nothing. A body stays when its delimiter is not quoted, when the receiver is another program, when the
+ * line has a pipe, a parenthesis or a substitution, or when this reader cannot follow the text (fail closed).
+ */
+function dropCopyBodies(command) {
+  const mark = /^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n$`\\]+)"|\\([A-Za-z0-9_]+)|([A-Za-z0-9_.-]+))/;
+  let out = '';
+  let quote = null;
+  let first = null;
+  let word = '';
+  let words = 0;
+  let pending = [];
+  let unsafe = false;
+  const endWord = () => {
+    if (word !== '') {
+      if (words === 0) first = word;
+      words += 1;
+      word = '';
+    }
+  };
+  const endCommand = () => {
+    endWord();
+    first = null;
+    words = 0;
+  };
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i];
+    if (quote !== null) {
+      out += ch;
+      word += ch;
+      if (ch === quote) quote = null;
+      else if (quote === '"' && ch === '\\' && i + 1 < command.length) out += command[++i];
+      else if (quote === '"' && (ch === '`' || (ch === '$' && command[i + 1] === '('))) unsafe = true;
+    } else if (ch === '\\' && i + 1 < command.length) {
+      out += ch + command[i + 1];
+      word += ch;
+      i += 1;
+    } else if (ch === "'" || ch === '"') {
+      out += ch;
+      word += ch;
+      quote = ch;
+    } else if (ch === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
+      endWord();
+      const m = mark.exec(command.slice(i, i + 300));
+      if (!m) return command;
+      pending.push({ strip: m[1] === '-', delimiter: m[2] ?? m[3] ?? m[4] ?? m[5], drop: m[5] === undefined && (first === 'cat' || first === 'tee') });
+      out += m[0];
+      i += m[0].length - 1;
+    } else if (ch === '<' && command[i + 1] === '<') {
+      out += '<<<';
+      i += 2;
+    } else if (ch === '\n') {
+      endCommand();
+      out += ch;
+      let at = i + 1;
+      for (const doc of pending) {
+        let end = -1;
+        let pos = at;
+        while (pos <= command.length && end < 0) {
+          let eol = command.indexOf('\n', pos);
+          if (eol < 0) eol = command.length;
+          const line = command.slice(pos, eol);
+          if ((doc.strip ? line.replace(/^\t+/, '') : line) === doc.delimiter) end = Math.min(eol + 1, command.length);
+          else if (eol >= command.length) break;
+          else pos = eol + 1;
+        }
+        if (end < 0) return command;
+        if (!(doc.drop && !unsafe)) out += command.slice(at, end);
+        at = end;
+      }
+      pending = [];
+      unsafe = false;
+      i = at - 1;
+    } else if ('|()`'.includes(ch) || (ch === '$' && command[i + 1] === '(')) {
+      unsafe = true;
+      out += ch;
+      if (ch !== '$') endCommand();
+    } else if (ch === ';' || (ch === '&' && command[i - 1] !== '>' && command[i + 1] !== '>')) {
+      endCommand();
+      out += ch;
+    } else {
+      out += ch;
+      if (/\s/.test(ch)) endWord();
+      else word += ch;
+    }
+  }
+  return out;
+}
+
 /**
  * True when a shell command can reach a key folder: a word that resolves into one, or a program that walks a folder
  * tree (find, rg, grep -r, ls -R, tar, cp -r, ...) on a key folder or a parent of one. A literal `cd` moves the folder
@@ -268,11 +443,20 @@ function commandReachesKeyFolder(command, startCwd, folders, depth = 0) {
       const flag = WALK_FLAGS[names[i]];
       const args = rest.slice(i + 1);
       if (!WALKERS.has(names[i]) && !(flag && args.some((a) => flag.test(a)))) continue;
-      const operands = args.filter((a) => !a.startsWith('-'));
-      const targets = operands.length > 0 ? operands : ['.'];
+      // FM10: a walker reads only its folder operands. The pattern and the option values of a search are no folders.
+      let operands;
+      if (names[i] === 'find' || names[i] === 'rg' || names[i] === 'fd') operands = walkerOperands(names[i], args);
+      else if (GREP_NAMES.has(names[i])) operands = grepOperands(args);
+      else operands = args.filter((a) => !a.startsWith('-'));
+      // With no folder operand, a find reads its cwd. The other programs keep the old reading (R34 limit): each word
+      // that is no option, else the cwd.
+      const loose = args.filter((a) => !a.startsWith('-'));
+      const targets = operands.length > 0 ? operands : names[i] === 'find' || loose.length === 0 ? ['.'] : loose;
       if (targets.some((a) => {
         const abs = resolve(a.replace(GLOB_CHAR, '\u0000').split('\u0000')[0] || '.');
-        return abs !== null && reachesKeyFolder(abs, folders);
+        if (abs === null || !reachesKeyFolder(abs, folders)) return false;
+        // A find on a parent folder that prints only names that no key file has reaches nothing.
+        return !(names[i] === 'find' && !inKeyFolder(abs, folders) && findNamesOnly(args));
       })) return true;
     }
     if ((names[0] === 'cd' || names[0] === 'pushd') && rest.length > 1) {
@@ -302,7 +486,7 @@ function namesKeyFolder(toolName, toolInput, cwd) {
   const folders = keyFolders();
   if (toolName === 'Bash') {
     const command = typeof toolInput.command === 'string' ? toolInput.command : '';
-    return command !== '' && (textNamesKeyFolder(command, folders) || commandReachesKeyFolder(command, cwd, folders));
+    return command !== '' && (textNamesKeyFolder(dropCopyBodies(command), folders) || commandReachesKeyFolder(command, cwd, folders));
   }
   const fields = [...PATH_FIELDS, ...(NAME_FIELDS[toolName] ?? [])];
   const texts = fields.map((k) => toolInput[k]).filter((t) => typeof t === 'string' && t !== '');
