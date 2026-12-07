@@ -24,6 +24,37 @@ const PIPE_GUARDS = {
 const FIND_UNSAFE = /^-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)$/;
 // A text that runs or reads a command: a command or process substitution, a heredoc or here-string, an ANSI-C quote.
 const RUNS_TEXT = /\$\(|`|<\(|>\(|<<|\$'/;
+// The same without the ANSI-C quote, for the readers that decode it themselves (R38, option `ansi`).
+const RUNS_TEXT_ANSI = /\$\(|`|<\(|>\(|<</;
+// A sed script that only prints, deletes or substitutes text: no e, w, r or other command that runs or writes (R38).
+const SED_ADDR = String.raw`(?:(?:\d+|\$|\/[^\/]*\/)(?:,(?:\d+|\$|\/[^\/]*\/))?)?\s*!?\s*`;
+const SED_COMMAND = new RegExp(`^${SED_ADDR}(?:[pdqx]|s(.).*\\1[gIpim0-9]*|y(.).*\\2)$`);
+function sedGuard(rest) {
+  const words = rest.trim().match(/'[^']*'|"[^"]*"|\S+/g) ?? [];
+  let script = null;
+  for (const w of words) {
+    if (/^-[nEruzs]+$/.test(w) || w === '--quiet' || w === '--silent' || w === '--regexp-extended') continue;
+    if (w.startsWith('-')) return false; // -i, -f, -e, --expression, --file: a write, a file or a second script
+    script = w;
+    break;
+  }
+  if (script === null) return false;
+  return script.replace(/^(['"])([\s\S]*)\1$/, '$2').split(/[;\n]/).every((c) => SED_COMMAND.test(c.trim()));
+}
+// The git subcommands that only read, stage or record: no word of theirs runs a program (R38, option `git`). A -c
+// option, an alias and the options that name a program are refused.
+const GIT_SUBS = new Set([
+  'status', 'log', 'diff', 'show', 'grep', 'add', 'commit', 'tag', 'branch', 'checkout', 'stash', 'blame', 'ls-files',
+  'ls-tree', 'shortlog', 'describe', 'rev-parse', 'rev-list', 'merge-base', 'notes', 'restore', 'reset', 'rm', 'mv',
+]);
+const GIT_RUNS = /^(?:-c|-O.*|-x|--exec.*|--upload-pack.*|--receive-pack.*|--extcmd.*|--open-files-in-pager.*|--config.*|--git-dir.*|--exec-path.*|!.*)$/;
+function gitGuard(text) {
+  const words = text.trim().split(/\s+/).slice(1);
+  let i = 0;
+  while (i < words.length && (words[i] === '--no-pager' || words[i] === '-C' || /^--no-/.test(words[i]))) i += words[i] === '-C' ? 2 : 1;
+  if (!GIT_SUBS.has(words[i] ?? '')) return false;
+  return !words.some((w) => GIT_RUNS.test(w.replace(/^['"]|['"]$/g, '')) || /^alias\./.test(w) || w.includes('=!'));
+}
 const PLAIN_FIRST = /^[A-Za-z0-9_.[-]+$/;
 // An output redirection and its target. Only a target of /dev/null or a file descriptor (&1, &2) keeps a command inert.
 const REDIRECT = /(?:\d*>>?|&>>?|>\|)\s*(&\d+|[^\s;&|]*)/g;
@@ -97,15 +128,21 @@ function unquoted(command, seg) {
 }
 
 /** True when the segment is an inert simple command. With `find`, find with no run or write action counts. */
-function isInert(command, seg, { find = false } = {}, names = INERT) {
+function isInert(command, seg, opts = {}, names = INERT) {
+  const { find = false } = opts;
   const text = command.slice(seg.start, seg.end);
-  if (RUNS_TEXT.test(text)) return false;
+  if ((opts.ansi ? RUNS_TEXT_ANSI : RUNS_TEXT).test(text)) return false;
   const bare = unquoted(command, seg);
-  for (const m of bare.matchAll(REDIRECT)) if (m[1] !== '/dev/null' && !/^&\d+$/.test(m[1])) return false;
+  // With `redirect` a plain file target is allowed: a file that a tool writes is a script file made by a tool (R38 limit).
+  for (const m of bare.matchAll(REDIRECT)) if (m[1] !== '/dev/null' && !/^&\d+$/.test(m[1]) && !(opts.redirect === true && /^[\w.\/~+-]+$/.test(m[1]))) return false;
   const words = text.trim().split(/\s+/);
   const first = words[0] ?? '';
   if (!PLAIN_FIRST.test(first)) return false;
-  if (names.has(first)) return !Object.hasOwn(PIPE_GUARDS, first) || PIPE_GUARDS[first](text.slice(first.length));
+  if (first === 'git') return opts.git === true && gitGuard(text);
+  // rg runs a program only with --pre or --hostname-bin (R38, option `rg`).
+  if (first === 'rg') return opts.rg === true && !/(?:^|\s)['"]?--(?:pre|hostname-bin)\b/.test(text);
+  if (first === 'sed') return opts.sed === true && sedGuard(text.trim().slice(first.length));
+  if (names.has(first) || (opts.extra ?? []).includes(first)) return !Object.hasOwn(PIPE_GUARDS, first) || PIPE_GUARDS[first](text.trim().slice(first.length));
   return find && first === 'find' && !words.some((w) => FIND_UNSAFE.test(w.replace(/['"\\]/g, '')));
 }
 
@@ -159,4 +196,26 @@ export function blankInertQuotes(command, opts = {}) {
     last = b;
   }
   return out + command.slice(last);
+}
+
+/**
+ * The segments of a command with their text and a flag `inert`, or null when the command must be read whole (a quote
+ * left open, or a pipe that feeds a program that can run its input). The options of isInert apply: `find`, `sed`
+ * (a sed script that only prints or substitutes), `git` (a read or record subcommand), `ansi` (a $'...' word is not a
+ * run of text), `redirect` (a plain file target of > or >>) and `extra` (more plain programs that run nothing, as which). For R38.
+ */
+export function readSegments(command, opts = {}) {
+  if (typeof command !== 'string') return null;
+  const segs = segments(command);
+  if (segs === null) return null;
+  for (const s of segs) {
+    if (s.pipeIn && !isInert(command, s, opts, PIPE_ENDS)) return null;
+  }
+  return segs.map((s) => ({ ...s, text: command.slice(s.start, s.end), inert: isInert(command, s, opts) }));
+}
+
+/** True when each simple command of the text is inert (a pipe through the programs that run no input counts). */
+export function isAllInert(command, opts = {}) {
+  const segs = readSegments(command, opts);
+  return segs !== null && segs.every((s) => s.text.trim() === '' || s.inert);
 }

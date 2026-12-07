@@ -15,7 +15,10 @@ import path from 'node:path';
 import { splitCommands, stripPrefix, isVariable, resolveDir } from './git-command.mjs';
 import { findCreatedFiles } from './shell-writes.mjs';
 import { readClaim, queuePaths } from './queue.mjs';
-import { blankInertCommands, blankInertQuotes } from './inert.mjs';
+import { blankInertCommands, blankInertQuotes, isAllInert } from './inert.mjs';
+
+// The lines outside the heredoc bodies of R38 that run nothing: grep, head, find with no action, a sed that prints (FM10).
+const OUTSIDE_INERT = { find: true, sed: true };
 
 export const QUEUE_DIR = ['.guilda', 'queue'];
 export const QUEUE_FILES = ['journal.jsonl', 'state.json', 'lock', 'writer.json'];
@@ -175,7 +178,7 @@ const receiverWord = (mark) => (mark.receiver ?? '').trim().split(/\s+/)[0];
  * line takes the rest of the text, as in bash. With `copiersOnly`, each heredoc must also go to cat or tee as the
  * first word of its simple command, because a word of `safeFirst` (python3) can run its standard input.
  */
-function dropQuotedBodies(command, safeFirst = SAFE_FIRST, copiersOnly = false) {
+function dropQuotedBodies(command, safeFirst = SAFE_FIRST, copiersOnly = false, outsideOk = null) {
   // A CR, VT, FF or non-ASCII space is a word character for bash and a space for this reader: keep every body (A1).
   if (ODD_SPACE.test(command)) return command;
   const lines = command.split('\n');
@@ -184,6 +187,12 @@ function dropQuotedBodies(command, safeFirst = SAFE_FIRST, copiersOnly = false) 
   while (i < lines.length) {
     const line = lines[i];
     const scan = scanHeredocLine(line);
+    // A line with no heredoc that the caller reads as inert (grep, head, ...) runs nothing from a body (R38).
+    if (scan.marks.length === 0 && outsideOk !== null && outsideOk(line)) {
+      out.push(line);
+      i += 1;
+      continue;
+    }
     if (!scan.clean || !scan.marks.every((m) => m.quoted) || !isSafeLine(line, scan.marks.length, safeFirst)) return command;
     if (copiersOnly && !scan.marks.every((m) => BODY_COPIERS.has(receiverWord(m)))) return command;
     out.push(line);
@@ -209,7 +218,7 @@ function dropQuotedBodies(command, safeFirst = SAFE_FIRST, copiersOnly = false) 
  */
 export function dropCopiedBodies(command) {
   try {
-    return typeof command === 'string' ? dropQuotedBodies(command, COPY_TEXT_FIRST, true) : command;
+    return typeof command === 'string' ? dropQuotedBodies(command, COPY_TEXT_FIRST, true, (line) => line.trim() !== '' && isAllInert(line, OUTSIDE_INERT)) : command;
   } catch {
     return command;
   }
