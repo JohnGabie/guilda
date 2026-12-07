@@ -13,3 +13,8 @@ Check: gate — The commit scan blocks a staged secret, and the Reviewer rejects
 Rule:  Never add code to a script or a test that deletes files.
 Why:   A wrong path in a delete call can destroy data on the machine of the user.
 Check: judgment — The Reviewer reads each diff for delete calls, because no hook can see the intent.
+
+### P3 — Plugin files stay agnostic
+Rule:  Never put a name, term, route, example or design from a user project in a plugin file.
+Why:   The plugin serves all projects, and a copied example leaks the design of one project to the public.
+Check: gate — The Reviewer rejects a diff whose examples or terms come from a user project.
