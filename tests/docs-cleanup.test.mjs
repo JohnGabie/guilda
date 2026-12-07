@@ -30,7 +30,7 @@ test('the test parent section says the runner removes its own parent, and when a
   assert.match(doc, /The test runner and the helpers remove their own parent at the end of the run\./);
   assert.ok(doc.includes('`guilda test temp folder kept: <path> (<reason>)`'));
   assert.ok(doc.includes('`--keep`') && doc.includes('`GUILDA_TEST_KEEP=1`'));
-  assert.match(doc, /runs of older\s+versions, which removed nothing/);
+  assert.match(doc, /a run of an older version, which removed nothing/);
 });
 
 test('S51-10: no absolute machine path and no email', () => {

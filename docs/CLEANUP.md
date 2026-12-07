@@ -12,13 +12,17 @@ imports `tests/helpers.mjs` does the same for each test process. The parent fold
 and are in the OS temp folder.
 
 The test runner and the helpers remove their own parent at the end of the run. They remove it only when each check
-passes: the parent is directly in the OS temp folder, its name has the prefix, it is a folder and not a symbolic
-link, and its marker file holds the token of the run. When a check fails, the run prints
+passes. The parent is directly in the OS temp folder. Its name has the prefix. It is a folder, not a symbolic link.
+Its marker file holds the token of the run. When a check fails, the run prints
 `guilda test temp folder kept: <path> (<reason>)` and removes nothing.
 
-A parent stays in these cases: a run with `--keep` or `GUILDA_TEST_KEEP=1` (the run prints
-`guilda test temp folder: <path>`), a run that was stopped before its end, a failed check, and the runs of older
-versions, which removed nothing. Remove these leftovers by hand.
+A parent stays in four cases:
+- a run with `--keep` or `GUILDA_TEST_KEEP=1` (the run prints `guilda test temp folder: <path>`);
+- a run that was stopped before its end;
+- a failed check;
+- a run of an older version, which removed nothing.
+
+Remove these leftovers by hand.
 
 List first:
 
