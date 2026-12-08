@@ -107,15 +107,31 @@ export function normalizeRepo(value) {
 export const RUN_COMMANDS_MAX = 20;
 /** One entry of supervisor.runCommands: words of letters, digits, `.`, `/`, `_`, `-`, one space between words. */
 const RUN_COMMAND_ENTRY = /^[A-Za-z0-9._/-]+(?: [A-Za-z0-9._/-]+)*$/;
-/** True when the entry is a plain string of words with no `..` part and no leading `-`. */
-const runCommandOk = (e) => typeof e === 'string' && RUN_COMMAND_ENTRY.test(e) && !e.split(/[ /]/).includes('..') && !e.startsWith('-');
+/**
+ * The programs that a runCommands entry never names: shells, interpreters, wrappers that run another command, and the
+ * programs with their own role rule. By base name of the first word.
+ */
+const RUN_COMMAND_REFUSED = new Set([
+  'sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'busybox', 'node', 'nodejs', 'deno', 'bun', 'python', 'python2', 'python3',
+  'perl', 'ruby', 'php', 'lua', 'tclsh', 'env', 'xargs', 'exec', 'eval', 'command', 'builtin', 'timeout', 'nice', 'nohup',
+  'sudo', 'doas', 'su', 'setsid', 'stdbuf', 'unbuffer', 'script', 'watch', 'parallel', 'flock', 'find', 'git', 'claude',
+  'npx', 'pnpx', 'bunx', 'uvx', 'pipx', 'ssh', 'tmux', 'screen', 'source', '.',
+]);
+/** True when the entry is a plain string of words, no `..` part, no leading `-`, no refused program, and a path or two words. */
+const runCommandOk = (e) => {
+  if (typeof e !== 'string' || !RUN_COMMAND_ENTRY.test(e) || e.split(/[ /]/).includes('..') || e.startsWith('-')) return false;
+  const first = e.split(' ')[0];
+  const base = first.slice(first.lastIndexOf('/') + 1);
+  if (RUN_COMMAND_REFUSED.has(base) || /^python[0-9.]+$/.test(base)) return false;
+  return first.includes('/') || e.includes(' ');
+};
 
 /** A reason string when supervisor.runCommands is not valid, else null. */
 export function runCommandsProblem(list) {
   if (!Array.isArray(list)) return 'supervisor.runCommands must be an array of command prefixes';
   if (list.length > RUN_COMMANDS_MAX) return `supervisor.runCommands has more than ${RUN_COMMANDS_MAX} entries`;
   const i = list.findIndex((e) => !runCommandOk(e));
-  return i < 0 ? null : `supervisor.runCommands[${i}] must be a plain string of words (letters, digits, . / _ -, space)`;
+  return i < 0 ? null : `supervisor.runCommands[${i}] must be a plain string of words (letters, digits, . / _ -, space), not a shell, interpreter or wrapper, and a path or two words`;
 }
 
 /**

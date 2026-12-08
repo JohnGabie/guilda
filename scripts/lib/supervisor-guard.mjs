@@ -577,7 +577,7 @@ function worktreeAdd(args, gitCwd, projectDir) {
 }
 
 /** The programs that a runCommands prefix never opens: their own role rules always apply. */
-const RUN_COMMAND_RULED = new Set(['git', 'node', 'find']);
+const RUN_COMMAND_RULED = new Set(['git', 'node', 'find', 'claude']);
 
 /**
  * True when the words of a simple command start with a prefix of supervisor.runCommands of the project. The first word
@@ -643,7 +643,7 @@ export function roleAction(command, cwd, projectDir = cwd) {
 }
 
 const ROLE_ONE = 'R40: under the supervisor run, run one simple command per Bash call';
-const ROLE_PROGRAMS_TEXT = 'a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find)';
+const ROLE_PROGRAMS_TEXT = 'a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find, mktemp)';
 const ROLE_REASONS = {
   'shell syntax': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; no ; && | $( or redirection except 2>&1; use git -C <worktree>.`,
   'shell word': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; shell words (set, export, eval, source) are not allowed.`,

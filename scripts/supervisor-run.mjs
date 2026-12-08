@@ -122,7 +122,12 @@ function allowedTools(projectRoot) {
     ...GIT_SUBCOMMANDS.map((s) => `Bash(git ${s}:*)`),
     'Bash(node --test:*)',
     // The command prefixes of the project (supervisor.runCommands): as written, and for a path entry also under the project root.
-    ...runCommands(projectRoot).flatMap((c) => [`Bash(${c}:*)`, ...(c.includes('/') ? [`Bash(${path.join(projectRoot, c)}:*)`] : [])]),
+    'Bash(mktemp:*)',
+    ...runCommands(projectRoot).flatMap((c) => {
+      const prefixes = new Set([c]);
+      if (c.split(' ')[0].includes('/')) [`./${c.replace(/^\.\//, '')}`, path.join(projectRoot, c)].forEach((x) => prefixes.add(x));
+      return [...prefixes].map((x) => `Bash(${x}:*)`);
+    }),
     // A leading `/` before an absolute path makes an absolute path rule. Only the worktree roots: never the project folder.
     ...[path.join(projectRoot, PROJECT_WORKTREES), worktrees].flatMap((d) => [`Write(/${d})`, `Edit(/${d})`, `Write(/${d}/**)`, `Edit(/${d}/**)`]),
     'Read',

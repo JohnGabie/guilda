@@ -12,8 +12,11 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 - R40 (0.5.3-RUN): the key `supervisor.runCommands` in `.guilda/config.json` lists command prefixes. The agents of a
   supervisor run may use each simple command that starts with a prefix, for example the test script of the project.
-  The wrapper adds one allow rule for each prefix. A bad entry is ignored, and `config-check` reports it. `mktemp` is
-  on the program list of the role. The refusal text of an unknown program names the key.
+  The wrapper adds one allow rule for each valid entry. A path entry gets three rules: as written, with `./`, and
+  with the absolute path. `config-check` reports a bad entry, and the run ignores it. A shell, an interpreter, a
+  wrapper and a program with its own role rule are not valid, and an entry with no `/` needs two words.
+  `mktemp` is on the program list of the role. The refusal text of an unknown program names the key. The refusal
+  text of `git diff --output` says to print the diff to stdout or to use the review-package script.
 
 ### Fixed
 
@@ -78,6 +81,7 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 - R32, R34, R36, R38, R39: these checks read shell text. Shell text cannot be fully parsed. A command written on
   purpose to hide its effect can still pass. The hooks refuse each plain form. Lab SEC-1 records the design that moves
   the enforcement to the operating system.
+- R40: a declared command runs code of the worktree that the Executor can edit, as `node --test` does.
 
 ## [0.5.2] - 2026-12-07
 
