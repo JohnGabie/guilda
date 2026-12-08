@@ -103,6 +103,35 @@ export function normalizeRepo(value) {
   return null;
 }
 
+/** The most entries of supervisor.runCommands. */
+export const RUN_COMMANDS_MAX = 20;
+/** One entry of supervisor.runCommands: words of letters, digits, `.`, `/`, `_`, `-`, one space between words. */
+const RUN_COMMAND_ENTRY = /^[A-Za-z0-9._/-]+(?: [A-Za-z0-9._/-]+)*$/;
+/** True when the entry is a plain string of words with no `..` part and no leading `-`. */
+const runCommandOk = (e) => typeof e === 'string' && RUN_COMMAND_ENTRY.test(e) && !e.split(/[ /]/).includes('..') && !e.startsWith('-');
+
+/** A reason string when supervisor.runCommands is not valid, else null. */
+export function runCommandsProblem(list) {
+  if (!Array.isArray(list)) return 'supervisor.runCommands must be an array of command prefixes';
+  if (list.length > RUN_COMMANDS_MAX) return `supervisor.runCommands has more than ${RUN_COMMANDS_MAX} entries`;
+  const i = list.findIndex((e) => !runCommandOk(e));
+  return i < 0 ? null : `supervisor.runCommands[${i}] must be a plain string of words (letters, digits, . / _ -, space)`;
+}
+
+/**
+ * The valid command prefixes of supervisor.runCommands of a project (fail closed): a bad entry, the entries past the
+ * limit and an unreadable config give no prefix. Never throws.
+ */
+export function runCommands(projectDir) {
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(projectDir, '.guilda', 'config.json'), 'utf8'));
+    const list = c?.supervisor?.runCommands;
+    return Array.isArray(list) ? list.slice(0, RUN_COMMANDS_MAX).filter(runCommandOk) : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * The strict check of config-write and config-check (D40). Return a reason string when the config is invalid,
  * or null when it is valid. It runs checkSchema, then it checks the defaulted fields. A missing defaulted field
@@ -123,6 +152,10 @@ export function checkStrict(c) {
   }
   if (c.supervisor !== undefined && (!isObject(c.supervisor) || (c.supervisor.autoStart !== undefined && typeof c.supervisor.autoStart !== 'boolean'))) {
     return 'supervisor.autoStart must be a boolean';
+  }
+  if (c.supervisor !== undefined && c.supervisor.runCommands !== undefined) {
+    const bad = runCommandsProblem(c.supervisor.runCommands);
+    if (bad) return bad;
   }
   if (c.schemaVersion !== undefined && !(Number.isInteger(c.schemaVersion) && c.schemaVersion > 0)) {
     return 'schemaVersion must be a positive integer';

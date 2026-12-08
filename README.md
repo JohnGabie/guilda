@@ -72,6 +72,7 @@ The Architect also starts it at the next session after a restart of the machine.
 
 The config key `supervisor.autoStart` has the default `true`. Set it to `false` to turn the automatic start off.
 You can also run the launcher yourself with `start`, `stop` and `status`.
+The optional key `supervisor.runCommands` lists command prefixes (at most 20) that the agents of a run may use, for example `["scripts/dev/node-test.sh", "cargo test"]`.
 
 The supervisor claims the queue and dispatches each task of the plan. It saves the work of an agent
 before it stops that agent. It sends each message for you to the Architect. It never merges into `main`, tags or pushes.

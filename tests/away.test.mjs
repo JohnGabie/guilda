@@ -298,7 +298,7 @@ const LIT = {
   shellWord: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); shell words (set, export, eval, source) are not allowed.',
   assignment: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); no VAR=value word; pass the value as an argument.',
   open: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); the program word must be literal, with no variable, glob or brace.',
-  program: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); this program is not on the list.',
+  program: 'R40: under the supervisor run, run one simple command per Bash call with a program from the allow list (node, git, ls, cat, pwd, echo, grep, head, tail, wc, diff, mkdir, find); this program is not on the list of the run; the Architect can add its command prefix to supervisor.runCommands in .guilda/config.json.',
   find: 'R40: under the supervisor run, find may not run a program or write a file (no -exec, -delete, -fprint).',
   claude: 'R40: under the supervisor run, claude runs only "claude plugin eval ..." with no permission, tool or plugin flag.',
   node: 'R40: under the supervisor run, node runs only "node --test <files>" or a script of the plugin scripts folder. Use no flag that loads or runs other code.',

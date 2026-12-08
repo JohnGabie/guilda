@@ -13,7 +13,7 @@ import { readState, readJournal, readClaim, touchClaim, BUSY_STATES, WORK_ID } f
 import { readFacts, nextStep, writeSummary, SUPERVISOR } from './lib/tick.mjs';
 import { appendMessage, computeHops } from './lib/bus.mjs';
 import { readUsage } from './lib/usage.mjs';
-import { projectState } from './lib/project.mjs';
+import { projectState, runCommands } from './lib/project.mjs';
 import { mainRoot, SESSION_UUID } from './lib/resume.mjs';
 import { readLimit } from './lib/usage-limit.mjs';
 import { IGNORED } from './lib/violations.mjs';
@@ -121,6 +121,8 @@ function allowedTools(projectRoot) {
     `Bash(bash ${path.join(PLUGIN_ROOT, 'skills', 'architect', 'scripts', 'task-brief')}:*)`,
     ...GIT_SUBCOMMANDS.map((s) => `Bash(git ${s}:*)`),
     'Bash(node --test:*)',
+    // The command prefixes of the project (supervisor.runCommands): as written, and for a path entry also under the project root.
+    ...runCommands(projectRoot).flatMap((c) => [`Bash(${c}:*)`, ...(c.includes('/') ? [`Bash(${path.join(projectRoot, c)}:*)`] : [])]),
     // A leading `/` before an absolute path makes an absolute path rule. Only the worktree roots: never the project folder.
     ...[path.join(projectRoot, PROJECT_WORKTREES), worktrees].flatMap((d) => [`Write(/${d})`, `Edit(/${d})`, `Write(/${d}/**)`, `Edit(/${d}/**)`]),
     'Read',

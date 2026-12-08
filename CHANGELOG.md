@@ -8,6 +8,13 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ## [Unreleased]
 
+### Added
+
+- R40 (0.5.3-RUN): the key `supervisor.runCommands` in `.guilda/config.json` lists command prefixes. The agents of a
+  supervisor run may use each simple command that starts with a prefix, for example the test script of the project.
+  The wrapper adds one allow rule for each prefix. A bad entry is ignored, and `config-check` reports it. `mktemp` is
+  on the program list of the role. The refusal text of an unknown program names the key.
+
 ### Fixed
 
 - R34, R39 (FM10): a find on a parent of the key folder or of the away folder passes for a subagent. The find must

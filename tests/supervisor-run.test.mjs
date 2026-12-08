@@ -54,8 +54,8 @@ const FLOOR_BUDGET = () => ({ advice: 'ok', fleet: { capacityUnits: 100, remaini
 const OK_BUDGET = () => ({ advice: 'ok', fleet: { capacityUnits: 100, remainingUnits: 80 }, resets: [], fetchedAt: nowIso() });
 
 /** A test project with a queue, run.json, a stub `claude` and a fake `cswap` on PATH. */
-function fixture({ tasks, plan, budget = null, git = false, role = 'supervisor' }) {
-  const config = budget ? { ...MINIMAL_CONFIG, usage: { source: 'cswap' } } : MINIMAL_CONFIG;
+function fixture({ tasks, plan, budget = null, git = false, role = 'supervisor', extraConfig = {} }) {
+  const config = { ...(budget ? { ...MINIMAL_CONFIG, usage: { source: 'cswap' } } : MINIMAL_CONFIG), ...extraConfig };
   const dir = tempProject({ config, git });
   const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda stub '));
   const bin = path.join(stubDir, 'bin');
@@ -759,4 +759,24 @@ test('alive is false for a pid with another start time', () => {
   assert.equal(alive(process.pid, `${start}0`), false);
   assert.equal(alive(process.pid, null), true);
   assert.equal(alive(0, null), false);
+});
+
+test('0.5.3-RUN: supervisor.runCommands adds one allow rule per prefix, and a path prefix also under the project root', { timeout: TIMEOUT }, async (t) => {
+  const fx = fixture({
+    tasks: { T1: 'done', T2: 'running' },
+    plan: [{ cmds: [claimCmd], end: 'term' }],
+    extraConfig: { supervisor: { runCommands: ['scripts/dev/node-test.sh', 'claude plugin validate', 'a; b'] } },
+  });
+  const w = startWrapper(t, fx);
+  await waitFor(() => ready(fx, 0), 'run 1 ready');
+  stopMarker(fx);
+  await w.exited;
+  const call = calls(fx)[0];
+  const allowed = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
+  const root = fs.realpathSync(fx.dir);
+  for (const rule of ['Bash(scripts/dev/node-test.sh:*)', `Bash(${root}/scripts/dev/node-test.sh:*)`, 'Bash(claude plugin validate:*)']) {
+    assert.ok(allowed.includes(rule), rule);
+  }
+  assert.equal(allowed.some((x) => x.includes('a; b')), false, 'a bad entry adds no rule');
+  assert.equal(allowed.includes('Bash'), false);
 });

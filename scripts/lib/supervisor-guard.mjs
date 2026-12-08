@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
 import { needsUserAction, currentBranch } from './away.mjs';
+import { runCommands } from './project.mjs';
 
 // The plugin root, from the location of this file (scripts/lib/), never from the hook input or the env (P3, P4).
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -52,7 +53,7 @@ const CONFIG_READ_MODS = /^(?:--show-origin|--show-scope|--global|--local|--syst
 // `git branch` flags that only read; each other flag writes (N2).
 const BRANCH_WRITE = /^(?:--force|--move|--delete|--copy|--set-upstream-to(?:=.*)?|--unset-upstream|--edit-description|--track(?:=.*)?|--no-track|-[A-Za-z]*[fMDmdCcut][A-Za-z]*)$/;
 // The role allow list (R40): the programs of the supervisor run and its agents, each as the literal first word.
-const ROLE_PROGRAMS = new Set(['node', 'git', 'ls', 'cat', 'pwd', 'echo', 'grep', 'head', 'tail', 'wc', 'diff', 'mkdir', 'find', 'claude']);
+const ROLE_PROGRAMS = new Set(['node', 'git', 'ls', 'cat', 'pwd', 'echo', 'grep', 'head', 'tail', 'wc', 'diff', 'mkdir', 'find', 'claude', 'mktemp']);
 // P4: the node flags that load or run other code than the script.
 const NODE_CODE_FLAGS = /^(?:-[A-Za-z]*[epr][A-Za-z]*|--eval|--print|--import|--require|--loader|--experimental-loader|--input-type)(?:=.*)?$/;
 // The flags that may follow `node --test` for the role; true when the flag takes a value.
@@ -575,6 +576,23 @@ function worktreeAdd(args, gitCwd, projectDir) {
   return abs !== null && homes.some((h) => strictlyInside(abs, h)) ? null : 'git worktree';
 }
 
+/** The programs that a runCommands prefix never opens: their own role rules always apply. */
+const RUN_COMMAND_RULED = new Set(['git', 'node', 'find']);
+
+/**
+ * True when the words of a simple command start with a prefix of supervisor.runCommands of the project. The first word
+ * is the prefix word, with a leading `./` allowed, or for a path prefix its absolute path under the project root.
+ */
+function runCommandMatch(words, projectDir) {
+  return runCommands(projectDir).some((entry) => {
+    const prefix = entry.split(' ');
+    if (RUN_COMMAND_RULED.has(prefix[0]) || prefix.length > words.length) return false;
+    if (!prefix.slice(1).every((w, i) => w === words[i + 1])) return false;
+    const first = words[0].startsWith('./') ? words[0].slice(2) : words[0];
+    return first === prefix[0] || (prefix[0].includes('/') && words[0] === path.join(path.resolve(projectDir), prefix[0]));
+  });
+}
+
 /**
  * The shape refusal of a command of the supervisor role (the allow list, R40), or the words of its one simple command.
  * 1. One simple command: no list, pipe, background, newline, subshell, group, substitution, `$'...'`, process
@@ -584,7 +602,7 @@ function worktreeAdd(args, gitCwd, projectDir) {
  * 3. The program word is on ROLE_PROGRAMS (or the task-brief form of `bash`).
  * An open word stays possible as an argument.
  */
-function roleShape(command, cwd) {
+function roleShape(command, cwd, projectDir = cwd) {
   if (SHAPE_EXPANSIONS.test(command)) return { refused: 'shell syntax' };
   const bare = command.replace(/'[^']*'/g, ' ').replace(/"(?:[^"\\]|\\.)*"/g, ' ').replace(/(^|\s)2>&1(?=\s|$)/g, '$1');
   if (SHAPE_SYNTAX.test(bare)) return { refused: 'shell syntax' };
@@ -595,6 +613,7 @@ function roleShape(command, cwd) {
   if (SHELL_WORDS.has(words[0])) return { refused: 'shell word' };
   if (words.some((w) => ASSIGNMENT.test(w))) return { refused: 'assignment' };
   if (OPEN_CHARS.test(words[0])) return { refused: 'open program word' };
+  if (runCommandMatch(words, projectDir)) return { words, runCommand: true };
   if (!ROLE_PROGRAMS.has(words[0]) && !taskBrief(words, cwd)) return { refused: 'program' };
   return { words };
 }
@@ -608,9 +627,11 @@ const pluginEvalOnly = (words) => words[1] === 'plugin' && words[2] === 'eval' &
  * `claude` runs only `claude plugin eval ...`. Else the action of needsUserAction (a council open, a report send).
  */
 export function roleAction(command, cwd, projectDir = cwd) {
-  const shape = roleShape(command, cwd);
+  const shape = roleShape(command, cwd, projectDir);
   if (shape.refused) return shape.refused;
   const { words } = shape;
+  // A command of supervisor.runCommands has its own allow rule; the user items below still apply.
+  if (shape.runCommand) return needsUserAction(command, cwd);
   if (words[0] === 'git') return gitCall(words, 0, { cwd, placed: false, projectDir });
   if (words[0] === 'find' && words.some((w) => FIND_WRITES.test(w))) return 'find';
   if (words[0] === 'claude' && !pluginEvalOnly(words)) return 'claude';
@@ -628,7 +649,7 @@ const ROLE_REASONS = {
   'shell word': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; shell words (set, export, eval, source) are not allowed.`,
   assignment: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; no VAR=value word; pass the value as an argument.`,
   'open program word': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; the program word must be literal, with no variable, glob or brace.`,
-  program: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; this program is not on the list.`,
+  program: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; this program is not on the list of the run; the Architect can add its command prefix to supervisor.runCommands in .guilda/config.json.`,
   find: 'R40: under the supervisor run, find may not run a program or write a file (no -exec, -delete, -fprint).',
   claude: 'R40: under the supervisor run, claude runs only "claude plugin eval ..." with no permission, tool or plugin flag.',
   node: 'R40: under the supervisor run, node runs only "node --test <files>" or a script of the plugin scripts folder. Use no flag that loads or runs other code.',
@@ -638,5 +659,6 @@ const ROLE_GIT_REASON =
 
 /** The deny reason for a refusal class of roleAction (R40): short, names the rule and what to do. */
 export function roleReason(action) {
+  if (action === 'git diff') return `${ROLE_GIT_REASON} git diff --output writes a file: print the diff to stdout, or use the review-package script.`;
   return ROLE_REASONS[action] ?? ROLE_GIT_REASON;
 }
