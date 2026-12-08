@@ -249,7 +249,11 @@ function literalVariables(command, closed = null) {
   if (closed === null) {
     // A command that sets or reads IFS (IFS=, export IFS, declare IFS, local IFS, unset IFS, read -d) can split any value:
     // no variable is literal then (R36, fail closed).
-    if (/\bIFS\b|\bread\b[^;&|\n]*\s-\w*d/.test(command)) return new Map();
+    // The test reads the text without its quote characters and backslashes, so `IF''S` and `IF\S` are IFS too. A command
+    // that sets a variable by name (declare -n, local -n, typeset -n, printf -v, read, mapfile, readarray) can set IFS
+    // from a name that this reader cannot see (R36, fail closed).
+    const bare = command.replace(/['"\\]/g, '');
+    if (/\bIFS\b|\b(?:declare|local|typeset)\s+(?:-\w+\s+)*-\w*n|\bprintf\s+-v|\b(?:read|mapfile|readarray)\b/.test(bare)) return new Map();
     // A folder part may name only a variable whose value is one simple word of [A-Za-z0-9_./-] (a leading `~/` is
     // also simple): any other character
     // (a blank, a quote, `:` or `,` with IFS, `#`, `;`) can make the text after the variable a different word (R36).

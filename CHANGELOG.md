@@ -19,11 +19,13 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
   open script word. `E=$DIR/name` is read by its base name only when the folder part is literal. `$E --sv goal-list`
   of another project passes. The queue script, the queue files and the launcher keep the refusal.
 - R32 (FM10): a `{` alone in a quoted heredoc body is not a write target. `case` is a reserved word only at the start
-  of a simple command and outside quotes. After a program, an assignment, `||` or `&&`, or inside a quoted text, it is
-  a word, so the call that follows is checked. The patterns of a real `case` clause are not a queue call.
+  of a simple command and outside quotes. After a program, an assignment, `||` or `&&`, it is a word, so the call that
+  follows is checked. The patterns of a real `case` clause are not a queue call. The reader blanks no pattern when the
+  text has a `#`, a here string, a substitution inside a quoted text, or a heredoc word that is not simple.
 - R36 (FM10): a variable is a literal folder only when its value is one simple word of letters, digits, `_`, `.`, `/`
-  and `-` (a leading `~/` is also simple). Any other character keeps the refusal. A command that sets or reads IFS
-  has no literal variable. A value that names the launcher keeps the refusal too.
+  and `-` (a leading `~/` is also simple). Any other character keeps the refusal. No variable is literal when the text,
+  with its quote marks and backslashes removed, holds `IFS`, `declare -n`, `local -n`, `typeset -n`,
+  `printf -v`, `read`, `mapfile` or `readarray`. A value that names the launcher keeps the refusal too.
 - R39 (FM10): `node --check`, `sleep`, `date`, a plain `sed` print and a glob that ends with `/` are no run of the
   away script. A `python3 -` script from a heredoc is no run of it. Real away reads and runs keep the refusal.
 - R34, R38, R39 (FM10): the body of a quoted heredoc that cat or tee copies is data. A command that writes a file
@@ -63,6 +65,12 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
   file as its next word. A NUL or another control character keeps every body.
 - R39 (F5): a Bash read of the away script source (cat, grep, git diff) passes for an agent. An interpreter, a module
   load, a wrapper, a substitution, a variable or a glob keeps the refusal.
+
+### Known limits
+
+- R32, R34, R36, R38, R39: these checks read shell text. Shell text cannot be fully parsed. A command written on
+  purpose to hide its effect can still pass. The hooks refuse each plain form. Lab SEC-1 records the design that moves
+  the enforcement to the operating system.
 
 ## [0.5.2] - 2026-12-07
 

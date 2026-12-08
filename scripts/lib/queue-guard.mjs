@@ -558,6 +558,14 @@ function blankCasePatterns(command) {
   // `then`, `do` or `else`. After a program or an assignment it is a word, and its `in` is no clause.
   const head = /(?:^|[;&|\n({]|\b(?:then|do|else)\b)\s*(case)\s+(?:"[^"]*"|'[^']*'|[^\s;|&]+)\s+in\b/g;
   const quoted = quotedMask(command);
+  // The quote reader (quotedMask) is wrong in some texts: a `#` comment, a here string, a substitution inside a quoted
+  // text, a heredoc word that is not simple ('W', "W" or [A-Za-z0-9_]+). In these texts no pattern is blanked (R32).
+  const heredocWords = [...command.matchAll(/<<(?!<)-?[ \t]*([^\s;&|()<>]*)/g)];
+  const simpleWord = (w) => /^(?:'[^'\n]+'|"[^"\n]+"|\w+)$/.test(w) && !/[$`\\]/.test(w);
+  if (command.includes('#') || command.includes('<<<') || !heredocWords.every((m) => simpleWord(m[1]))) return command;
+  for (let k = 0; k < command.length; k += 1) {
+    if (quoted[k] && (command[k] === '`' || (command[k] === '$' && command[k + 1] === '('))) return command;
+  }
   let out = '';
   let at = 0;
   for (let m = head.exec(command); m !== null; m = head.exec(command)) {

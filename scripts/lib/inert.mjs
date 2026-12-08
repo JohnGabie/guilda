@@ -232,13 +232,15 @@ const RUN_LIMIT = 200000;
 // a file (it can be a wrapper: `prlimit sh f`). Left out on purpose: tar (-I, --to-command, --checkpoint-action), zip
 // (-TT), wget (--use-askpass), install (--strip-program), sort (--compress-program), curl (--ntlm-wb runs a helper).
 // Reasons: the shell builtins and file tools (: cd pushd popd mkdir rmdir rm cp mv ln touch truncate mktemp tee sleep
-// chown chgrp) only move or write files; export unset set local declare typeset readonly shift read umask exit return
-// break continue only set shell state; unzip, gzip and gunzip have no run option; the sums, dumps and text filters
-// (sha1sum sha512sum xxd od hexdump rev tac paste comm join fold column seq yes) only print; whoami id uname hostname
-// which whereis type du df ps tty only report.
+// chown chgrp) only move or write files; export set readonly shift umask exit return break continue only set shell state
+// (each checked in bash with an array subscript that holds a substitution: none evaluates it). declare, typeset, local,
+// read and unset are NOT here: bash evaluates an array subscript in their operands, so `unset 'a[$(sh r.sh)]'` runs a
+// written script (0.5.3 round 5). Any program of that kind counts as a runner when the command writes a file. unzip,
+// gzip and gunzip have no run option; the sums, dumps and text filters (sha1sum sha512sum xxd od hexdump rev tac paste
+// comm join fold column seq yes) only print; whoami id uname hostname which whereis type du df ps tty only report.
 const NO_RUN = new Set([
   ':', 'cd', 'pushd', 'popd', 'mkdir', 'rmdir', 'rm', 'cp', 'mv', 'ln', 'touch', 'truncate', 'mktemp', 'tee', 'sleep',
-  'export', 'unset', 'set', 'local', 'declare', 'typeset', 'readonly', 'shift', 'read', 'umask', 'exit', 'return', 'break',
+  'export', 'set', 'readonly', 'shift', 'umask', 'exit', 'return', 'break',
   'continue', 'unzip', 'gzip', 'gunzip', 'chown', 'chgrp', 'sha1sum', 'sha512sum', 'xxd',
   'od', 'hexdump', 'rev', 'tac', 'paste', 'comm', 'join', 'fold', 'column', 'seq', 'yes', 'whoami', 'id', 'uname', 'hostname',
   'which', 'whereis', 'type', 'du', 'df', 'ps', 'tty',
