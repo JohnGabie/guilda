@@ -500,6 +500,56 @@ function nodeScriptAt(rest, nodeAt) {
 }
 
 /**
+ * One flag for each character of the text: true when it is inside single quotes, double quotes or a $'...' word. A
+ * heredoc body is skipped, not flagged. Fail closed: a quote that this reader cannot close marks the rest of the text as quoted, and a
+ * quoted `case` then is no clause (R32).
+ */
+function quotedMask(command) {
+  const mask = new Array(command.length).fill(false);
+  const heredocs = [];
+  let i = 0;
+  const mark = (from, to) => { for (let k = from; k < to && k < command.length; k += 1) mask[k] = true; };
+  while (i < command.length) {
+    const ch = command[i];
+    if (ch === '\\') { i += 2; continue; }
+    if (ch === "'" || ch === '"' || (ch === '$' && command[i + 1] === "'")) {
+      const ansi = ch === '$';
+      const q = ansi ? "'" : ch;
+      let j = i + (ansi ? 2 : 1);
+      while (j < command.length && command[j] !== q) j += command[j] === '\\' && (q === '"' || ansi) ? 2 : 1;
+      mark(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    if (ch === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
+      const m = /^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([\w.-]+))/.exec(command.slice(i));
+      if (m) heredocs.push({ dash: m[1] === '-', word: m[2] ?? m[3] ?? m[4] });
+      i += m ? m[0].length : 2;
+      continue;
+    }
+    if (ch === '\n' && heredocs.length > 0) {
+      let at = i + 1;
+      for (const h of heredocs.splice(0)) {
+        for (;;) {
+          if (at >= command.length) break;
+          const nl = command.indexOf('\n', at);
+          const end = nl < 0 ? command.length : nl;
+          const line = command.slice(at, end);
+          at = nl < 0 ? command.length : nl + 1;
+          if ((h.dash ? line.replace(/^\t+/, '') : line) === h.word) break;
+        }
+        // The body is skipped (its quotes are no quotes of the command) and stays unmarked: a body that goes to an
+        // interpreter is read with its `case` clauses (fm10-r2-c pins it).
+      }
+      i = at;
+      continue;
+    }
+    i += 1;
+  }
+  return mask;
+}
+
+/**
  * The text with the pattern list of each `case` clause blanked (FM10): `case $a in "$r"|"$r"/*) ...` names words to
  * match, and runs none of them. A pattern with a substitution or a backtick runs, so it stays. An unclosed clause stays.
  */
@@ -507,10 +557,13 @@ function blankCasePatterns(command) {
   // `case` is a reserved word only at the start of a simple command: after the start, `;`, `&`, `|`, a newline, `(`, `{`,
   // `then`, `do` or `else`. After a program or an assignment it is a word, and its `in` is no clause.
   const head = /(?:^|[;&|\n({]|\b(?:then|do|else)\b)\s*(case)\s+(?:"[^"]*"|'[^']*'|[^\s;|&]+)\s+in\b/g;
+  const quoted = quotedMask(command);
   let out = '';
   let at = 0;
   for (let m = head.exec(command); m !== null; m = head.exec(command)) {
     if (m.index < at) continue;
+    // A `case` inside quotes is text, not a reserved word (R32).
+    if (quoted[m.index + m[0].indexOf('case')]) continue;
     out += command.slice(at, m.index + m[0].length);
     at = m.index + m[0].length;
     for (;;) {

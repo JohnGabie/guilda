@@ -247,9 +247,13 @@ function literalBaseName(value, closed = new Set()) {
 function literalVariables(command, closed = null) {
   // First pass: the variables with a fully literal value. Second pass: a folder part may name only those (R36).
   if (closed === null) {
-    // A folder part may name only a variable whose value is one plain word: a blank, a quote, a `#`, a `;` or another
-    // shell character in the value makes the text after the variable a different command or word (R36).
-    const plain = (words) => words.length === 1 && !/[\s'"`()\\;&|<>#$*?[\]{}!]/.test(words[0]);
+    // A command that sets or reads IFS (IFS=, export IFS, declare IFS, local IFS, unset IFS, read -d) can split any value:
+    // no variable is literal then (R36, fail closed).
+    if (/\bIFS\b|\bread\b[^;&|\n]*\s-\w*d/.test(command)) return new Map();
+    // A folder part may name only a variable whose value is one simple word of [A-Za-z0-9_./-] (a leading `~/` is
+    // also simple): any other character
+    // (a blank, a quote, `:` or `,` with IFS, `#`, `;`) can make the text after the variable a different word (R36).
+    const plain = (words) => words.length === 1 && /^(?:~\/)?[A-Za-z0-9_./-]+$/.test(words[0]);
     closed = new Set([...literalVariables(command, new Set())].filter(([, words]) => plain(words)).map(([name]) => name));
   }
   const values = new Map();

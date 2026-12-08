@@ -227,12 +227,19 @@ export function isAllInert(command, opts = {}) {
 // true when any simple command can run a file or a text, or when this reader is unsure (fail closed).
 const SUB_MARK = '\u0001';
 const RUN_LIMIT = 200000;
-// Programs that can write or move a file but never run a file, a text or a program that they get. Any other program that
-// is not a known runner counts as a runner when the command writes a file (it can be a wrapper: `prlimit sh f`).
+// Programs that can write or move a file but have no option that runs a program, a shell text or a hook (checked against
+// each man page, 0.5.3 round 4). Any other program that is not a known runner counts as a runner when the command writes
+// a file (it can be a wrapper: `prlimit sh f`). Left out on purpose: tar (-I, --to-command, --checkpoint-action), zip
+// (-TT), wget (--use-askpass), install (--strip-program), sort (--compress-program), curl (--ntlm-wb runs a helper).
+// Reasons: the shell builtins and file tools (: cd pushd popd mkdir rmdir rm cp mv ln touch truncate mktemp tee sleep
+// chown chgrp) only move or write files; export unset set local declare typeset readonly shift read umask exit return
+// break continue only set shell state; unzip, gzip and gunzip have no run option; the sums, dumps and text filters
+// (sha1sum sha512sum xxd od hexdump rev tac paste comm join fold column seq yes) only print; whoami id uname hostname
+// which whereis type du df ps tty only report.
 const NO_RUN = new Set([
-  ':', 'cd', 'pushd', 'popd', 'mkdir', 'rmdir', 'rm', 'cp', 'mv', 'ln', 'touch', 'truncate', 'install', 'mktemp', 'tee', 'sleep',
+  ':', 'cd', 'pushd', 'popd', 'mkdir', 'rmdir', 'rm', 'cp', 'mv', 'ln', 'touch', 'truncate', 'mktemp', 'tee', 'sleep',
   'export', 'unset', 'set', 'local', 'declare', 'typeset', 'readonly', 'shift', 'read', 'umask', 'exit', 'return', 'break',
-  'continue', 'sort', 'curl', 'wget', 'tar', 'unzip', 'gzip', 'gunzip', 'zip', 'chown', 'chgrp', 'sha1sum', 'sha512sum', 'xxd',
+  'continue', 'unzip', 'gzip', 'gunzip', 'chown', 'chgrp', 'sha1sum', 'sha512sum', 'xxd',
   'od', 'hexdump', 'rev', 'tac', 'paste', 'comm', 'join', 'fold', 'column', 'seq', 'yes', 'whoami', 'id', 'uname', 'hostname',
   'which', 'whereis', 'type', 'du', 'df', 'ps', 'tty',
 ]);

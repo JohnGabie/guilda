@@ -19,15 +19,18 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
   open script word. `E=$DIR/name` is read by its base name only when the folder part is literal. `$E --sv goal-list`
   of another project passes. The queue script, the queue files and the launcher keep the refusal.
 - R32 (FM10): a `{` alone in a quoted heredoc body is not a write target. `case` is a reserved word only at the start
-  of a simple command. After a program, an assignment, `||` or `&&` it is a word, so the call that follows is checked.
-  The patterns of a real `case` clause are not a queue call.
-- R36 (FM10): a variable is a literal folder only when its value is one plain word. A value with a blank, a quote, a
-  `#`, a `;` or another shell character keeps the refusal. A value that names the launcher keeps it too.
+  of a simple command and outside quotes. After a program, an assignment, `||` or `&&`, or inside a quoted text, it is
+  a word, so the call that follows is checked. The patterns of a real `case` clause are not a queue call.
+- R36 (FM10): a variable is a literal folder only when its value is one simple word of letters, digits, `_`, `.`, `/`
+  and `-` (a leading `~/` is also simple). Any other character keeps the refusal. A command that sets or reads IFS
+  has no literal variable. A value that names the launcher keeps the refusal too.
 - R39 (FM10): `node --check`, `sleep`, `date`, a plain `sed` print and a glob that ends with `/` are no run of the
   away script. A `python3 -` script from a heredoc is no run of it. Real away reads and runs keep the refusal.
 - R34, R38, R39 (FM10): the body of a quoted heredoc that cat or tee copies is data. A command that writes a file
   and can run it keeps every body. An unknown program counts as a runner when the command writes a file
-  (`prlimit sh f`, `xvfb-run sh f`, `uv run`, `direnv exec`). `cd`, `mkdir`, `rm`, `cp`, `tee` and the like do not.
+  (`prlimit sh f`, `xvfb-run sh f`, `uv run`, `direnv exec`). Programs with no option that runs a program do not
+  (`cd`, `mkdir`, `rm`, `cp`, `tee`). `tar`, `zip`, `wget`, `install`, `sort` and `curl` have such an option, so they
+  count as runners.
   A heredoc word with a quoted part keeps its body in the checked text.
 - R34 (FM10): the key folder check reads only the folder operands of find, rg, fd and grep -r. It does not read the
   values of their options.
