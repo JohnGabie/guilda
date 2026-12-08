@@ -227,6 +227,15 @@ export function isAllInert(command, opts = {}) {
 // true when any simple command can run a file or a text, or when this reader is unsure (fail closed).
 const SUB_MARK = '\u0001';
 const RUN_LIMIT = 200000;
+// Programs that can write or move a file but never run a file, a text or a program that they get. Any other program that
+// is not a known runner counts as a runner when the command writes a file (it can be a wrapper: `prlimit sh f`).
+const NO_RUN = new Set([
+  ':', 'cd', 'pushd', 'popd', 'mkdir', 'rmdir', 'rm', 'cp', 'mv', 'ln', 'touch', 'truncate', 'install', 'mktemp', 'tee', 'sleep',
+  'export', 'unset', 'set', 'local', 'declare', 'typeset', 'readonly', 'shift', 'read', 'umask', 'exit', 'return', 'break',
+  'continue', 'sort', 'curl', 'wget', 'tar', 'unzip', 'gzip', 'gunzip', 'zip', 'chown', 'chgrp', 'sha1sum', 'sha512sum', 'xxd',
+  'od', 'hexdump', 'rev', 'tac', 'paste', 'comm', 'join', 'fold', 'column', 'seq', 'yes', 'whoami', 'id', 'uname', 'hostname',
+  'which', 'whereis', 'type', 'du', 'df', 'ps', 'tty',
+]);
 const PLAIN_DELIMITER = /^(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n$`\\]+)"|\\(\w+)|(\w+))(?=[\s;&|()<>]|$)/;
 // Programs that run a file, a text or another program that they get.
 const RUNNERS = new Set([
@@ -482,7 +491,8 @@ function segmentRuns(seg, vars, writes) {
   }
   if (norm === 'chmod') return args.some((a) => !a.startsWith('-') && /^[ugoa]*[+=][rwst]*x|^[0-7]*[1357][0-7]?$/.test(a.replace(/['"]/g, '')));
   if (norm === 'sort') return /--comp/.test(seg.text);
-  return false;
+  // A program that this reader does not know can run a file that the command wrote (prlimit sh f, xvfb-run sh f).
+  return writes && !NO_RUN.has(norm);
 }
 
 // Shells that run a file operand.
@@ -533,4 +543,50 @@ export function mayRunWrittenText(command) {
   } catch {
     return true;
   }
+}
+
+const FIND_RUNS_OR_WRITES = /^-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls|files0-from)$/;
+const FIND_HARD_WORDS = /^(?:!|-not|,|\(|\)|\\\(|\\\))$/;
+const FIND_ACTION = /^-(?:print0?|ls|printf)$/;
+
+/** The expression of a find call: the words after its options and its start points. */
+function findExpression(args) {
+  let i = 0;
+  while (i < args.length && (/^-[HLP]$/.test(args[i]) || /^-O\d$/.test(args[i]))) i += 1;
+  if (args[i] === '-D') i += 2;
+  while (i < args.length && !/^[-(!)]/.test(args[i])) i += 1;
+  return args.slice(i);
+}
+
+/**
+ * True when a find call can print only names that `mayName(pattern)` says they cannot match, and runs and writes
+ * nothing: no run or write action, no `!`, `-not`, `(` or `,`, and a `-name` or `-iname` that cannot match such a name.
+ * Find reads its tests from left to right: each print action (-print, -print0, -ls, -printf) must come after that
+ * name test, or it prints each file before the test. One `-o` is read only in the form
+ * `TESTS -prune -o TESTS -print`, where the left side prints nothing. Fails closed.
+ */
+export function findNamesOnly(args, mayName) {
+  const expr = findExpression(args);
+  if (expr.some((w) => FIND_RUNS_OR_WRITES.test(w) || FIND_HARD_WORDS.test(w))) return false;
+  const ors = expr.map((w, i) => (w === '-o' || w === '-or' ? i : -1)).filter((i) => i >= 0);
+  if (ors.length > 1) return false;
+  let tail = expr;
+  if (ors.length === 1) {
+    const left = expr.slice(0, ors[0]);
+    tail = expr.slice(ors[0] + 1);
+    if (left[left.length - 1] !== '-prune' || left.some((w) => FIND_ACTION.test(w))) return false;
+    if (!tail.some((w) => w === '-print' || w === '-print0')) return false;
+  }
+  let safe = false;
+  for (let i = 0; i < tail.length; i += 1) {
+    const w = tail[i];
+    if (w === '-name' || w === '-iname') {
+      if (typeof tail[i + 1] === 'string' && !mayName(tail[i + 1])) safe = true;
+      i += 1;
+    } else if (w === '-printf') {
+      if (!safe) return false;
+      i += 1;
+    } else if (FIND_ACTION.test(w) && !safe) return false;
+  }
+  return safe;
 }

@@ -504,7 +504,9 @@ function nodeScriptAt(rest, nodeAt) {
  * match, and runs none of them. A pattern with a substitution or a backtick runs, so it stays. An unclosed clause stays.
  */
 function blankCasePatterns(command) {
-  const head = /\bcase\s+(?:"[^"]*"|'[^']*'|[^\s;|&]+)\s+in\b/g;
+  // `case` is a reserved word only at the start of a simple command: after the start, `;`, `&`, `|`, a newline, `(`, `{`,
+  // `then`, `do` or `else`. After a program or an assignment it is a word, and its `in` is no clause.
+  const head = /(?:^|[;&|\n({]|\b(?:then|do|else)\b)\s*(case)\s+(?:"[^"]*"|'[^']*'|[^\s;|&]+)\s+in\b/g;
   let out = '';
   let at = 0;
   for (let m = head.exec(command); m !== null; m = head.exec(command)) {

@@ -10,52 +10,56 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ### Fixed
 
-- R39 (FM10): a find over a parent of the away folder passes for a subagent when it only lists names that the away state cannot have, as for R34. A find with `-exec`, `-delete`, a negation, an `-o` that is no `-prune -o`, a name that can match an away file, or a start point inside the away folder stays refused.
-- R32, R36 (FM10): a variable is a program only in the command position or after a wrapper, a JSON argument is not an open script word, and `E=$DIR/name` is read by its literal base name. `$E --sv goal-list '{"session":"s"}'` of another project passes; the queue script, the queue files and the launcher stay refused.
-  `E=$R/name` is read by its base name only when the folder part is literal or names a literal variable. A lone `{` in a quoted heredoc body is not a write target. A `case` pattern is not a queue call.
-- R39 (FM10): a glob that ends with `/`, `node --check`, `sleep`, `date`, a plain `sed` print and a `python3 -` script
-  from a here-document no longer make a read-only text count as a run of the away script. Real away reads and runs stay refused.
-  The body of a quoted heredoc that cat or tee copies is data, unless the command writes a text and runs it.
-- R38 (FM10): the usage tool word is refused as a command, not as a word. A grep pattern, a commit text, an echo text,
-  a quoted heredoc body that cat copies, and an interpreter body with no process-run API are data.
-  A call shape (the tool, then switch, list, login, logout, add, remove, use or run) stays refused in each of them.
-  A command that writes a text and runs it keeps every word. A body with a process-run API keeps the word.
+- R34, R39 (FM10): a find on a parent of the key folder or of the away folder passes for a subagent. The find must
+  print only names that the state cannot have. Find reads its tests from left to right. Each print action (`-print`,
+  `-print0`, `-ls`, `-printf`) must come after the name test. `-exec`, `-delete`, `-fprint`, a negation, a `(` or a `,`
+  keeps the refusal. An `-o` is read only as `TESTS -prune -o TESTS -print`. A start point inside the folder keeps the
+  refusal. R34 and R39 share one function.
+- R32, R36 (FM10): a variable is a program only in the command position or after a wrapper. A JSON argument is not an
+  open script word. `E=$DIR/name` is read by its base name only when the folder part is literal. `$E --sv goal-list`
+  of another project passes. The queue script, the queue files and the launcher keep the refusal.
+- R32 (FM10): a `{` alone in a quoted heredoc body is not a write target. `case` is a reserved word only at the start
+  of a simple command. After a program, an assignment, `||` or `&&` it is a word, so the call that follows is checked.
+  The patterns of a real `case` clause are not a queue call.
+- R36 (FM10): a variable is a literal folder only when its value is one plain word. A value with a blank, a quote, a
+  `#`, a `;` or another shell character keeps the refusal. A value that names the launcher keeps it too.
+- R39 (FM10): `node --check`, `sleep`, `date`, a plain `sed` print and a glob that ends with `/` are no run of the
+  away script. A `python3 -` script from a heredoc is no run of it. Real away reads and runs keep the refusal.
+- R34, R38, R39 (FM10): the body of a quoted heredoc that cat or tee copies is data. A command that writes a file
+  and can run it keeps every body. An unknown program counts as a runner when the command writes a file
+  (`prlimit sh f`, `xvfb-run sh f`, `uv run`, `direnv exec`). `cd`, `mkdir`, `rm`, `cp`, `tee` and the like do not.
   A heredoc word with a quoted part keeps its body in the checked text.
-- R32, R38: the quoted text of an inert simple command is data (FM1 to FM4). An inert command has a first word that
-  never runs or loads an argument (grep, echo, head, cat, ls, and find with no `-exec`), no substitution, no heredoc,
-  no write to a file other than `/dev/null`, and no pipe into a program that can run its input. A grep pattern such
-  as `"a\|queue.mjs"` is no longer a queue script call; `grep "Files it may touch" .` is no longer a queue file write;
-  `find -path '*x/*'` is no longer a cswap glob. `echo '...' | bash`, `| xargs sh -c`, `echo ... > a.sh; bash a.sh`
-  and an escaped glob (`echo cs\?ap`) stay refused. Accepted limit: `| tee FILE` ends a pipe of inert commands.
-- R38: rule 3 reads a `[` as the shell does, so a Python list in a quoted heredoc to python3 is not a glob (FM4).
-- R39: a glob of a command that only reads (cat, wc, grep, ls, git diff, ...) lists files to read; it is no longer
-  taken as a run of the away script (FM5). A glob that a program can run (`ls scripts/* | xargs node`) stays refused.
-- ARC6: a brief with no field line at all is told the `Name: value` line form, not only the list of fields (FM6).
-- R34 (FM10): the key folder check reads only the folder operands of find, rg, fd and grep -r, not the values of their
-  options. A find on a parent folder that prints only names with no key name passes.
-  The body of a quoted heredoc to cat or tee is data. A command that writes a text and runs it keeps the body.
-  A heredoc word with a quoted part keeps its body in the checked text.
-
-- R38: a quoted Markdown link (`[Read docs](file.md)`) is data. In a quoted text, a `[` whose class closes only after a
-  separator is a literal character, and a closed class is also read as one word (lab HOOK-1, F1).
-- R38: rules 2 and 3 do not read the body of a quoted heredoc to cat or tee when the rest of the text has only safe
-  first words and plain words. A Python file written by a heredoc, then run, passes. Rule 1 still reads each body (F2).
-- R38: xargs with `-I`, `-i`, `-J` or `--replace` builds its command position from its input, so a glob that can
-  match cswap refuses the command (X1). The same holds for a wrapper after xargs with no command word after it
-  (`xargs env`, `xargs nohup`) and for parallel. The glob arguments of `npm exec`, `npm x` and `npm explore` are
-  checked as command words.
-- R32: after a literal `node` and its known options, the script word is the first other word. A variable argument of
-  another script is not a queue script call. A variable, a glob or an unknown option still counts (F4). A literal
-  queue script name after the script word (the argument of a launcher) still counts (A5).
-- R32, R38: a heredoc delimiter word ends only at a space, a tab, a new line or a shell operator. A text with a CR,
-  VT, FF or non-ASCII space keeps every heredoc body (A1).
-- R38: in a quoted text, only a shell separator makes a `[` literal (`:` and `=` do not), and the words inside a
-  class that is read as one part are read too (A2). A class with `[.x.]` or `[=x=]` is read as one character (A3).
-- R38: perl and ruby are not first words that let a heredoc body to cat or tee be dropped: perl runs the program of
-  a `#!` line (A4). node lets a body be dropped only with a script file as its next word, not an option such as
-  `--run` (B1). A NUL or another control character in the text also keeps every body (B3).
-- R39: a Bash read of the away script source (cat, grep, git diff) passes for an agent. A run form still refuses it:
-  an interpreter, a module load, a wrapper, a substitution, a variable or a glob (F5).
+- R34 (FM10): the key folder check reads only the folder operands of find, rg, fd and grep -r. It does not read the
+  values of their options.
+- R38 (FM10): the usage tool word is refused as a command, not as a word. These are data: a grep pattern, a commit
+  text and an echo text. So are a quoted heredoc body that cat copies and an interpreter body with no process-run API.
+  A call shape (the tool, then switch, list, login, logout, add, remove, use or run) keeps the refusal. A body with a
+  process-run API keeps the word.
+- R32, R38 (FM1 to FM4): the quoted text of an inert simple command is data. An inert command has a first word that
+  never runs or loads an argument (grep, echo, head, cat, ls, find with no `-exec`). It has no substitution, no
+  heredoc, no write to a file other than `/dev/null` and no pipe into a program that can run its input.
+  `echo '...' | bash`, `| xargs sh -c` and `echo ... > a.sh; bash a.sh` keep the refusal. Accepted limit: `| tee FILE`
+  ends a pipe of inert commands.
+- R38 (FM4): rule 3 reads a `[` as the shell does. A Python list in a quoted heredoc to python3 is not a glob.
+- R39 (FM5): a glob of a command that only reads (cat, wc, grep, ls, git diff) lists files to read. It is not a run
+  of the away script. A glob that a program can run (`ls scripts/* | xargs node`) keeps the refusal.
+- ARC6 (FM6): a brief with no field line gets the `Name: value` line form, not only the list of fields.
+- R38 (F1): a quoted Markdown link (`[Read docs](file.md)`) is data. In a quoted text, a `[` whose class closes only
+  after a separator is a literal character.
+- R38 (F2): rules 2 and 3 skip the body of a quoted heredoc to cat or tee. The rest of the text must have only safe
+  first words and plain words. Rule 1 still reads each body.
+- R38 (X1): xargs with `-I`, `-i`, `-J` or `--replace` builds its command position from its input. A glob that can
+  match the tool word refuses the command. The same holds for parallel and for a wrapper after xargs.
+- R32 (F4, A5): after a literal `node` and its known options, the script word is the first other word. A variable
+  argument of another script is not a queue script call. A variable, a glob or an unknown option still counts.
+- R32, R38 (A1): a heredoc delimiter word ends only at a space, a tab, a new line or a shell operator. A text with a
+  CR, VT, FF or non-ASCII space keeps every heredoc body.
+- R38 (A2, A3): in a quoted text, only a shell separator makes a `[` literal. The words inside a class that is read
+  as one part are read too. A class with `[.x.]` or `[=x=]` is read as one character.
+- R38 (A4, B1, B3): perl and ruby never let a heredoc body be dropped. A body is dropped for node only with a script
+  file as its next word. A NUL or another control character keeps every body.
+- R39 (F5): a Bash read of the away script source (cat, grep, git diff) passes for an agent. An interpreter, a module
+  load, a wrapper, a substitution, a variable or a glob keeps the refusal.
 
 ## [0.5.2] - 2026-12-07
 

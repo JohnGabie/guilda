@@ -8,7 +8,7 @@ import { scanText, globMatch } from '../lib/scan.mjs';
 import { findGitCommits, parseAddedLines, resolveDir, splitCommands, stripPrefix, isVariable } from '../lib/git-command.mjs';
 import { findCreatedFiles } from '../lib/shell-writes.mjs';
 import { queueFileWrites, queueScriptCall, queueClaimOnly, queueCallHasNow, liveClaim, isQueueFile, dropCopiedBodies } from '../lib/queue-guard.mjs';
-import { blankInertQuotes, mayRunWrittenText } from '../lib/inert.mjs';
+import { blankInertQuotes, findNamesOnly, mayRunWrittenText } from '../lib/inert.mjs';
 import { neutralizeToolWord } from '../lib/r38-data.mjs';
 import { busPaths, MAIN, COUNCIL_NAME, readLines, readMailbox, appendMessage } from '../lib/bus.mjs';
 import { redteamGuard } from '../lib/redteam-guard.mjs';
@@ -274,8 +274,6 @@ function grepOperands(args) {
 }
 
 // FM10: find actions that run a program or write a file, and the words that make a find expression hard to read.
-const FIND_RUNS_OR_WRITES = /^-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)$/;
-const FIND_HARD_WORDS = /^(?:!|-not|,|\(|\)|\\\(|\\\))$/;
 const KEY_FILE_NAME = /^[0-9a-f]{16}\.key$/;
 const KEY_NAMES = ['keys'];
 const KEY_FILE_SUFFIX = '.key';
@@ -296,35 +294,6 @@ function patternMayNameKey(pattern) {
     || KEY_FILE_SUFFIX.endsWith(tail)
     || (tail.endsWith(KEY_FILE_SUFFIX) && /^[0-9a-f]{1,16}$/.test(tail.slice(0, -KEY_FILE_SUFFIX.length)));
   return headOk && tailOk;
-}
-
-/** The expression of a find call: the words after its options and its start points. */
-function findExpression(args) {
-  let i = 0;
-  while (i < args.length && (/^-[HLP]$/.test(args[i]) || /^-O\d$/.test(args[i]))) i += 1;
-  if (args[i] === '-D') i += 2;
-  while (i < args.length && !/^[-(!)]/.test(args[i])) i += 1;
-  return args.slice(i);
-}
-
-/**
- * True when a find call can print only names that are no key folder or key file name, and runs and writes nothing:
- * no run or write action, no `!`, `-not`, `(` or `,`, and one `-name` or `-iname` that cannot match a key name. One
- * `-o` is read only in the form `TESTS -prune -o TESTS -print`, where the left side prints nothing. Fails closed.
- */
-function findNamesOnly(args) {
-  const expr = findExpression(args);
-  if (expr.some((w) => FIND_RUNS_OR_WRITES.test(w) || FIND_HARD_WORDS.test(w))) return false;
-  const ors = expr.map((w, i) => (w === '-o' || w === '-or' ? i : -1)).filter((i) => i >= 0);
-  if (ors.length > 1) return false;
-  let tail = expr;
-  if (ors.length === 1) {
-    const left = expr.slice(0, ors[0]);
-    tail = expr.slice(ors[0] + 1);
-    if (left[left.length - 1] !== '-prune' || left.some((w) => /^-(?:print0?|ls|printf)$/.test(w))) return false;
-    if (!tail.some((w) => w === '-print' || w === '-print0')) return false;
-  }
-  return tail.some((w, i) => (w === '-name' || w === '-iname') && typeof tail[i + 1] === 'string' && !patternMayNameKey(tail[i + 1]));
 }
 
 /**
@@ -459,7 +428,7 @@ function commandReachesKeyFolder(command, startCwd, folders, depth = 0) {
         const abs = resolve(a.replace(GLOB_CHAR, '\u0000').split('\u0000')[0] || '.');
         if (abs === null || !reachesKeyFolder(abs, folders)) return false;
         // A find on a parent folder that prints only names that no key file has reaches nothing.
-        return !(names[i] === 'find' && !inKeyFolder(abs, folders) && findNamesOnly(args));
+        return !(names[i] === 'find' && !inKeyFolder(abs, folders) && findNamesOnly(args, patternMayNameKey));
       })) return true;
     }
     if ((names[0] === 'cd' || names[0] === 'pushd') && rest.length > 1) {

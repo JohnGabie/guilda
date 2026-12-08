@@ -246,7 +246,12 @@ function literalBaseName(value, closed = new Set()) {
  */
 function literalVariables(command, closed = null) {
   // First pass: the variables with a fully literal value. Second pass: a folder part may name only those (R36).
-  if (closed === null) closed = new Set(literalVariables(command, new Set()).keys());
+  if (closed === null) {
+    // A folder part may name only a variable whose value is one plain word: a blank, a quote, a `#`, a `;` or another
+    // shell character in the value makes the text after the variable a different command or word (R36).
+    const plain = (words) => words.length === 1 && !/[\s'"`()\\;&|<>#$*?[\]{}!]/.test(words[0]);
+    closed = new Set([...literalVariables(command, new Set())].filter(([, words]) => plain(words)).map(([name]) => name));
+  }
   const values = new Map();
   const counts = new Map();
   for (const words of splitCommands(command)) {

@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { splitCommands, stripPrefix, isVariable } from './git-command.mjs';
 import { projectHash } from './project.mjs';
 import { liveClaim, dropCopiedBodies } from './queue-guard.mjs';
-import { blankInertCommands } from './inert.mjs';
+import { blankInertCommands, findNamesOnly } from './inert.mjs';
 // A cycle with supervisor-guard.mjs (it uses needsUserAction): each side calls the other only at run time.
 import { supervisorRole, roleAction, roleReason } from './supervisor-guard.mjs';
 
@@ -539,38 +539,6 @@ function patternMayNameAway(pattern) {
   });
 }
 
-const FIND_RUNS_OR_WRITES = /^-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls|files0-from)$/;
-const FIND_HARD_WORDS = /^(?:!|-not|,|\(|\)|\\\(|\\\))$/;
-
-/** The expression of a find call: the words after its options and its start points. */
-function findExpression(args) {
-  let i = 0;
-  while (i < args.length && (/^-[HLP]$/.test(args[i]) || /^-O\d$/.test(args[i]))) i += 1;
-  if (args[i] === '-D') i += 2;
-  while (i < args.length && !/^[-(!)]/.test(args[i])) i += 1;
-  return args.slice(i);
-}
-
-/**
- * True when a find call can print only names that are no name of the away state, and runs and writes nothing: no run or
- * write action, no `!`, `-not`, `(` or `,`, and one `-name` or `-iname` that cannot match such a name. One `-o` is read
- * only in the form `TESTS -prune -o TESTS -print`, where the left side prints nothing. Fails closed.
- */
-function findNamesOnly(args) {
-  const expr = findExpression(args);
-  if (expr.some((w) => FIND_RUNS_OR_WRITES.test(w) || FIND_HARD_WORDS.test(w))) return false;
-  const ors = expr.map((w, i) => (w === '-o' || w === '-or' ? i : -1)).filter((i) => i >= 0);
-  if (ors.length > 1) return false;
-  let tail = expr;
-  if (ors.length === 1) {
-    const left = expr.slice(0, ors[0]);
-    tail = expr.slice(ors[0] + 1);
-    if (left[left.length - 1] !== '-prune' || left.some((w) => /^-(?:print0?|ls|printf)$/.test(w))) return false;
-    if (!tail.some((w) => w === '-print' || w === '-print0')) return false;
-  }
-  return tail.some((w, i) => (w === '-name' || w === '-iname') && typeof tail[i + 1] === 'string' && !patternMayNameAway(tail[i + 1]));
-}
-
 const RECURSIVE_FLAG =/^(?:-[A-Za-z]*[rR][A-Za-z]*|--recursive|--dereference-recursive)$/;
 
 function commandReachesAway(command, cwd0, f, depth = 0) {
@@ -611,7 +579,7 @@ function commandReachesAway(command, cwd0, f, depth = 0) {
       if (names[i] === 'ls' && !words.slice(i + 1).some((a) => /^--rec/.test(a) || /^-[^-]*R/.test(a))) continue;
       const ops = walkerOperands(names[i], words.slice(i + 1));
       // A find that lists only names that the away state cannot have reaches it only by a start point inside it.
-      const listsNames = names[i] === 'find' && findNamesOnly(words.slice(i + 1));
+      const listsNames = names[i] === 'find' && findNamesOnly(words.slice(i + 1), patternMayNameAway);
       if ((ops.length ? ops : ['.']).some((a) => {
         const e = expand(a);
         if (globBase(e) !== null) return globNamesAway(e, cwd, f, { walks: true, dotRule });
