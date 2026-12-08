@@ -765,7 +765,7 @@ test('0.5.3-RUN: supervisor.runCommands adds one allow rule per prefix, and a pa
   const fx = fixture({
     tasks: { T1: 'done', T2: 'running' },
     plan: [{ cmds: [claimCmd], end: 'term' }],
-    extraConfig: { supervisor: { runCommands: ['scripts/dev/node-test.sh', 'cargo test', 'a; b', 'xargs', 'claude plugin validate', 'cargo'] } },
+    extraConfig: { supervisor: { runCommands: ['scripts/dev/node-test.sh', './scripts/dev/cargo-test.sh', 'a; b', 'xargs', 'cargo test', '/opt/tool'] } },
   });
   const w = startWrapper(t, fx);
   await waitFor(() => ready(fx, 0), 'run 1 ready');
@@ -774,10 +774,10 @@ test('0.5.3-RUN: supervisor.runCommands adds one allow rule per prefix, and a pa
   const call = calls(fx)[0];
   const allowed = call.argv.slice(call.argv.indexOf('--allowedTools') + 1, call.argv.indexOf('--disallowedTools'));
   const root = fs.realpathSync(fx.dir);
-  for (const rule of ['Bash(scripts/dev/node-test.sh:*)', 'Bash(./scripts/dev/node-test.sh:*)', `Bash(${root}/scripts/dev/node-test.sh:*)`, 'Bash(cargo test:*)', 'Bash(mktemp:*)']) {
+  for (const rule of ['Bash(scripts/dev/node-test.sh:*)', 'Bash(./scripts/dev/node-test.sh:*)', `Bash(${root}/scripts/dev/node-test.sh:*)`, 'Bash(scripts/dev/cargo-test.sh:*)', 'Bash(./scripts/dev/cargo-test.sh:*)', `Bash(${root}/scripts/dev/cargo-test.sh:*)`, 'Bash(mktemp:*)']) {
     assert.ok(allowed.includes(rule), rule);
   }
   assert.equal(allowed.some((x) => x.includes('a; b')), false, 'a bad entry adds no rule');
-  for (const dropped of ['Bash(xargs:*)', 'Bash(claude plugin validate:*)', 'Bash(cargo:*)']) assert.equal(allowed.includes(dropped), false, dropped);
+  for (const dropped of ['Bash(xargs:*)', 'Bash(cargo test:*)', 'Bash(/opt/tool:*)', 'Bash(.//opt/tool:*)']) assert.equal(allowed.includes(dropped), false, dropped);
   assert.equal(allowed.includes('Bash'), false);
 });

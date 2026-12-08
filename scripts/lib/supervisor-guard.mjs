@@ -576,22 +576,27 @@ function worktreeAdd(args, gitCwd, projectDir) {
   return abs !== null && homes.some((h) => strictlyInside(abs, h)) ? null : 'git worktree';
 }
 
-/** The programs that a runCommands prefix never opens: their own role rules always apply. */
+/** The programs that a runCommands entry never opens, by base name: their own role rules always apply. */
 const RUN_COMMAND_RULED = new Set(['git', 'node', 'find', 'claude']);
 
 /**
- * True when the words of a simple command start with a prefix of supervisor.runCommands of the project. The first word
- * is the prefix word, with a leading `./` allowed, or for a path prefix its absolute path under the project root.
+ * True when the first word of a simple command is a script path of supervisor.runCommands: the entry (a leading `./`
+ * allowed) or its absolute path under the project root. The other words are plain arguments.
  */
 function runCommandMatch(words, projectDir) {
-  return runCommands(projectDir).some((entry) => {
-    const prefix = entry.split(' ');
-    if (RUN_COMMAND_RULED.has(prefix[0]) || prefix.length > words.length) return false;
-    if (!prefix.slice(1).every((w, i) => w === words[i + 1])) return false;
-    const first = words[0].startsWith('./') ? words[0].slice(2) : words[0];
-    return first === prefix[0] || (prefix[0].includes('/') && words[0] === path.join(path.resolve(projectDir), prefix[0]));
-  });
+  const first = words[0].startsWith('./') ? words[0].slice(2) : words[0];
+  return runCommands(projectDir).some(
+    (entry) => !RUN_COMMAND_RULED.has(path.basename(entry)) && (first === entry || words[0] === path.join(path.resolve(projectDir), entry)),
+  );
 }
+
+const MKTEMP_FLAGS = /^-[duqt]+$/;
+/** True when the words are `mktemp` with only the flags d, u, q, t and at most one template with no `/`. */
+const mktempOk = (words) => {
+  const rest = words.slice(1);
+  const templates = rest.filter((w) => !w.startsWith('-'));
+  return templates.length <= 1 && templates.every((w) => !w.includes('/')) && rest.filter((w) => w.startsWith('-')).every((w) => MKTEMP_FLAGS.test(w));
+};
 
 /**
  * The shape refusal of a command of the supervisor role (the allow list, R40), or the words of its one simple command.
@@ -632,6 +637,7 @@ export function roleAction(command, cwd, projectDir = cwd) {
   const { words } = shape;
   // A command of supervisor.runCommands has its own allow rule; the user items below still apply.
   if (shape.runCommand) return needsUserAction(command, cwd);
+  if (words[0] === 'mktemp' && !mktempOk(words)) return 'mktemp';
   if (words[0] === 'git') return gitCall(words, 0, { cwd, placed: false, projectDir });
   if (words[0] === 'find' && words.some((w) => FIND_WRITES.test(w))) return 'find';
   if (words[0] === 'claude' && !pluginEvalOnly(words)) return 'claude';
@@ -650,6 +656,7 @@ const ROLE_REASONS = {
   assignment: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; no VAR=value word; pass the value as an argument.`,
   'open program word': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; the program word must be literal, with no variable, glob or brace.`,
   program: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; this program is not on the list of the run; the Architect can add its command prefix to supervisor.runCommands in .guilda/config.json.`,
+  mktemp: 'R40: under the supervisor run, mktemp takes only the flags -d, -u, -q, -t and one template with no /.',
   find: 'R40: under the supervisor run, find may not run a program or write a file (no -exec, -delete, -fprint).',
   claude: 'R40: under the supervisor run, claude runs only "claude plugin eval ..." with no permission, tool or plugin flag.',
   node: 'R40: under the supervisor run, node runs only "node --test <files>" or a script of the plugin scripts folder. Use no flag that loads or runs other code.',

@@ -13,7 +13,7 @@ delete process.env.GUILDA_ROLE;
 process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'guilda-rc-state-'));
 const ROLE = { GUILDA_ROLE: 'supervisor' };
 const CHECK = path.join(REPO_ROOT, 'scripts', 'config-check.mjs');
-const ENTRIES = ['scripts/dev/node-test.sh', 'cargo test'];
+const ENTRIES = ['scripts/dev/node-test.sh', 'scripts/dev/cargo-test.sh'];
 
 const project = (runCommands) =>
   fs.realpathSync(tempProject({ config: runCommands === undefined ? MINIMAL_CONFIG : { ...MINIMAL_CONFIG, supervisor: { runCommands } }, git: true }));
@@ -22,7 +22,7 @@ const refusal = (dir, command) => awayGuard(dir, bash(dir, command), ROLE)?.refu
 
 test('a prefix of runCommands lets the simple command pass for the role', () => {
   const dir = project(ENTRIES);
-  for (const c of ['scripts/dev/node-test.sh', './scripts/dev/node-test.sh --x', `'${dir}/scripts/dev/node-test.sh' a b`, 'cargo test --lib', 'mktemp -d']) {
+  for (const c of ['scripts/dev/node-test.sh', './scripts/dev/node-test.sh --x', `'${dir}/scripts/dev/node-test.sh' a b`, 'scripts/dev/cargo-test.sh --lib', 'mktemp -d', 'mktemp -t fooXXX', 'mktemp -d -u -q', 'mktemp fooXXX']) {
     assert.equal(refusal(dir, c), null, c);
   }
 });
@@ -35,8 +35,16 @@ test('a command that is not one simple command with the prefix is refused', () =
     'scripts/dev/node-test.sh && ls',
     'scripts/dev/node-test.sh $(id)',
     'scripts/dev/node-test.sh > out',
-    'cargo build',
-    'cargo',
+    'cargo test',
+    'scripts/dev/cargo-test.shx',
+    'scripts/dev/node-test.sh2',
+    'mktemp -p /etc x',
+    'mktemp /home/x/eXXX',
+    'mktemp --tmpdir',
+    'mktemp --tmpdir=/etc',
+    'mktemp -d /tmp/x',
+    'mktemp -p',
+    'mktemp -z',
     'scripts/dev/other.sh',
     'git diff --output=f',
   ]) {
@@ -76,46 +84,56 @@ test('config-check reports a bad runCommands entry, a non-string and more than 2
     return { code: r.status, out: r.stdout };
   };
   assert.deepEqual(check(ENTRIES), { code: 0, out: 'ok\n' });
-  for (const bad of [['a; b'], [7], Array.from({ length: 21 }, (_, i) => `cmd${i} run`), 'x', ['a | b'], ['$X']]) {
+  for (const bad of [['a; b'], [7], Array.from({ length: 21 }, (_, i) => `s/f${i}.sh`), 'x', ['a | b'], ['$X']]) {
     const r = check(bad);
     assert.equal(r.code, 1, JSON.stringify(bad));
     assert.match(r.out, /supervisor\.runCommands/);
   }
-  assert.equal(check(Array.from({ length: 20 }, (_, i) => `cmd${i} run`)).code, 0);
+  assert.equal(check(Array.from({ length: 20 }, (_, i) => `s/f${i}.sh`)).code, 0);
 });
 
-const DANGEROUS = ['xargs', 'bash', 'claude', 'cargo', 'git push', 'node', 'sh -c', '/usr/bin/env x', './bin/sh', 'python3.11 x', 'python x', 'timeout 5', 'npx x', 'find .', 'claude plugin validate', 'make', 'npm'];
+const INVALID = ['npm exec', 'taskset', 'bash5', '/opt/tool', '/usr/bin/make', 'scripts/dev/', '../x.sh', 'cargo test', 'xargs', 'git push', 'scripts/../x.sh', 'scripts//x.sh', 'scripts/./x.sh', 'scripts/dev/x.sh --flag', 'x.sh', `scripts/${'a'.repeat(200)}`, '-x/y.sh', 'Scripts/dev/$X.sh', 'scripts/dev/x.sh;ls'];
 
-test('config-check reports an entry of a shell, interpreter, wrapper or ruled program, and a one word entry with no slash', () => {
-  for (const bad of DANGEROUS) {
+test('config-check reports an entry that is not a relative path to one file of the project', () => {
+  for (const bad of INVALID) {
     const dir = tempProject({ config: { ...MINIMAL_CONFIG, supervisor: { runCommands: [bad] } } });
     const r = spawnSync(process.execPath, [CHECK, dir], { encoding: 'utf8' });
     assert.equal(r.status, 1, bad);
     assert.match(r.stdout, /supervisor\.runCommands/, bad);
   }
-  for (const good of ['cargo test', 'make test', 'npm test', 'scripts/dev/x.sh', 'scripts/dev/x.sh --flag']) {
+  for (const good of ['scripts/dev/x.sh', './scripts/dev/x.sh', 'a/b', 'scripts/dev/node-test.sh']) {
     const dir = tempProject({ config: { ...MINIMAL_CONFIG, supervisor: { runCommands: [good] } } });
     assert.equal(spawnSync(process.execPath, [CHECK, dir], { encoding: 'utf8' }).status, 0, good);
   }
 });
 
-test('a dangerous entry grants nothing: the probes stay refused for the role', () => {
-  const dir = project(DANGEROUS);
+test('an invalid entry grants nothing: the probes stay refused for the role', () => {
+  const dir = project(INVALID);
   for (const c of [
+    'npm exec x',
+    'taskset 1 ls',
+    'bash5 -c ls',
+    '/opt/tool',
+    '/usr/bin/make',
+    'scripts/dev/',
+    '../x.sh',
+    'cargo test',
     'xargs -n1 git push origin main',
     'bash -c "node scripts/supervisor-run.mjs"',
     'claude --dangerously-skip-permissions -p hi',
     'claude plugin install evil',
-    'claude plugin validate .',
-    'cargo x',
     'git push origin main',
     'node -e 1',
-    'sh -c ls',
-    'make',
-    'npm',
+    'x.sh',
+    './scripts/./x.sh',
   ]) {
     assert.notEqual(refusal(dir, c), null, c);
   }
+});
+
+test('an entry with a leading ./ matches the plain call and the ./ call', () => {
+  const dir = project(['./scripts/dev/x.sh']);
+  for (const c of ['scripts/dev/x.sh', './scripts/dev/x.sh a']) assert.equal(refusal(dir, c), null, c);
 });
 
 test('the role program list text names mktemp', () => {

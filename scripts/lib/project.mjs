@@ -105,44 +105,38 @@ export function normalizeRepo(value) {
 
 /** The most entries of supervisor.runCommands. */
 export const RUN_COMMANDS_MAX = 20;
-/** One entry of supervisor.runCommands: words of letters, digits, `.`, `/`, `_`, `-`, one space between words. */
-const RUN_COMMAND_ENTRY = /^[A-Za-z0-9._/-]+(?: [A-Za-z0-9._/-]+)*$/;
+/** The most characters of one entry of supervisor.runCommands. */
+const RUN_COMMAND_LENGTH = 200;
 /**
- * The programs that a runCommands entry never names: shells, interpreters, wrappers that run another command, and the
- * programs with their own role rule. By base name of the first word.
+ * One entry of supervisor.runCommands is a relative path to one file of the project: one word of letters, digits,
+ * `.`, `/`, `_`, `-`, with a `/`, no leading `/` or `-`, no `..`, no `.` or empty part, no trailing `/`. A leading `./`
+ * is removed. Return the path, or null when the entry is not valid.
  */
-const RUN_COMMAND_REFUSED = new Set([
-  'sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'busybox', 'node', 'nodejs', 'deno', 'bun', 'python', 'python2', 'python3',
-  'perl', 'ruby', 'php', 'lua', 'tclsh', 'env', 'xargs', 'exec', 'eval', 'command', 'builtin', 'timeout', 'nice', 'nohup',
-  'sudo', 'doas', 'su', 'setsid', 'stdbuf', 'unbuffer', 'script', 'watch', 'parallel', 'flock', 'find', 'git', 'claude',
-  'npx', 'pnpx', 'bunx', 'uvx', 'pipx', 'ssh', 'tmux', 'screen', 'source', '.',
-]);
-/** True when the entry is a plain string of words, no `..` part, no leading `-`, no refused program, and a path or two words. */
-const runCommandOk = (e) => {
-  if (typeof e !== 'string' || !RUN_COMMAND_ENTRY.test(e) || e.split(/[ /]/).includes('..') || e.startsWith('-')) return false;
-  const first = e.split(' ')[0];
-  const base = first.slice(first.lastIndexOf('/') + 1);
-  if (RUN_COMMAND_REFUSED.has(base) || /^python[0-9.]+$/.test(base)) return false;
-  return first.includes('/') || e.includes(' ');
-};
+export function normalizeRunCommand(e) {
+  if (typeof e !== 'string' || e.length > RUN_COMMAND_LENGTH || !/^[A-Za-z0-9._/-]+$/.test(e)) return null;
+  const path = e.startsWith('./') ? e.slice(2) : e;
+  if (path.startsWith('-') || !path.includes('/')) return null;
+  return path.split('/').every((part) => part !== '' && part !== '.' && part !== '..') ? path : null;
+}
+const runCommandOk = (e) => normalizeRunCommand(e) !== null;
 
 /** A reason string when supervisor.runCommands is not valid, else null. */
 export function runCommandsProblem(list) {
   if (!Array.isArray(list)) return 'supervisor.runCommands must be an array of command prefixes';
   if (list.length > RUN_COMMANDS_MAX) return `supervisor.runCommands has more than ${RUN_COMMANDS_MAX} entries`;
   const i = list.findIndex((e) => !runCommandOk(e));
-  return i < 0 ? null : `supervisor.runCommands[${i}] must be a plain string of words (letters, digits, . / _ -, space), not a shell, interpreter or wrapper, and a path or two words`;
+  return i < 0 ? null : `supervisor.runCommands[${i}] must be a plain string of words a relative path to a file of the project, such as scripts/dev/test.sh`;
 }
 
 /**
- * The valid command prefixes of supervisor.runCommands of a project (fail closed): a bad entry, the entries past the
+ * The valid script paths of supervisor.runCommands of a project, normalized (fail closed): a bad entry, the entries past the
  * limit and an unreadable config give no prefix. Never throws.
  */
 export function runCommands(projectDir) {
   try {
     const c = JSON.parse(fs.readFileSync(path.join(projectDir, '.guilda', 'config.json'), 'utf8'));
     const list = c?.supervisor?.runCommands;
-    return Array.isArray(list) ? list.slice(0, RUN_COMMANDS_MAX).filter(runCommandOk) : [];
+    return Array.isArray(list) ? list.slice(0, RUN_COMMANDS_MAX).map(normalizeRunCommand).filter((x) => x !== null) : [];
   } catch {
     return [];
   }

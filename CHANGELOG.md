@@ -10,13 +10,13 @@ the rule IDs that changed. The plan for the next releases is in `ROADMAP.md`.
 
 ### Added
 
-- R40 (0.5.3-RUN): the key `supervisor.runCommands` in `.guilda/config.json` lists command prefixes. The agents of a
-  supervisor run may use each simple command that starts with a prefix, for example the test script of the project.
-  The wrapper adds one allow rule for each valid entry. A path entry gets three rules: as written, with `./`, and
-  with the absolute path. `config-check` reports a bad entry, and the run ignores it. A shell, an interpreter, a
-  wrapper and a program with its own role rule are not valid, and an entry with no `/` needs two words.
-  `mktemp` is on the program list of the role. The refusal text of an unknown program names the key. The refusal
-  text of `git diff --output` says to print the diff to stdout or to use the review-package script.
+- R40 (0.5.3-RUN): the key `supervisor.runCommands` in `.guilda/config.json` lists paths of scripts of the project.
+  The agents of a supervisor run may use each listed script as one simple command with plain arguments. Each entry
+  is a relative path with a `/`, with no `..`, no empty part and no space. The wrapper adds three allow rules for each
+  entry: the path, the path with `./`, and the absolute path. `config-check` reports a bad entry, and the run ignores
+  it. A program name such as `cargo test` is not valid: the project wraps it in a script. The role may run `mktemp`
+  with the flags `-d`, `-u`, `-q` and `-t` and a template with no `/`. The refusal text of an unknown program names
+  the key. The refusal text of `git diff --output` says to print the diff to stdout or to use the review-package script.
 
 ### Fixed
 
