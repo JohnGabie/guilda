@@ -45,6 +45,8 @@
       "scripts/lib/supervisor-state.mjs",
       "scripts/lib/supervisor-guard.mjs",
       "scripts/lib/away.mjs",
+      "scripts/lib/inert.mjs",
+      "scripts/lib/r38-data.mjs",
       "scripts/inbox-wait.mjs",
       ".guilda",
       "docs",
