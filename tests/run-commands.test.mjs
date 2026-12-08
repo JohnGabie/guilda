@@ -73,7 +73,7 @@ test('a prefix of git, node or find opens nothing: the role git rules stay', () 
 
 test('the refusal reasons name runCommands, and git diff --output names the stdout form', () => {
   const dir = project(ENTRIES);
-  assert.match(refusal(dir, 'python3 x'), /the Architect can add its command prefix to supervisor\.runCommands in \.guilda\/config\.json/);
+  assert.match(refusal(dir, 'python3 x'), /the Architect can add the path of a project script to supervisor\.runCommands in \.guilda\/config\.json/);
   assert.match(refusal(dir, 'git diff --output=f'), /print the diff to stdout, or use the review-package script/);
 });
 
@@ -139,4 +139,18 @@ test('an entry with a leading ./ matches the plain call and the ./ call', () => 
 test('the role program list text names mktemp', () => {
   const dir = project(undefined);
   assert.match(refusal(dir, 'python3 x'), /mkdir, find, mktemp\)/);
+});
+
+test('a path that only ends with the entry is refused', () => {
+  const dir = project(['scripts/dev/node-test.sh']);
+  for (const c of ['/tmp/x/scripts/dev/node-test.sh', '/other/wt/scripts/dev/node-test.sh', 'x/scripts/dev/node-test.sh', 'xscripts/dev/node-test.sh']) {
+    assert.notEqual(refusal(dir, c), null, c);
+  }
+});
+
+test('the config-check reasons name paths of project scripts', () => {
+  const dir = tempProject({ config: { ...MINIMAL_CONFIG, supervisor: { runCommands: 'x' } } });
+  assert.match(spawnSync(process.execPath, [CHECK, dir], { encoding: 'utf8' }).stdout, /must be an array of paths of project scripts/);
+  const dir2 = tempProject({ config: { ...MINIMAL_CONFIG, supervisor: { runCommands: ['a b'] } } });
+  assert.match(spawnSync(process.execPath, [CHECK, dir2], { encoding: 'utf8' }).stdout, /\[0\] must be a relative path to a file of the project, such as scripts\/dev\/test\.sh/);
 });

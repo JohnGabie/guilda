@@ -761,7 +761,7 @@ test('alive is false for a pid with another start time', () => {
   assert.equal(alive(0, null), false);
 });
 
-test('0.5.3-RUN: supervisor.runCommands adds one allow rule per prefix, and a path prefix also under the project root', { timeout: TIMEOUT }, async (t) => {
+test('0.5.3-RUN: supervisor.runCommands adds three allow rules per entry, and none for a bad entry', { timeout: TIMEOUT }, async (t) => {
   const fx = fixture({
     tasks: { T1: 'done', T2: 'running' },
     plan: [{ cmds: [claimCmd], end: 'term' }],

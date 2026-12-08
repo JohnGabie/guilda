@@ -655,7 +655,7 @@ const ROLE_REASONS = {
   'shell word': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; shell words (set, export, eval, source) are not allowed.`,
   assignment: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; no VAR=value word; pass the value as an argument.`,
   'open program word': `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; the program word must be literal, with no variable, glob or brace.`,
-  program: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; this program is not on the list of the run; the Architect can add its command prefix to supervisor.runCommands in .guilda/config.json.`,
+  program: `${ROLE_ONE} with ${ROLE_PROGRAMS_TEXT}; this program is not on the list of the run; the Architect can add the path of a project script to supervisor.runCommands in .guilda/config.json.`,
   mktemp: 'R40: under the supervisor run, mktemp takes only the flags -d, -u, -q, -t and one template with no /.',
   find: 'R40: under the supervisor run, find may not run a program or write a file (no -exec, -delete, -fprint).',
   claude: 'R40: under the supervisor run, claude runs only "claude plugin eval ..." with no permission, tool or plugin flag.',

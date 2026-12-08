@@ -74,6 +74,7 @@ The config key `supervisor.autoStart` has the default `true`. Set it to `false` 
 You can also run the launcher yourself with `start`, `stop` and `status`.
 The optional key `supervisor.runCommands` lists up to 20 paths of scripts of the project, for example `["scripts/dev/node-test.sh"]`.
 The agents of a run may use each listed script, with plain arguments. A program name such as `cargo test` is not valid: wrap it in a script.
+Declare only scripts that the project wrote: an interpreter, or a link to one, gives a shell.
 
 The supervisor claims the queue and dispatches each task of the plan. It saves the work of an agent
 before it stops that agent. It sends each message for you to the Architect. It never merges into `main`, tags or pushes.

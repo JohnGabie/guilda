@@ -122,10 +122,10 @@ const runCommandOk = (e) => normalizeRunCommand(e) !== null;
 
 /** A reason string when supervisor.runCommands is not valid, else null. */
 export function runCommandsProblem(list) {
-  if (!Array.isArray(list)) return 'supervisor.runCommands must be an array of command prefixes';
+  if (!Array.isArray(list)) return 'supervisor.runCommands must be an array of paths of project scripts';
   if (list.length > RUN_COMMANDS_MAX) return `supervisor.runCommands has more than ${RUN_COMMANDS_MAX} entries`;
   const i = list.findIndex((e) => !runCommandOk(e));
-  return i < 0 ? null : `supervisor.runCommands[${i}] must be a plain string of words a relative path to a file of the project, such as scripts/dev/test.sh`;
+  return i < 0 ? null : `supervisor.runCommands[${i}] must be a relative path to a file of the project, such as scripts/dev/test.sh`;
 }
 
 /**
